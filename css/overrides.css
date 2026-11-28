@@ -259,3 +259,30 @@ dialog:has(.rep-frame){max-width:min(860px,calc(100vw - 24px))}
 .rag-sc .rs-v{font-family:var(--font-mono);font-size:12.5px;text-align:right}
 .rag-sc .edu-chip{font-size:11px;white-space:nowrap}
 .rag-ctx{margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px}
+
+/* Lifecycle demo: a numbered stepper, one colour and icon per stage, visited stages ticked */
+.life-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+.life-steps li{position:relative;display:flex;justify-content:center}
+.life-steps li:not(:last-child)::after{content:"";position:absolute;top:22px;left:calc(50% + 26px);right:calc(-50% + 26px);height:3px;background:var(--line-2);border-radius:2px}
+.life-steps button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0 4px;cursor:pointer;font:inherit;color:var(--ink-2);min-width:0}
+.life-steps .lf-n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:17px;border:2px solid var(--line-strong);background:var(--paper);color:var(--ink-2);transition:transform .15s,background .15s}
+.life-steps .lf-n .ic{width:20px;height:20px}
+.life-steps .lf-t{font-size:14px;font-weight:600;text-align:center;overflow-wrap:anywhere}
+.life-steps button[data-seen=true] .lf-n{border-color:var(--ink);color:var(--ink)}
+.life-steps button:hover .lf-n{transform:scale(1.06)}
+.life-steps button:focus-visible{outline:none}.life-steps button:focus-visible .lf-n{box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--ink)}
+.life-steps button.on .lf-t{color:var(--ink);font-weight:800}
+.life-steps button.on .lf-n{transform:scale(1.12);border-color:var(--ink);color:var(--ink)}
+.life-steps button.tone-grape.on .lf-n{background:var(--grape)}.life-steps button.tone-blue.on .lf-n{background:var(--blue);color:#fff}
+.life-steps button.tone-yellow.on .lf-n{background:var(--yellow)}.life-steps button.tone-green.on .lf-n{background:var(--green)}
+.life-steps button.tone-red.on .lf-n{background:var(--red);color:#fff}.life-steps button.tone-ink.on .lf-n{background:var(--ink);color:var(--paper)}
+.life-stage .card{border-width:2px}
+.life-stage[data-tone=grape] .card{border-color:var(--grape)}.life-stage[data-tone=blue] .card{border-color:var(--blue)}.life-stage[data-tone=yellow] .card{border-color:var(--yellow-600)}
+.life-stage[data-tone=green] .card{border-color:var(--green-600)}.life-stage[data-tone=red] .card{border-color:var(--red)}.life-stage[data-tone=ink] .card{border-color:var(--ink)}
+.life-stage[data-tone=grape] .card .card-head{background:color-mix(in srgb,var(--grape) 14%,var(--paper))}.life-stage[data-tone=blue] .card .card-head{background:color-mix(in srgb,var(--blue) 14%,var(--paper))}.life-stage[data-tone=yellow] .card .card-head{background:color-mix(in srgb,var(--yellow) 14%,var(--paper))}
+.life-stage[data-tone=green] .card .card-head{background:color-mix(in srgb,var(--green) 14%,var(--paper))}.life-stage[data-tone=red] .card .card-head{background:color-mix(in srgb,var(--red) 14%,var(--paper))}.life-stage[data-tone=ink] .card .card-head{background:var(--paper-2)}
+.life-stage .lf-of{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.life-loop .ic{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
+.life-nav{align-items:center;gap:10px}
+@media (prefers-reduced-motion:no-preference){.life-stage{animation:life-in .25s ease-out}@keyframes life-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+@media (max-width:640px){.life-steps .lf-n{width:34px;height:34px;font-size:14px}.life-steps li:not(:last-child)::after{top:17px;left:calc(50% + 20px);right:calc(-50% + 20px)}.life-steps .lf-t{font-size:12px}}
