@@ -56,6 +56,8 @@ function ragExpRender(){const v=$('#ragExpView');if(!v)return;const t=team(),run
  $$('[data-exp-go]',head).forEach(b=>b.onclick=()=>{const to=b.dataset.expGo;if(to==='ask'){const a=$('#ragSecAsk');if(a)a.scrollIntoView({block:'start',behavior:'smooth'})}else go(to)})}
 // Lab step 5: the saved experiments side by side; the team picks the one that goes live. Picking copies its settings back
 // to the lab (documents, fragments, k, threshold, instruction), so the go-live view builds exactly that assistant.
+// The picked experiment's settings back into the lab (the go-live also uses it to undo changes made after the pick).
+function ragApplyPick(L,c){if(!isObj(c))return;if(Array.isArray(c.docs))L.docs=c.docs.slice();['size','overlap','k','min'].forEach(x=>{if(typeof c[x]==='number')L[x]=c[x]});L.ins=c.ins||null}
 function ragPickRender(){const v=$('#ragPickView');if(!v)return;const t=team(),L=t.lab.rag,runs=ragLabRuns(t),M=MIN_EXPERIMENTS,pk=ragPickedRun(t),best=runs.reduce((b,l)=>!b||(l.res.ok/(l.res.n||1))>(b.res.ok/(b.res.n||1))?l:b,null);
  if(runs.length<M){v.innerHTML=`<div class="callout tone-yellow edu-block"><p style="margin:0">${T(`Najpierw zapiszcie ${M} eksperymenty w kroku 4 (macie ${runs.length}).`,`First save ${M} experiments in step 4 (you have ${runs.length}).`)}</p></div>`;return}
  const rate=l=>l.res&&l.res.n?l.res.ok/l.res.n:0;
@@ -69,7 +71,7 @@ function ragPickRender(){const v=$('#ragPickView');if(!v)return;const t=team(),L
   // locks the choice (the reveal stays counted in testViews); only a final test already run at the go-live does.
   const D=team().deploy;if(D&&(D.done||(D.rows||[]).length)){toast(T('Test końcowy wdrożonej wersji jest już zrobiony – wersji nie można zmienić.','The final test of the deployed version is done – the version can no longer change.'));return}
   if(L2.revealed)L2.revealed=false;
-  L2.pick=l.id;if(Array.isArray(c.docs))L2.docs=c.docs.slice();['size','overlap','k','min'].forEach(x=>{if(typeof c[x]==='number')L2[x]=c[x]});L2.ins=c.ins||null;save();
+  L2.pick=l.id;ragApplyPick(L2,c);save();
   announce(T('Wybrano wersję do wdrożenia.','Version to deploy picked.'));ragPickRender();icons(v);if(X.room)X.room.handle.refresh();renderProg();if(typeof renderPathBar==='function')renderPathBar()});
  icons(v)}
 // The station panels: a short brief with the class code, then the lab's blocks, each on its station; extras stay folded.

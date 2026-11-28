@@ -6,7 +6,8 @@ review*.md
 *.plan.md
 *.draft.*
 scratch/
-node_modules/
+# no trailing slash: tests/node_modules is a symlink, which a directory-only pattern does not match
+node_modules
 .wrangler/
 .dev.vars
 # local working material

@@ -55,7 +55,8 @@ const finalSaved=(t,k)=>t.log.some(l=>l.track===k&&(testSaved(l)||!t.seen.testSa
 function step7(t){const k=t.track;if(!k||expOf(t,k)<MIN_EXPERIMENTS)return'exp';return ragPickOk(t)?'done':'pick'}
 // Lab experiments that can go live: every saved run of the track except the go-live final test (res.deploy). Runs saved
 // while an old lab reveal was on (res.test) count too: the earlier lab flow ran them on the test questions.
-const ragLabRuns=t=>t.log.filter(l=>l.track==='rag'&&isObj(l.cfg)&&isObj(l.res)&&!l.res.deploy);
+// Entries from before the guided lab (legacyRun: old search, old similarity scale) are readable only, never deployable.
+const ragLabRuns=t=>t.log.filter(l=>l.track==='rag'&&isObj(l.cfg)&&isObj(l.res)&&!l.res.deploy&&!legacyRun(l));
 const ragPickedRun=t=>{const L=t.lab&&t.lab.rag,id=L&&L.pick;return id?ragLabRuns(t).find(l=>l.id===id)||null:null},ragPickOk=t=>!!ragPickedRun(t);
 // Step 1 needs the company news once the team is past onboarding. Only real prior work (a log entry or a ticked
 // checklist item) exempts a team from it: a typed name alone does not.

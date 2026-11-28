@@ -84,7 +84,8 @@ async function helpAsk(q){q=String(q||'').trim();if(!q||X.helpBusy)return;if(AIS
  try{let ans='';for(let round=0;round<3;round++){const x=await callModel({messages:msgs,maxTokens:600}),d=isObj(x.data)?x.data:{},reads=Array.isArray(d.read)?d.read.filter(r=>r&&r.path):[];
    if(reads.length&&round<2){pend.wait=T(`Czytam kod aplikacji: ${reads.map(r=>r.path).join(', ')}…`,`Reading the app’s code: ${reads.map(r=>r.path).join(', ')}…`);helpMsgs();
     msgs.push({role:'assistant',content:JSON.stringify(d)},{role:'user',content:`Fragmenty kodu z repozytorium:\n${await helpRead(reads)}\n\nTeraz odpowiedz studentom (pole "answer"), bez dalszego czytania.`});continue}
-   ans=typeof d.answer==='string'&&d.answer.trim()?d.answer.trim():(typeof x.text==='string'?x.text:'');break}
+   // A parsed reply without an answer (e.g. a third read request) falls back to the default line, never to the raw JSON.
+   ans=typeof d.answer==='string'&&d.answer.trim()?d.answer.trim():(!isObj(x.data)&&typeof x.text==='string'?x.text.trim():'');break}
   Object.assign(pend,{wait:null,text:ans||T('Nie umiem teraz odpowiedzieć – zapytajcie prowadzącego.','I cannot answer right now – ask the trainer.')})}
  catch(e){Object.assign(pend,{wait:null,err:true,text:e instanceof AiError?aiErrText(e.kind):T('Coś poszło nie tak. Spróbujcie ponownie.','Something went wrong. Try again.')})}
  finally{X.helpBusy=false;const s=$('#helpSend');if(s)s.disabled=false;helpMsgs();const q=$('#helpQ');if(q&&!$('#helpPanel').hidden)q.focus()}}

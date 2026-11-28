@@ -5,6 +5,14 @@
 // conclusion) ends the workshop path before the report.
 const DP_MIN_ASK=3;
 const dpState=()=>{const t=team();if(!isObj(t.deploy))t.deploy={asked:0,done:false,meets:'',note:'',ts:'',rows:[],res:null};return t.deploy};
+// The session-only go-live state (the chat, the last answer, the unsaved final-test run) belongs to one team's deploy object:
+// a team switch, a reset, an import or an undo replaces that object, so another team's run is never shown or saved here.
+function dpSess(){const D=dpState();if(X.dpFor!==D){X.dpFor=D;X.dpRun=null;X.dpChat=[];X.dpLast=null}return D}
+// The deployed assistant is the picked version: lab settings changed after the pick must be put back before the go-live uses them.
+function dpDrift(t=team()){const pk=ragPickedRun(t),c=pk&&pk.cfg,L=t.lab.rag;if(!isObj(c))return false;const now=ragCfg(L,{sum:{},judge:false}),ids=a=>JSON.stringify([...(a||[])].sort());
+ return(Array.isArray(c.docs)&&ids(c.docs)!==ids(now.docs))||['size','overlap','k','min'].some(x=>typeof c[x]==='number'&&c[x]!==now[x])||(c.ins||null)!==(now.ins||null)}
+const DP_DRIFT=()=>T('Ustawienia laboratorium zmieniły się od wyboru wersji do wdrożenia. Przywróćcie ustawienia wybranej wersji albo wybierzcie w kroku 5 inną.','The lab settings changed since the version to deploy was picked. Put back the picked version’s settings or pick another one in step 5.');
+const DP_NOBASE=()=>T('Wdrażana wersja nie ma żadnego dokumentu w bazie wiedzy. Wybierzcie w laboratorium wersję z dokumentami.','The deployed version has no document in the knowledge base. Pick a version with documents in the lab.');
 // Suggestions under the chat: one in the documents' words, one in the employee's own words, one the documents do not cover.
 const DP_SUGGEST=()=>[T('Co ile minut kontroluje się szew puszki?','How often is the can seam inspected?'),T('Ile trzeba czekać na decyzję o wstrzymanej partii?','How long do we wait for a decision on a held batch?'),T('Ile zarabia operator zamykarki?','How much does a seamer operator earn?')];
 // Why a final-test answer is right or wrong, from what the search found and what the model wrote.
@@ -26,11 +34,11 @@ const DP_WHY=()=>({ok:[T('Poprawna odpowiedź','Correct answer'),'green',T('Asys
 async function dpEnsureBase(onProgress){const L=lab().rag;if(ragReady(L))return true;const ids=ragDocIds(L),sig=ragBaseSig(L),ch=ragChunk(ids,L.size,L.overlap);if(!ch.length)return false;
  const t0=performance.now(),r=await ragVecs(ch.map(c=>c.text),{onProgress}),u=ragUseSum(r.uses);
  ragSetBase(sig,ch,r.vecs,{source:r.asked?'calls':'cache',calls:u.calls,tok:u.tok,cost:u.cost,paid:u.paid,ms:Math.round(performance.now()-t0),cached:u.cached,replayed:u.replayed,local:r.local});lab().rag.fit=sig;save();return true}
-function vGolive(){const t=team(),L=t.lab.rag,pk=ragPickedRun(t),D=dpState();
+function vGolive(){const t=team(),L=t.lab.rag,pk=ragPickedRun(t),D=dpSess();
  X.aiHook=()=>{if(S.view==='golive')dpDraw()};
  mainEl.innerHTML=pageHead(nm('golive'),T('Ostatni etap projektu: wasz asystent działa jak gotowy czat dla pracowników. Najpierw przetestujcie go sami, potem zróbcie test końcowy na pytaniach, których asystent nigdy nie widział, i zapiszcie, co z niego wynika. To kończy warsztat – potem już tylko wyniki i raport.','The last stage of the project: your assistant works as a finished chat for the staff. First try it yourselves, then run the final test on questions the assistant has never seen, and write down what follows from it. That ends the workshop – then only the results and the report.'))
   +(!pk?`<div class="callout tone-yellow edu-block"><p style="margin:0">${T('Nie ma jeszcze wersji do wdrożenia. W laboratorium zapiszcie trzy eksperymenty i w kroku 5 wybierzcie wersję asystenta.','There is no version to deploy yet. In the lab save three experiments and pick the assistant version in step 5.')}</p><p class="mt" style="margin-bottom:0"><button type="button" class="btn btn-sm" id="dpToLab">${T('Przejdźcie do laboratorium','Go to the lab')} ${ic('arrow-right')}</button></p></div>`
-  :sectionBand('rocket',T('1. Wdrożona wersja','1. The deployed version'),card('rocket',T('Wersja wybrana w laboratorium','The version picked in the lab'),`<p style="margin-top:0">${esc(cfgText(pk))}</p><p class="hint">${T(`${pk.res.test?'W laboratorium (na pytaniach testu końcowego)':'Na zestawie ćwiczeniowym'}: ${pk.res.ok} z ${pk.res.n} poprawnych odpowiedzi i ${pk.res.ref} z ${pk.res.nOos} poprawnych odmów.`,`${pk.res.test?'In the lab (on the final-test questions)':'On the practice set'}: ${pk.res.ok} of ${pk.res.n} correct answers and ${pk.res.ref} of ${pk.res.nOos} correct refusals.`)}</p><div id="aiSlot"></div><div id="dpBase" aria-live="polite"></div>`,{tone:'blue'}),'blue')
+  :sectionBand('rocket',T('1. Wdrożona wersja','1. The deployed version'),card('rocket',T('Wersja wybrana w laboratorium','The version picked in the lab'),`<p style="margin-top:0">${esc(cfgText(pk))}</p><p class="hint">${T(`${pk.res.test?'W laboratorium (na pytaniach testu końcowego)':'Na zestawie ćwiczeniowym'}: ${pk.res.ok} z ${pk.res.n} poprawnych odpowiedzi i ${pk.res.ref} z ${pk.res.nOos} poprawnych odmów.`,`${pk.res.test?'In the lab (on the final-test questions)':'On the practice set'}: ${pk.res.ok} of ${pk.res.n} correct answers and ${pk.res.ref} of ${pk.res.nOos} correct refusals.`)}</p>${dpDrift(t)&&!D.done&&!(D.rows||[]).length?`<div class="callout tone-yellow edu-block" id="dpDrift"><p style="margin:0">${DP_DRIFT()}</p><p class="mt" style="margin-bottom:0"><button type="button" class="btn btn-sm" id="dpRepick">${ic('rotate-ccw')}${T('Przywróćcie ustawienia wybranej wersji','Put back the picked version’s settings')}</button></p></div>`:''}<div id="aiSlot"></div><div id="dpBase" aria-live="polite"></div>`,{tone:'blue'}),'blue')
   +sectionBand('message-square',T('2. Czat z asystentem','2. Chat with the assistant'),`<p class="hint" style="margin-top:0">${T(`Tak zobaczą go pracownicy. Zadajcie co najmniej ${DP_MIN_ASK} pytania, w tym jedno, na które dokumenty nie odpowiadają. Po prawej widać, co asystent znalazł w bazie.`,`This is what the staff will see. Ask at least ${DP_MIN_ASK} questions, one of them not covered by the documents. On the right you see what the assistant found in the base.`)}</p>
     <div class="dp-two"><div class="dp-chat" id="dpChat"><div class="dp-chat-h">${ic('message-square')}<b>${T('Asystent procedur Rybex','Rybex procedures assistant')}</b><span class="dp-dot" id="dpDot"></span></div><div class="dp-msgs" id="dpMsgs" aria-live="polite"></div>
      <form class="dp-form" id="dpForm"><label class="sr-only" for="dpQ">${T('Wasze pytanie','Your question')}</label><input id="dpQ" class="input" type="text" maxlength="300" autocomplete="off" placeholder="${esc(T('Zadajcie pytanie o procedury…','Ask about the procedures…'))}"><button type="submit" class="btn" id="dpSend">${ic('send')}${T('Wyślij','Send')}</button></form>
@@ -39,6 +47,7 @@ function vGolive(){const t=team(),L=t.lab.rag,pk=ragPickedRun(t),D=dpState();
   +sectionBand('flag',T('3. Test końcowy','3. Final test'),'<div id="dpTest"></div>','red'));
  const tl=$('#dpToLab');if(tl)tl.onclick=()=>go('lab','rag');
  if(!pk)return;
+ const rp=$('#dpRepick');if(rp)rp.onclick=()=>{ragApplyPick(team().lab.rag,pk.cfg);save();render()};
  $('#dpForm').onsubmit=e=>{e.preventDefault();dpAsk($('#dpQ').value)};
  $$('[data-sug]').forEach(b=>b.onclick=()=>{$('#dpQ').value=b.dataset.sug;dpAsk(b.dataset.sug)});
  dpMsgs();dpDraw()}
@@ -49,38 +58,43 @@ function dpDraw(){const slot=$('#aiSlot');if(!slot)return;const L=lab().rag,read
  b.innerHTML=busy==='base'?`<p class="hint">${T('Uruchamiam asystenta: wczytuję wektory bazy wiedzy…','Starting the assistant: loading the knowledge-base vectors…')}</p>`:ragReady(L)?`<p class="dp-ok">${ic('circle-check')}${T(`Asystent działa: ${RAGB.ch.length} fragmentów w bazie.`,`The assistant is running: ${RAGB.ch.length} fragments in the base.`)}</p>`:`<p class="hint" style="margin-bottom:0">${ready?T('Asystent uruchomi się przy pierwszym pytaniu (baza wiedzy wczyta się z tej przeglądarki albo zbuduje od nowa).','The assistant starts at the first question (the knowledge base loads from this browser or is built anew).'):T('Wpiszcie kod zajęć, żeby uruchomić asystenta.','Enter the class code to start the assistant.')}</p>`;
  const dot=$('#dpDot');if(dot){dot.className='dp-dot'+(ragReady(L)&&ready?' is-on':'');dot.textContent=ragReady(L)&&ready?T('działa','online'):T('wyłączony','offline')}
  icons(b);dpTestDraw()}
-function dpMsgs(){const box=$('#dpMsgs');if(!box)return;const M=X.dpChat||(X.dpChat=[]);
+function dpMsgs(){const box=$('#dpMsgs');if(!box)return;dpSess();const M=X.dpChat;
  box.innerHTML=M.length?M.map((m,i)=>m.who==='u'?`<div class="dp-m dp-u">${esc(m.text)}</div>`:`<div class="dp-m dp-a${m.refused?' is-ref':''}${m.pending?' is-wait':''}">${m.pending?T('Szukam w procedurach…','Searching the procedures…'):esc(m.text)}${(m.src||[]).length?`<span class="dp-src">${m.src.map(s=>`<button type="button" class="chip chip-xs" data-doc="${esc(s.doc)}" data-par="${esc(s.par||'')}">${esc(DOC_NAME(s.doc))}${s.par?` §${esc(s.par)}`:''}</button>`).join('')}</span>`:''}${m.warn||''}</div>`).join(''):`<p class="hint dp-empty">${T('Napiszcie pierwsze pytanie albo kliknijcie podpowiedź poniżej.','Type the first question or click a suggestion below.')}</p>`;
  $$('[data-doc]',box).forEach(b=>b.onclick=()=>openDocModal(b.dataset.doc,b.dataset.par));box.scrollTop=box.scrollHeight}
 async function dpAsk(q){q=String(q||'').trim();if(!q||X.dpBusy)return;if(AIS.state!=='ready'){toast(T('Najpierw wpiszcie kod zajęć i naciśnijcie „Połącz”.','First enter the class code and press “Connect”.'));const c=$('#aiCode');if(c)c.focus();return}
- const M=X.dpChat||(X.dpChat=[]),pend={who:'a',pending:true};M.push({who:'u',text:q},pend);$('#dpQ').value='';dpMsgs();$('#dpSend').disabled=true;
- try{if(!ragReady()){X.dpBusy='base';dpDraw();await dpEnsureBase();X.dpBusy='';dpDraw()}
+ if(dpDrift()){toast(DP_DRIFT());return}
+ dpSess();const M=X.dpChat,pend={who:'a',pending:true};M.push({who:'u',text:q},pend);$('#dpQ').value='';dpMsgs();$('#dpSend').disabled=true;
+ try{if(!ragReady()){X.dpBusy='base';dpDraw();const ok=await dpEnsureBase();X.dpBusy='';dpDraw();if(!ok){Object.assign(pend,{pending:false,err:true,text:DP_NOBASE()});return}}
   X.dpBusy='ask';const L=lab().rag,ans=await ragLLMAsk(q,L);
   Object.assign(pend,{pending:false,text:ans.a,src:ans.src||[],refused:ans.refused,warn:ragWarnings(ans.src)});X.dpLast={q,ans};
   const D=dpState();D.asked++;save();renderPathBar()}
  catch(e){Object.assign(pend,{pending:false,text:e instanceof AiError?aiErrText(e.kind):T('Nie udało się uzyskać odpowiedzi.','No answer could be obtained.'),err:true});aiFailToast(e)}
  finally{X.dpBusy='';const s=$('#dpSend');if(s)s.disabled=false;dpMsgs();dpBack();dpDraw()}}
 // The testing window: the fragments the search ranked for the last question, the ones above the threshold went to the model.
-function dpBack(){const o=$('#dpBackBody');if(!o||!X.dpLast)return;const{q,ans}=X.dpLast,L=lab().rag;
+function dpBack(){const o=$('#dpBackBody');dpSess();if(!o||!X.dpLast)return;const{q,ans}=X.dpLast,L=lab().rag;
  o.innerHTML=`<p style="margin-top:0"><b>${T('Pytanie','Question')}:</b> ${esc(q)}</p><p class="hint">${T(`Próg podobieństwa ${num(L.min,2)}, do modelu idzie do ${L.k} fragmentów.`,`Similarity threshold ${num(L.min,2)}, up to ${L.k} fragments go to the model.`)}</p>
   <ol class="dp-ret">${(ans.ret||[]).map(x=>{const c=RAGB.ch[x.i];return`<li class="${x.u?'is-used':''}"><span class="dp-ret-h"><code>${esc(DOC_NAME(x.d))} §${esc(x.p)}</code><span class="edu-chip tone-${x.u?'green':'stone'}">${num(x.s,2)} · ${x.u?T('do modelu','to the model'):T('pominięty','skipped')}</span>${DOC_ARCHIVED(x.d)?`<span class="edu-chip tone-red">${T('nieobowiązujący','not in force')}</span>`:''}</span>${c?`<span class="dp-ret-t">${esc(c.text.slice(0,220))}${c.text.length>220?'…':''}</span>`:''}</li>`}).join('')}</ol>
   <p class="hint" style="margin-bottom:0">${ans.refused&&!(ans.ret||[]).some(x=>x.u)?T('Żaden fragment nie przeszedł progu, więc model nie dostał nic i asystent odmówił.','No fragment passed the threshold, so the model got nothing and the assistant refused.'):ans.refused?T('Fragmenty trafiły do modelu, ale uznał, że nie ma w nich odpowiedzi.','Fragments reached the model, but it found no answer in them.'):T('Odpowiedź powstała tylko z zielonych fragmentów.','The answer was written only from the green fragments.')}</p>`}
 // ─── The final test ───
-function dpTestDraw(){const o=$('#dpTest');if(!o)return;const t=team(),L=t.lab.rag,D=dpState(),pk=ragPickedRun(t),asked=D.asked,can=asked>=DP_MIN_ASK,rows=X.dpRun?X.dpRun.rows:D.rows,res=X.dpRun?X.dpRun.res:D.res;
+function dpTestDraw(){const o=$('#dpTest');if(!o)return;const t=team(),L=t.lab.rag,D=dpSess(),pk=ragPickedRun(t),asked=D.asked,can=asked>=DP_MIN_ASK,rows=X.dpRun?X.dpRun.rows:D.rows,res=X.dpRun?X.dpRun.res:D.res;
  o.innerHTML=card('flag',T(`Test końcowy: ${RQ_TEST.length} pytań, których asystent nigdy nie widział`,`Final test: ${RQ_TEST.length} questions the assistant has never seen`),`<p style="margin-top:0">${T(`Te pytania nie były w zestawie ćwiczeniowym, więc ustawień nie dało się do nich dopasować. Wynik pokaże, jak asystent poradzi sobie z prawdziwymi pytaniami pracowników. Wśród nich są pytania spoza dokumentów – tu dobra odpowiedź to odmowa.`,`These questions were not in the practice set, so the settings could not be fitted to them. The score shows how the assistant copes with real staff questions. Some are out of scope – there the right answer is a refusal.`)}</p>
   ${!can&&!res?`<div class="callout tone-yellow edu-block"><p style="margin:0">${T(`Najpierw przetestujcie asystenta w czacie: zadaliście ${asked} z ${DP_MIN_ASK} pytań.`,`First try the assistant in the chat: you asked ${asked} of ${DP_MIN_ASK} questions.`)}</p></div>`:''}
   ${D.done?'':`<div class="row mt"><button type="button" class="${res?'btn-ghost':'btn'}" id="dpRun" ${can||res?'':'disabled'}>${ic(res?'rotate-ccw':'play')}${res?T('Uruchomcie test ponownie','Run the test again'):T('Uruchomcie test końcowy','Run the final test')}</button></div>${aiRunBox('dpRunBox')}`}
   <div id="dpRes">${res?dpResHTML(rows,res,pk):''}</div>`,{tone:'red'});
  const r=$('#dpRun');if(r)r.onclick=dpRunTest;dpBindRes();icons(o)}
 async function dpRunTest(){if(X.dpBusy)return;if(AIS.state!=='ready'){toast(T('Najpierw wpiszcie kod zajęć i naciśnijcie „Połącz”.','First enter the class code and press “Connect”.'));return}
- const L=lab().rag,b=$('#dpRun');X.dpBusy='test';b.disabled=true;
- try{if(!ragReady()){await dpEnsureBase()}
-  // The test is now seen: the lab's settings stay locked from here on, as with the old reveal.
-  if(!L.revealed){L.revealed=true;L.testViews=(L.testViews||0)+1;save()}
+ if(dpDrift()){toast(DP_DRIFT());return}
+ const L=lab().rag,b=$('#dpRun'),D0=dpSess();X.dpBusy='test';if(b)b.disabled=true;
+ try{if(!ragReady()&&!(await dpEnsureBase())){toast(DP_NOBASE());return}
   const run=aiStart('dpRunBox',RQ_TEST.length,T('Pytania testu','Test questions'));
   try{const cfg={docs:ragDocIds(L),size:L.size,overlap:L.overlap,k:L.k,min:L.min,ins:L.ins,judge:false},r=await ragEvalLLM(cfg,RQ_TEST,{signal:run.signal,onProgress:run.progress});
    const rows=r.rows.map((x,i)=>({...x,why:dpWhy(x,RQ_TEST[i]),found:rqDocs(RQ_TEST[i]).every(d=>(x.ret||[]).some(y=>y.u&&y.d===d)),srcTxt:(x.src||[]).map(s=>DOC_NAME(s.doc)+(s.par?' §'+s.par:'')).join(', ')}));
-   X.dpRun={...r,judge:false,rows};const D=dpState();D.rows=rows.map(x=>({q:x.q,a:x.a,good:x.good,refused:x.refused,oos:x.oos,doc:x.doc,type:x.type,src:x.srcTxt,found:x.found,why:x.why}));D.res={ok:r.res.ok,n:r.res.n,ref:r.res.ref,nOos:r.res.nOos,hit:r.res.hit};save()}
+   // A reset, import or team switch during the run replaced the deploy object: the result is not this team's any more.
+   if(dpState()!==D0)return;
+   // The test is now seen: the lab's settings stay locked from here on, as with the old reveal. Locked only once the
+   // run succeeded, so a failed or cancelled run (no question shown) leaves the lab open.
+   if(!L.revealed){L.revealed=true;L.testViews=(L.testViews||0)+1}
+   X.dpRun={...r,judge:false,rows};const D=D0;D.rows=rows.map(x=>({q:x.q,a:x.a,good:x.good,refused:x.refused,oos:x.oos,doc:x.doc,type:x.type,src:x.srcTxt,found:x.found,why:x.why}));D.res={ok:r.res.ok,n:r.res.n,ref:r.res.ref,nOos:r.res.nOos,hit:r.res.hit};save()}
   finally{run.end()}}
  catch(e){if(e instanceof AiError)aiFailToast(e);else{console.error('dpRunTest',e);toast(T('Test końcowy się nie udał.','The final test failed.'))}}
  finally{X.dpBusy='';dpDraw()}}
@@ -103,11 +117,11 @@ function dpResHTML(rows,res,pk){const t=team(),D=dpState(),W=DP_WHY(),rate=res.n
   <textarea id="dpNote" class="input" rows="3" maxlength="1500" ${D.done?'disabled':''}>${esc(D.note||'')}</textarea><p class="hint" id="dpNoteE" role="alert"></p>
   ${D.done?`<div class="callout tone-green edu-block mt"><p style="margin:0"><b>${T('Warsztat zakończony.','Workshop finished.')}</b> ${T('Wynik testu i wasz wniosek są w dzienniku. Zapiszcie wyniki i raport.','The test score and your conclusion are in the log. Save the results and the report.')}</p><p class="mt" style="margin-bottom:0"><button type="button" class="btn" id="dpFinish">${T('Wyniki i raport','Results and report')} ${ic('arrow-right')}</button></p></div>`
    :`<p class="mt"><button type="button" class="btn" id="dpSave">${ic('check')}${T('Zapiszcie wynik testu i zakończcie warsztat','Save the test score and finish the workshop')}</button></p>`}`}
-function dpBindRes(){const D=dpState();
+function dpBindRes(){const D=dpSess();
  $$('[name=dpMeets]').forEach(r=>r.onchange=()=>{D.meets=r.value;save()});
  const n=$('#dpNote');if(n)n.oninput=()=>{D.note=n.value;save()};
  const f=$('#dpFinish');if(f)f.onclick=()=>go('deliver');
- const s=$('#dpSave');if(s)s.onclick=()=>{const t=team(),L=t.lab.rag,R=X.dpRun,note=(D.note||'').trim(),err=$('#dpNoteE');
+ const s=$('#dpSave');if(s)s.onclick=()=>{const t=team(),L=t.lab.rag,R=X.dpFor===D?X.dpRun:null,note=(D.note||'').trim(),err=$('#dpNoteE');
   if(!D.meets){err.textContent=T('Zaznaczcie, czy asystent spełnia wasze kryterium.','Mark whether the assistant meets your criterion.');return}
   if(note.length<10){err.textContent=T('Napiszcie co najmniej jedno zdanie wniosku (od 10 znaków).','Write at least one sentence of conclusion (10+ characters).');$('#dpNote').focus();return}
   if(!R){err.textContent=T('Uruchomcie test ponownie – wynik z wcześniejszej sesji nie ma pełnych danych do dziennika.','Run the test again – the result from an earlier session lacks the full data for the log.');return}

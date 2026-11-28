@@ -63,6 +63,7 @@
   /* Red - danger / important / wrong (use sparingly) */
   --red:      #E5322D;
   --red-600:  #C92823;
+  --red-700:  #A61F1B;   /* hover of red buttons */
   --red-soft: #C92823;   /* = red-600, white text 5.5:1 */
   --red-ink:  #FFFFFF;
 
