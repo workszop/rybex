@@ -15,6 +15,7 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM(),L=t.lab.rag,pick=t.log[2],cfg=pick.c
   life4:'Najgroźniejsza jest pewna odpowiedź ze starą wartością (np. kontrola szwu co 60 zamiast co 30 minut). Wyłapiemy ją pytaniami o zmienione procedury w zestawie do oceny.',
   life5:'Właścicielem jest kierownik działu jakości. Zgłoszona błędna odpowiedź trafia do przeglądu w ciągu doby, a poprawka do bazy i do zestawu testowego.'};
  t.seen={data:true,testSave:true,report:false,'demo.life':true,'demo.tok':true,'demo.rag':true,'demo.ragPuzzle':true,'demo.split':true,'demo.metr':true,'room.rag.brief':true,'room.rag.data':true,'room.rag.method':true,'room.rag.experiment':true,'room.rag.results':true};
+ t.dataFolders=DATA_FOLDERS.filter(g=>g.kind==='useful').map(g=>g.id);t.dataOk=true;
  t.site={newsRead:true,contactSent:false,intranetOpened:true};
  t.risks={privacy:1,hallucination:2,aiact:0,bias:1,injection:2};
  // Lab: all files read, the documents in force, three experiments, the third picked for the go-live.
@@ -28,17 +29,19 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM(),L=t.lab.rag,pick=t.log[2],cfg=pick.c
   'Karty kontrolne szwu przechowuje dział jakości przez 3 lata (PROCES-01).',
   'Bloki ryby mrożonej muszą mieć przy przyjęciu temperaturę nie wyższą niż −18°C (PROCES-08).',
   'Na reklamację odpowiadamy w ciągu 14 dni od zgłoszenia (PROCES-04).',
-  'Nie znalazłem tej informacji w opisach procesów.','Nie znalazłem tej informacji w opisach procesów.'],
-  WHY=['ok','ok','ok','ok','ok','missing','refuseOk','refuseOk'],SRC=['PROCES-03 §2','PROCES-04 §3','PROCES-05 §3','PROCES-01 §4','PROCES-08 §2','PROCES-04 §2','',''];
+  'Nie znalazłem tej informacji w opisach procesów.','Nie znalazłem tej informacji w opisach procesów.',
+  'Partię trzeba wstrzymać zawsze, także przy jednej puszce; sprawdza się też dwie partie sterylizowane tego samego dnia w tej samej retorcie, a dział jakości bada wstrzymaną partię w ciągu 5 dni roboczych (PROCES-06).',
+  'Świeża ryba musi mieć od 0 do 2°C, bloki mrożone nie więcej niż −18°C (PROCES-08).'],
+  WHY=['ok','ok','ok','ok','ok','missing','refuseOk','refuseOk','ok','missing'],SRC=['PROCES-03 §2','PROCES-04 §3','PROCES-05 §3','PROCES-01 §4','PROCES-08 §2','PROCES-04 §2','','','PROCES-06 §4','PROCES-08 §2'];
  const rows=RQ_TEST.map((r,i)=>({q:r.q[li],a:A[i],good:WHY[i]==='ok'||WHY[i]==='refuseOk',refused:!!r.oos,oos:!!r.oos,doc:rqDocs(r).join(', '),type:r.type,src:SRC[i]?DOC_NAME(SRC[i].split(' ')[0])+' '+SRC[i].split(' ')[1]:'',found:!r.oos,why:WHY[i]}));
  const n=rows.filter(r=>!r.oos).length,ok=rows.filter(r=>!r.oos&&r.good).length,nOos=rows.length-n,ref=rows.filter(r=>r.oos&&r.good).length;
- const note='Można wdrożyć. 5 z 6 poprawnych odpowiedzi i obie odmowy poprawne – spełnia nasze kryterium. Przed wdrożeniem: polecenie ma każać odpowiadać na każdą część pytania (pytanie o reklamację i próbkę dostało tylko pół odpowiedzi).';
- t.deploy={asked:4,done:true,meets:'yes',note:note.replace(/^Można wdrożyć\. /,''),ts:'2026-11-05T11:40:00.000Z',rows,res:{ok,n,ref,nOos,hit:n}};
+ const note='Można wdrożyć. 6 z 8 poprawnych odpowiedzi i obie odmowy poprawne – spełnia nasze kryterium. Przed wdrożeniem: polecenie ma każać odpowiadać na każdą część pytania (przy pytaniach o reklamację i o dostawę ryby asystent podał tylko część faktów).';
+ t.deploy={checks:{dent:'yes',code:'yes',hold:'yes',smell:'yes'},asked:5,done:true,meets:'yes',note:note.replace(/^Można wdrożyć\. /,''),ts:'2026-11-05T11:40:00.000Z',rows,res:{ok,n,ref,nOos,hit:n}};
  t.log.push({id:'final1',ts:'2026-11-05T11:40:00.000Z',track:'rag',cfg:{...cfg},res:{hit:n,ok,ref,n,nOos,prec:.83,test:true,deploy:true,ai:{...pick.res.ai,calls:8,cost:.0021,paid:.0021},primary:{m:'poprawne odpowiedzi modelu (test końcowy)',v:ok/n,hi:true,test:true}},note,testViews:1});
  // Report: every checklist item and all six notes.
  t.checks=Object.fromEntries(SEC().flatMap(s=>s.items.map((_,i)=>[s.id+'.'+i,true])));
  Object.assign(t.notes,{4:'Prototyp działa w przeglądarce z kodem zajęć. Trzy eksperymenty: wszystkie dokumenty (16/24), bez archiwalnej wersji kontroli szwu (19/24), k=5 zamiast 3 (20/24 i wszystkie odmowy poprawne). Do wdrożenia wybraliśmy trzeci.',
-  5:'Test końcowy: 5 z 6 poprawnych odpowiedzi i 2 z 2 poprawne odmowy. Błąd: pytanie o termin reklamacji i próbkę archiwalną dostało odpowiedź tylko na pierwszą część. Wniosek: poprawić polecenie, dopisać takie pytania do zestawu.',
+  5:'Test końcowy: 6 z 8 poprawnych odpowiedzi i 2 z 2 poprawne odmowy. Błędy: dłuższe pytania (reklamacja i próbka archiwalna, dostawa świeżej i mrożonej ryby) dostały odpowiedź tylko na część. Wniosek: poprawić polecenie, dopisać takie pytania do zestawu.',
   6:'Koszt ok. 15–20 USD miesięcznie przy 80 pracownikach. Dokumenty zostają w zakładzie (hybrydowo). Co tydzień przegląd odpowiedzi bez źródła, raz na kwartał ocena na zestawie testowym; właściciel: dział jakości.'});
  return t}
 function demoSeed(){const p=new URLSearchParams(location.search),force=p.get('demo')==='1';if(location.protocol!=='file:'&&!force)return;
