@@ -117,7 +117,7 @@ The team presents:
 - a description of further work needed for deployment, including integration, quality monitoring and system maintenance.
 `;
 
-const NAV=[['home','house',['Start','Start']],['brief','clipboard-list',['Opis projektu','Brief']],['data','folder-open',['Dane','Data']],['demos','clapperboard',['Proces','Process']],['lab','flask-conical',['Laboratorium','Build lab']],['arch','network',['Architektura','Architecture']],['deliver','circle-check',['Wyniki i raport','Results and report']]];
+const NAV=[['home','house',['Start','Start']],['brief','clipboard-list',['Opis projektu','Brief']],['data','folder-open',['Dane','Data']],['demos','clapperboard',['Proces','Process']],['lab','flask-conical',['Laboratorium','Build lab']],['arch','network',['Architektura','Architecture']],['golive','rocket',['Wdrożenie','Go-live']],['deliver','circle-check',['Wyniki i raport','Results and report']]];
 const DEMO_KEYS=['life','tok','rag','split','metr','risk'],LAB_KEYS=['rag'];
 const FILES=()=>[
  {d:'01_brief',f:[['project_description.md','md']]},

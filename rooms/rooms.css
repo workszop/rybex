@@ -176,3 +176,13 @@
 .room-root.is-flat .room-panel-body { overflow: visible; max-height: none; }
 .room-root.is-flat .room-panel-foot { position: sticky; bottom: 0; z-index: 4; }
 #roomHost.is-flat { height: auto !important; border-top: 0; }
+
+/* Wizard in the 3D room: Next at the top right of the panel, "Wróć do pokoju" at the foot's right end. */
+.room-root.is-wizard-3d .room-panel-nav { align-items: center; gap: 8px; }
+.room-root.is-wizard-3d .room-panel-nav .room-onward { padding: 9px 16px; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+.room-home {
+  font: 700 var(--body-sm, 14px)/1.2 var(--font-sans, system-ui, sans-serif); cursor: pointer; color: var(--ink, #1C1917);
+  background: var(--surface, #fff); border: 1.5px solid var(--ink, #1C1917); border-radius: var(--r-pill, 999px); padding: 10px 18px;
+}
+.room-home:hover { background: var(--paper-3, #EAE6E0); }
+.room-home[hidden], .room-full-btn[hidden] { display: none; }

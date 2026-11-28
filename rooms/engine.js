@@ -36,8 +36,8 @@
   const EYE = 1.65, RADIUS = 0.3, SPEED = 3.2, PITCH_MAX = Math.PI / 3, LOOK_RATE = 0.005, PR_MAX = 1.5;
   const LABEL_PX = 34, LABEL_PX_FAR = 28; // station label height on screen (CSS px), near and far
   const TXT = {
-    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
-    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
+    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', homeTitle: 'Zamknijcie panel i zobaczcie cały pokój ze stanowiskami', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
+    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', homeTitle: 'Close the panel and see the whole room with its stations', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
   };
   // The walk through a room: five stations in a fixed order. The guide at the bottom names the next one, the panel
   // says what to do at this one (opts.steps overrides the lines per station: { brief: 'text' | { pl, en }, ... }).
@@ -940,11 +940,16 @@
     const body = el('div', { class: 'room-panel-body' });
     for (const s of STATIONS) { slots[s] = el('div', { class: 'room-slot', 'data-station': s, hidden: true }); body.append(slots[s]); }
     const stepEl = el('span', { class: 'room-step' }), doEl = el('p', { class: 'room-panel-do' });
-    const head = el('header', { class: 'room-panel-head' }, [el('div', { class: 'room-panel-heading' }, [stepEl, titleEl]), el('div', { class: 'room-panel-nav' }, [fullBtn, wideBtn, prevBtn, nextBtn, closeBtn])]);
+    const navEl = el('div', { class: 'room-panel-nav' }, [fullBtn, wideBtn, prevBtn, nextBtn, closeBtn]);
+    const head = el('header', { class: 'room-panel-head' }, [el('div', { class: 'room-panel-heading' }, [stepEl, titleEl]), navEl]);
     const onwardBtn = el('button', { type: 'button', class: 'room-onward', 'data-room-onward': true });
     const backBtn = el('button', { type: 'button', class: 'room-back', 'data-room-back': true, hidden: true });
     const todoEl = el('p', { class: 'room-todo', 'aria-live': 'polite', hidden: true });
-    const foot = el('footer', { class: 'room-panel-foot' }, [backBtn, todoEl, onwardBtn]);
+    // Wizard in 3D: Next sits at the top right of the panel (where "Wróć do pokoju" was), and the foot ends with
+    // "Wróć do pokoju", which closes the panel and shows the whole room with the done stations ticked green.
+    const homeBtn = el('button', { type: 'button', class: 'room-home', 'data-room-home': true, title: L.homeTitle, hidden: true }, L.back);
+    const foot = el('footer', { class: 'room-panel-foot' }, [backBtn, todoEl, onwardBtn, homeBtn]);
+    if (opts.gate && !flat) { navEl.prepend(onwardBtn); fullBtn.hidden = true; homeBtn.hidden = false; rootEl.classList.add('is-wizard-3d'); }
     const panel = el('section', { class: 'room-panel', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': titleEl.id, hidden: true }, [head, doEl, body, foot]);
     rootEl.append(hint, bar, panel, liveEl);
     host.append(rootEl);
@@ -1084,6 +1089,7 @@
     on(prevBtn, 'click', () => step(-1));
     on(nextBtn, 'click', () => step(1));
     on(closeBtn, 'click', close);
+    on(homeBtn, 'click', () => { close(); if (g3 && g3.glideHome) g3.glideHome(); });
     on(onwardBtn, 'click', () => { if (onwardBtn.disabled) return; if (gateNow && subNext != null && subGo) { subGo(subNext); body.scrollTop = 0; if (flat) rootEl.scrollIntoView({ block: 'start' }); return; } if (onwardTo) open(onwardTo); else if (gateNow && finishGo) { close(); finishGo(); } else close(); });
     on(backBtn, 'click', () => { if (gateNow && subBack != null && subGo) { subGo(subBack); body.scrollTop = 0; return; } const i = STATIONS.indexOf(station); if (i > 0) open(STATIONS[i - 1]); });
     on(guideBtn, 'click', () => { if (guideTo) visit(guideTo); else if (gateNow && finishGo) finishGo(); });
@@ -1239,6 +1245,12 @@
         glide = { type: 'view', t0: performance.now(), dur, from: pos.clone(), to: new T.Vector3(...st.view.pos), y0: yaw, dy: angDiff(yaw, ty), p0: pitch, p1: tp };
         if (!dur) { finishGlide(); return 0; }
         return Math.round(dur * 1000);
+      };
+      // Back to where the walk starts (the door): the whole room in view.
+      api.glideHome = () => {
+        const to = new T.Vector3(...spec.spawn.pos), dur = reducedMotion ? 0 : Math.min(1.1, 0.35 + pos.distanceTo(to) / 7);
+        glide = { type: 'view', t0: performance.now(), dur, from: pos.clone(), to, y0: yaw, dy: angDiff(yaw, spec.spawn.yaw || 0), p0: pitch, p1: 0 };
+        if (!dur) finishGlide(); return Math.round(dur * 1000);
       };
       function finishGlide() { if (glide && glide.type === 'view') { pos.copy(glide.to); yaw = glide.y0 + glide.dy; pitch = glide.p1; } glide = null; apply(); }
 

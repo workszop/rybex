@@ -43,8 +43,8 @@ function ragGate(){const t=team(),L=t.lab.rag,n=expOf(t,'rag'),M=MIN_EXPERIMENTS
    data:{done:(L.docs||[]).length>0||n>0,todo:T('Otwórzcie pliki („czytajcie”) i dodajcie do bazy tylko te, które obowiązują.','Open the files (“read”) and add to the base only those in force.')},
    method:{done:built||n>0,todo:T('Ustawcie wielkość fragmentów i naciśnijcie „Zbudujcie bazę wiedzy”.','Set the fragment size and press “Build the knowledge base”.')},
    experiment:{done:n>=M,subs:{cur:ragExpCur(),go:i=>{X.ragExp=i;ragExpRender();if(X.room)X.room.handle.refresh()},items:Array.from({length:M},(_,i)=>({label:T(`Eksperyment ${i+1} z ${M}`,`Experiment ${i+1} of ${M}`),done:n>i,todo:n>i?T('Ten eksperyment jest zapisany.','This experiment is saved.'):!i?T(`Uruchomcie model na ${RQ_DEV.length} pytaniach i zapiszcie wynik w dzienniku.`,`Run the model on the ${RQ_DEV.length} questions and save the result to the log.`):T('Zmieńcie jedno ustawienie, uruchomcie model ponownie i zapiszcie wynik.','Change one setting, run the model again and save the result.')}))},todo:!n?T(`Eksperyment 1 z ${M}: uruchomcie model na ${RQ_DEV.length} pytaniach i zapiszcie wynik w dzienniku.`,`Experiment 1 of ${M}: run the model on the ${RQ_DEV.length} questions and save the result to the log.`):T(`Eksperyment ${Math.min(n+1,M)} z ${M}: zmieńcie jedno ustawienie, uruchomcie model ponownie i zapiszcie wynik.`,`Experiment ${Math.min(n+1,M)} of ${M}: change one setting, run the model again and save the result.`)},
-   results:{done:finalSaved(t,'rag'),todo:T('Odsłońcie test końcowy, uruchomcie na nim model i zapiszcie wynik.','Reveal the final test, run the model on it and save the result.')}},
-  finish:{label:T('Dalej: Architektura','Next: Architecture'),text:T('Laboratorium gotowe: eksperymenty i test końcowy są zapisane.','The lab is done: the experiments and the final test are saved.'),go:()=>go('arch')}}}
+   results:{done:n>=M&&ragPickOk(t),todo:T('Porównajcie zapisane eksperymenty i wybierzcie wersję asystenta, którą wdrażacie.','Compare the saved experiments and pick the assistant version you deploy.')}},
+  finish:{label:T('Dalej: Architektura','Next: Architecture'),text:T('Laboratorium gotowe: eksperymenty są zapisane, a wersja do wdrożenia wybrana. Test końcowy zrobicie na wdrożonym asystencie.','The lab is done: the experiments are saved and the version to deploy is picked. You run the final test on the deployed assistant.'),go:()=>go('arch')}}}
 // Experiments one at a time (the experiment station's sub-steps). X.ragExp is the experiment on screen, 0-based; it never runs
 // ahead of the saved ones. A saved experiment shows its record; the current one shows what to change, the run and the save.
 function ragExpCur(){const n=expOf(team(),'rag'),M=MIN_EXPERIMENTS;if(X.ragExpTeam!==S.team){X.ragExp=null;X.ragExpTeam=S.team}if(X.ragExp==null||X.ragExp>Math.min(n,M-1))X.ragExp=Math.min(n,M-1);return X.ragExp}
@@ -54,6 +54,21 @@ function ragExpRender(){const v=$('#ragExpView');if(!v)return;const t=team(),run
  done.innerHTML=rec?`<div class="card mt"><div class="card-body"><p style="margin-top:0">${esc(logText(rec))}</p>${rec.note?`<p style="margin-bottom:0"><b>${T('Wniosek','Conclusion')}:</b> ${esc(rec.note)}</p>`:''}</div></div>`:'';
  ['#ragSecRun','#ragSecAsk','#ragIdeasFold'].forEach(sel=>{const e=$(sel);if(e)e.hidden=!live});
  $$('[data-exp-go]',head).forEach(b=>b.onclick=()=>{const to=b.dataset.expGo;if(to==='ask'){const a=$('#ragSecAsk');if(a)a.scrollIntoView({block:'start',behavior:'smooth'})}else go(to)})}
+// Lab step 5: the saved experiments side by side; the team picks the one that goes live. Picking copies its settings back
+// to the lab (documents, fragments, k, threshold, instruction), so the go-live view builds exactly that assistant.
+function ragPickRender(){const v=$('#ragPickView');if(!v)return;const t=team(),L=t.lab.rag,runs=t.log.filter(l=>l.track==='rag'&&!(l.res&&l.res.test)),M=MIN_EXPERIMENTS,pk=ragPickedRun(t),best=runs.reduce((b,l)=>!b||(l.res.ok/(l.res.n||1))>(b.res.ok/(b.res.n||1))?l:b,null);
+ if(runs.length<M){v.innerHTML=`<div class="callout tone-yellow edu-block"><p style="margin:0">${T(`Najpierw zapiszcie ${M} eksperymenty w kroku 4 (macie ${runs.length}).`,`First save ${M} experiments in step 4 (you have ${runs.length}).`)}</p></div>`;return}
+ const rate=l=>l.res&&l.res.n?l.res.ok/l.res.n:0;
+ v.innerHTML=card('git-compare',T('Krok 5 · Wybór wersji do wdrożenia','Step 5 · The version to deploy'),`<p style="margin-top:0">${T('Porównajcie eksperymenty i wybierzcie ten, który trafi do pracowników. Liczy się nie tylko liczba poprawnych odpowiedzi: ważne są też poprawne odmowy (asystent nie zmyśla) i trafne źródła. Test końcowy zrobicie dopiero na wdrożonym asystencie.','Compare the experiments and pick the one that goes to the staff. Not only correct answers count: correct refusals (the assistant does not make things up) and right sources matter too. You run the final test on the deployed assistant.')}</p>
+  <div class="rag-pick" role="radiogroup" aria-label="${esc(T('Wersja do wdrożenia','Version to deploy'))}">${runs.map((l,i)=>{const r=l.res,on=pk&&pk.id===l.id;return`<button type="button" class="rag-pick-o${on?' is-on':''}" role="radio" aria-checked="${!!on}" data-pick="${l.id}"><span class="rag-pick-h"><b>${T(`Eksperyment ${i+1}`,`Experiment ${i+1}`)}</b>${l===best?`<span class="edu-chip tone-green">${T('najlepszy wynik','best score')}</span>`:''}${on?`<span class="edu-chip tone-yellow">${T('wdrażana wersja','deployed version')}</span>`:''}</span>
+   <span class="rag-pick-s"><span><b>${r.ok}/${r.n}</b> ${T('poprawnych odpowiedzi','correct answers')} (${pct(rate(l))})</span><span><b>${r.ref}/${r.nOos}</b> ${T('poprawnych odmów','correct refusals')}</span><span><b>${pct(r.prec||0)}</b> ${T('trafnych źródeł','right sources')}</span></span>
+   <span class="hint rag-pick-c">${esc(cfgText(l))}</span>${l.note?`<span class="rag-pick-n">${T('Wniosek','Conclusion')}: ${esc(l.note)}</span>`:''}</button>`}).join('')}</div>
+  ${pk?`<div class="callout tone-green edu-block mt"><p style="margin:0">${T('Wersja wybrana. Ustawienia laboratorium są teraz takie jak w tym eksperymencie. Następny krok: Architektura, a potem Wdrożenie, gdzie przetestujecie asystenta w czacie i zrobicie test końcowy.','Version picked. The lab settings now match this experiment. Next: Architecture, then Go-live, where you try the assistant in the chat and run the final test.')}</p></div>`:''}`,{tone:'yellow'});
+ $$('[data-pick]',v).forEach(b=>b.onclick=()=>{const l=runs.find(x=>x.id===b.dataset.pick);if(!l)return;const c=l.cfg||{},L2=team().lab.rag;
+  if(L2.revealed){toast(T('Test końcowy jest odsłonięty – wersji nie można już zmienić.','The final test is revealed – the version can no longer change.'));return}
+  L2.pick=l.id;if(Array.isArray(c.docs))L2.docs=c.docs.slice();['size','overlap','k','min'].forEach(x=>{if(typeof c[x]==='number')L2[x]=c[x]});L2.ins=c.ins||null;save();
+  announce(T('Wybrano wersję do wdrożenia.','Version to deploy picked.'));ragPickRender();icons(v);if(X.room)X.room.handle.refresh();renderProg();if(typeof renderPathBar==='function')renderPathBar()});
+ icons(v)}
 // The station panels: a short brief with the class code, then the lab's blocks, each on its station; extras stay folded.
 function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild},fold=(sum,...els)=>{const d=document.createElement('details');d.className='mt';d.innerHTML=`<summary>${sum}</summary>`;els.filter(Boolean).forEach(e=>d.append(e));return d};
  const intro=div(card(M.ic,T('Wasze zadanie','Your task'),`<p style="margin-top:0"><b>${M.inp} → ${M.proc} → ${M.out}</b></p><p style="margin-bottom:0">${M.how}</p>`,{tone:'blue'}));
@@ -63,7 +78,7 @@ function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElem
   data:pane($('#ragSecDocs'),q),
   method:pane($('#ragSecChunks'),$('#ragSecBuild'),$('#ragSecMap')),
   experiment:pane(div('<div id="ragExpView"><div id="ragExpHead"></div><div id="ragExpDone"></div></div>'),$('#ragSecRun'),$('#ragSecAsk'),(()=>{const f=fold(T('Pomysły na kolejny eksperyment','Ideas for the next experiment'),$('#ragIdeas'));f.id='ragIdeasFold';return f})()),
-  results:pane($('#ragSecTest'),$('#challengeSlot'),log)}}
+  results:pane(div('<div id="ragPickView"></div>'),$('#challengeSlot'),log)}}
 // ─── Lab: walk-in rooms (rooms/*.js) ───
 // Room mode moves the lab sections just drawn into the five station panels of the track's room (never cloned, so ids,
 // handlers and typed text stay). #roomHost sits outside #main: re-renders keep the canvas and only swap the panels.
@@ -107,7 +122,7 @@ function roomSync(k){const flat=k==='rag'&&!ROOMS_OFF&&!roomWant();
  const P=k==='rag'?ragPanes(pane):(()=>{const hero=$('#main .group-hero').closest('.sec'),exp=pane($('#labProto')),meth=pane($('#labMethod')),brief=pane(hero,$('#labData')),res=pane($('#labExp')),data=pane();
   renderDataViewer(TRACK_FILE[k],data);return{brief,data,method:meth,experiment:exp,results:res}})();
  mainEl.replaceChildren($('.page-head',mainEl));const r=X.room,data=P.data;roomHost.hidden=false;document.body.classList.add('in-room');roomHost.style.setProperty('--room-head',Math.ceil(mainEl.getBoundingClientRect().height)+2+'px');
- if(r&&r.track===k&&r.lang===S.lang&&r.team===S.team&&!!r.flat===flat&&r.handle.status!=='disposed'){r.handle.setPanels(P);r.data=data;if(k==='rag')ragExpRender();return}
+ if(r&&r.track===k&&r.lang===S.lang&&r.team===S.team&&!!r.flat===flat&&r.handle.status!=='disposed'){r.handle.setPanels(P);r.data=data;if(k==='rag'){ragExpRender();ragPickRender()}return}
  // Seen-progress: the team's data file counts as seen when the data station opens, as on the data page.
  const h=Rooms.mount({host:roomHost,track:k,lang:S.lang,data:roomData(k),titles:ROOM_TITLES(),panels:P,seen:roomSeen(k),fullStations:k==='rag'?ROOM_STATIONS:['experiment'],guide:seen=>roomGuide(k,seen),gate:k==='rag'?ragGate:null,flat,start:X.roomLast,onEnter3d:flat&&roomCan()?()=>guardRun(()=>{S.rooms=true;save();render()}):null,onSave:S.example?null:exportTeam,
   // A station opened with the room cut by the fold or by the sticky bars: scroll so the room's top sits just under them (the whole room and panel in view, the page heading fully above).
@@ -115,7 +130,7 @@ function roomSync(k){const flat=k==='rag'&&!ROOMS_OFF&&!roomWant();
    if(ROOM_STATIONS.includes(s)&&!t.seen['room.'+k+'.'+s]){t.seen['room.'+k+'.'+s]=true;save()}
    if(s==='data'&&!t.seen.data&&trackFileOk(t.track,TRACK_FILE[k])){t.seen.data=true;save();renderPathBar()}renderLabSteps(k)},
   onExit2d:()=>guardRun(()=>{S.rooms=false;save();render();const b=$('#roomOn');if(b)b.focus()})});
- X.room={track:k,lang:S.lang,team:S.team,handle:h,data,flat};if(k==='rag')ragExpRender();
+ X.room={track:k,lang:S.lang,team:S.team,handle:h,data,flat};if(k==='rag'){ragExpRender();ragPickRender()}
  // The 3D view failed after all (scripts half-loaded, a shader error): the page view with the notice.
  if(h.status==='fallback'){X.roomFail=true;roomDispose();render()}}
 // The language-model bar is shown on the two tracks built with the language model.

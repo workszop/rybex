@@ -53,6 +53,12 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
  // Knowledge assistant: the settings of the base (documents, fragment size, overlap) and of the answer (k, threshold, instruction); `fit` is the signature of the last build, the vectors are never in the file.
  // Files from before the vector search ({k,chunk,min,...}, no `size`) keep the chat and the test views; search settings and the old run start from the defaults (the similarity scale changed).
  if('size'in r){const ids=DOCS.map(x=>x.id);if(Array.isArray(r.docs))d.lab.rag.docs=ids.filter(id=>r.docs.includes(id));if(Array.isArray(r.read))d.lab.rag.read=ids.filter(id=>r.read.includes(id));d.lab.rag.size=Math.round(clampNum(r.size,20,120,40)/10)*10;d.lab.rag.overlap=clampInt(r.overlap,0,2,0);d.lab.rag.k=clampInt(r.k,1,6,3);d.lab.rag.min=Math.round(clampNum(r.min,0,.8,.3)*100)/100;d.lab.rag.ins=typeof r.ins==='string'&&r.ins.trim()?r.ins.trim().slice(0,2000):null;d.lab.rag.fit=fit(r.fit);d.lab.rag.mrun=cleanRagRun(r.mrun)}
+ // The version chosen in lab step 5 for the go-live (a log entry id).
+ if(typeof r.pick==='string'&&r.pick.length<=40)d.lab.rag.pick=r.pick;
+ // Go-live: questions asked in the chat, the final-test rows (compact) and the team's verdict and conclusion.
+ if(isObj(t.deploy)){const p=t.deploy,str=(x,n)=>typeof x==='string'?x.slice(0,n):'';d.deploy={asked:clampInt(p.asked,0,1e4,0),done:p.done===true,meets:['yes','no'].includes(p.meets)?p.meets:'',note:str(p.note,1500),ts:str(p.ts,40),
+  rows:Array.isArray(p.rows)?p.rows.slice(0,40).filter(isObj).map(x=>({q:str(x.q,300),a:str(x.a,700),good:x.good===true,refused:x.refused===true,oos:x.oos===true,doc:str(x.doc,80),type:str(x.type,20),src:str(x.src,120),found:x.found===true,why:str(x.why,40)})):[],
+  res:isObj(p.res)?{ok:clampInt(p.res.ok,0,99,0),n:clampInt(p.res.n,0,99,0),ref:clampInt(p.res.ref,0,99,0),nOos:clampInt(p.res.nOos,0,99,0),hit:clampInt(p.res.hit,0,99,0)}:null}}
  d.lab.rag.testViews=clampInt(r.testViews,0,1e6,0);d.lab.rag.revealed=!!r.revealed;d.lab.rag.judge=!!r.judge;if(Array.isArray(r.msgs))d.lab.rag.msgs=r.msgs.map(cleanMsg).filter(Boolean);
  return d}
 function readStore(){const raw=localStorage.getItem(STORE_KEY);return raw?JSON.parse(raw):null}

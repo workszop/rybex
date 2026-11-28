@@ -1880,7 +1880,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     { const p = await fresh('#/demos/split'); await seed(p, () => { const t = team(); t.track = 'forecast'; t.goal = 'g'; t.onboardedAt = 'x'; t.site.newsRead = true; t.seen.data = true; qz(t, 'life'); });
       const st = () => p.$$eval('#demoTabs button', a => Object.fromEntries(a.map(b => [b.dataset.s, b.dataset.state])));
       const a = await st(); ok('fresh demo tabs mark done and to-do', a.life === 'done' && a.split === 'todo' && a.metr === 'todo' && a.tok === '' && a.rag === '' && a.risk === 'todo', JSON.stringify(a));
-      ok('fresh demos hint names the remaining demos', /Podział danych, Miary jakości/.test(await p.$eval('#pathBar', e => e.textContent)));
+      ok('fresh demos hint names the remaining demos', /Zestaw do oceny, Miary jakości/.test(await p.$eval('#pathBar', e => e.textContent)));
       await p.evaluate(() => { document.querySelectorAll('#quiz .qz-q').forEach((q, i) => q.querySelector(`[data-o="${QUIZZES().split[i].answer}"]`).click()); });
       ok('fresh a passed quiz marks its tab at once', (await st()).split === 'done');
       await p.close(); }

@@ -27,16 +27,17 @@ const trackFileOk=(k,f)=>!!k&&(k==='rag'?Object.entries(DOC_FILE).some(([id,n])=
 function hasWork(t){return!!(t.name.trim()||t.log.length||Object.values(t.checks).some(Boolean))}
 function demoDone(t,key){return quizDone(t,key)}
 function reqDemos(track){return['split','metr',...(AI_TRACKS.includes(track)?['tok']:[]),...(track==='rag'?['rag']:[])]}
-function PATH_STEPS(t=team()){const d=reqDemos(t.track).find(k=>!demoDone(t,k))||'split',lb=['lab',t.track||S.sub.lab],nw=newsDue(t);return[
+function PATH_STEPS(t=team()){const d=reqDemos(t.track).find(k=>!demoDone(t,k))||(riskCount(t)<4?'risk':'split'),lb=['lab',t.track||S.sub.lab],nw=newsDue(t);return[
  {id:'join',label:T('Przydział i strona firmy'),min:10,go:nw?['rybex','news']:['home'],hint:nw?T('przeczytajcie na stronie firmy komunikat o zwrocie partii'):T('podajcie nazwę zespołu i otwórzcie stronę firmową')},
  {id:'cycle',label:T('Cykl projektu'),min:10,go:['demos','life'],hint:T('przejdźcie etapy cyklu projektu AI')},
  {id:'task',label:T('Zadanie i kryterium','Task and criterion'),min:10,go:['brief'],hint:T('przeczytajcie notatkę i wpiszcie kryterium sukcesu','read the memo and write a success criterion')},
  {id:'data',label:T('Dane zadania'),min:15,go:['data'],hint:T('otwórzcie dane wybranego zadania')},
- {id:'demos',label:T('Proces','Process'),min:20,go:['demos',d],subs:reqDemos(t.track),hint:T('obejrzyjcie demonstracje wymagane dla waszego zadania')+(rem=>rem.length?': '+rem.join(', '):'')(reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]))},
+ {id:'demos',label:T('Proces','Process'),min:20,go:['demos',d],subs:[...reqDemos(t.track),'risk'],hint:T('przejdźcie wszystkie części procesu, łącznie z kartami ryzyk','go through every part of the process, the risk cards included')+(rem=>rem.length?': '+rem.join(', '):'')([...reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]),...(riskCount(t)<4?[DEMO_SUBS().find(x=>x[0]==='risk')[1]]:[])])},
  {id:'build',label:T('Laboratorium, runda 1'),min:25,go:lb,hint:T('zbudujcie pierwszą wersję rozwiązania, uruchomcie ją i zapiszcie wynik w dzienniku')},
- {id:'iterate',label:T('Rundy 2–3 i test'),min:30,go:lb,hint:({reveal:T('odsłońcie test końcowy jeden raz i zapiszcie wynik'),save:T('zapiszcie wynik testu w dzienniku – trafi do raportu jako ocena końcowa'),run:T('uruchomcie model na teście końcowym, a potem zapiszcie wynik'),again:T('nie zapisaliście wyniku testu: odsłońcie test ponownie i zapiszcie wynik (ponowne odsłonięcie liczy się jako kolejne oglądanie testu)')})[step7(t)]||T(`zapiszcie co najmniej ${MIN_EXPERIMENTS} ${plural(MIN_EXPERIMENTS,['eksperyment','eksperymenty','eksperymentów'],[])}, zmieniając jedną rzecz naraz (${ONE_THING(t.track)[0]})`,`save at least ${MIN_EXPERIMENTS} experiments, changing one thing at a time (${ONE_THING(t.track)[1]})`)},
+ {id:'iterate',label:T('Rundy 2–3 i wybór wersji','Rounds 2–3 and the version to deploy'),min:30,go:lb,hint:step7(t)==='pick'?T('wybierzcie w kroku 5 laboratorium wersję asystenta, którą wdrażacie','pick in lab step 5 the assistant version you deploy'):T(`zapiszcie co najmniej ${MIN_EXPERIMENTS} ${plural(MIN_EXPERIMENTS,['eksperyment','eksperymenty','eksperymentów'],[])}, zmieniając jedną rzecz naraz (${ONE_THING(t.track)[0]})`,`save at least ${MIN_EXPERIMENTS} experiments, changing one thing at a time (${ONE_THING(t.track)[1]})`)},
  // Risk cards first (the risk tab), then the four go-live decisions on the architecture view.
- {id:'risk',label:T('Ryzyka i wdrożenie'),min:20,pages:[['demos','risk'],['arch']],go:riskCount(t)>=4?['arch']:['demos','risk'],hint:T('odpowiedzcie na co najmniej cztery karty ryzyk i podejmijcie cztery decyzje wdrożeniowe')},
+ {id:'risk',label:T('Architektura i decyzje','Architecture and decisions'),min:20,pages:[['arch']],go:['arch'],hint:T('złóżcie schemat rozwiązania i podejmijcie cztery decyzje wdrożeniowe','build the solution diagram and take the four go-live decisions')},
+ {id:'deploy',label:T('Wdrożenie i test końcowy','Go-live and final test'),min:25,go:['golive'],hint:T('przetestujcie gotowego asystenta w czacie, uruchomcie test końcowy i zapiszcie wnioski','try the finished assistant in the chat, run the final test and save your conclusions')},
  {id:'report',label:T('Raport i wystąpienie'),min:15,go:['deliver'],hint:T('uzupełnijcie listę i wyeksportujcie raport')}]}
 // One place changes the team's task: go-live decision 3 (what is monitored) has per-track answers, so it is cleared.
 function setTrack(t,k){if(t.track!==k)delete t.arch.decisions.monitor;t.track=k}
@@ -49,21 +50,24 @@ const finalSaved=(t,k)=>t.log.some(l=>l.track===k&&(testSaved(l)||!t.seen.testSa
 // 'save' test visible and not saved, 'run' test visible but the model run on screen is a practice-set run,
 // 'again' test seen, hidden again and not saved; 'done'. Forecast and machine failures are done with the experiments:
 // their check is already on data the model did not see.
-function step7(t){const k=t.track,tl=k?testLabOf(t,k):null;if(!k||expOf(t,k)<MIN_EXPERIMENTS)return'exp';if(!tl||finalSaved(t,k))return'done';return tl.revealed?(pendingTest(k,t)?'save':'run'):tl.testViews<1?'reveal':'again'}
+// Where the lab's last step stands: 'exp' fewer than MIN_EXPERIMENTS, 'pick' no version chosen to deploy, 'done'.
+// The final test is no longer in the lab: it runs on the deployed assistant (view golive).
+function step7(t){const k=t.track;if(!k||expOf(t,k)<MIN_EXPERIMENTS)return'exp';return ragPickOk(t)?'done':'pick'}
+const ragPickedRun=t=>{const L=t.lab&&t.lab.rag,id=L&&L.pick;return id?t.log.find(l=>l.id===id&&l.track==='rag'&&!(l.res&&l.res.test))||null:null},ragPickOk=t=>!!ragPickedRun(t);
 // Step 1 needs the company news once the team is past onboarding. Only real prior work (a log entry or a ticked
 // checklist item) exempts a team from it: a typed name alone does not.
 const realWork=t=>t.log.length>0||Object.values(t.checks).some(Boolean);
 const pastOnboarding=t=>!!t.onboardedAt||hasWork(t);
 const newsDue=t=>pastOnboarding(t)&&!t.site.newsRead&&!realWork(t);
 function pathState(t){const k=t.track,ne=k?expOf(t,k):0,tl=k?testLabOf(t,k):null,
- done={join:pastOnboarding(t)&&(t.site.newsRead||realWork(t)),cycle:demoDone(t,'life'),task:!!(k&&t.goal.trim()),data:!!t.seen.data,demos:reqDemos(k).every(x=>demoDone(t,x)),
-  build:!!k&&(ne>=1||!!(tl&&(tl.revealed||tl.testViews>0))),iterate:ne>=MIN_EXPERIMENTS&&(!tl||finalSaved(t,k)),risk:riskDone(t),report:!!t.seen.report};
+ done={join:pastOnboarding(t)&&(t.site.newsRead||realWork(t)),cycle:demoDone(t,'life'),task:!!(k&&t.goal.trim()),data:!!t.seen.data,demos:reqDemos(k).every(x=>demoDone(t,x))&&riskCount(t)>=4,
+  build:!!k&&(ne>=1||!!(tl&&(tl.revealed||tl.testViews>0))),iterate:ne>=MIN_EXPERIMENTS&&ragPickOk(t),risk:riskDone(t),deploy:!!k&&finalSaved(t,k)&&!!(t.deploy&&t.deploy.done),report:!!t.seen.report};
  const all=PATH_STEPS(t),steps=all.map(s=>({id:s.id,done:!!done[s.id]})),isDone=s=>steps.find(x=>x.id===s.id).done,
   nx=all.find(s=>!done[s.id]),here=all.filter(onStep),last=[...all].reverse().find(isDone);
  const cur=(here.find(s=>!isDone(s))||here[here.length-1]||last||all[0]).id;
  return{steps,cur,next:nx?{id:nx.id,label:nx.label,go:nx.go}:null,doneCount:steps.filter(s=>s.done).length}}
 // Risk step: at least four risk cards answered and all four go-live decisions taken.
-function riskDone(t){return riskCount(t)>=4&&goLiveCount(t)===GO_LIVE_DECISIONS(t).length}
+function riskDone(t){return goLiveCount(t)===GO_LIVE_DECISIONS(t).length&&Object.values(t.arch.sel||{}).some(Boolean)}
 const riskCount=t=>RISK_SCENARIOS().filter(s=>riskChoice(t,s)>=0).length;
 // The step's target matches the current view and, where the step has one, the sub view.
 function onStep(s){if(s.pages)return s.pages.some(g=>g[0]===S.view&&(g.length<2||g[1]===S.sub[S.view]));if(s.go[0]!==S.view)return false;const sub=S.sub[S.view];return s.subs?s.subs.includes(sub):s.go.length<2||s.go[1]===sub}
@@ -100,10 +104,10 @@ function renderCaseBar(){const el=$('#caseBar'),t=team(),on=!!t.track&&CASE_VIEW
 // Next's text when the next step's target is the current page: the step's action, not a link elsewhere.
 const NEXT_HERE=id=>{const t=team();return({join:()=>S.view==='rybex'?T('Przeczytajcie komunikat o zwrocie partii'):$('#onboardName')?T('Podajcie nazwę zespołu'):T('Otwórzcie stronę firmową'),cycle:quizLabel,demos:quizLabel,
  task:()=>t.track?T('Wpiszcie kryterium sukcesu'):T('Wybierzcie zadanie'),data:()=>T('Otwórzcie dane swojego zadania'),build:()=>t.track==='rag'&&!expOf(t,'rag')?({build:T('Zbudujcie bazę wiedzy'),run:T('Uruchomcie model na zestawie ćwiczeniowym'),save:T('Zapiszcie wynik w dzienniku')})[ragNext(t.lab.rag)]:labBuilt(t,t.track)?T('Zapiszcie wynik w dzienniku'):AI_TRACKS.includes(t.track)?T('Uruchomcie model na zestawie ćwiczeniowym'):T('Wytrenujcie model'),
- iterate:()=>({reveal:revealGate(t.track)?T('Zapiszcie eksperyment'):T('Odsłońcie test końcowy'),save:T('Zapiszcie wynik testu'),run:T('Uruchomcie model na teście końcowym'),again:T('Odsłońcie test ponownie i zapiszcie wynik')})[step7(t)]||T('Zapiszcie eksperyment'),risk:()=>S.view==='arch'?T('Podejmijcie cztery decyzje wdrożeniowe'):T('Odpowiedzcie na pytania o ryzyka'),report:()=>T('Wyeksportujcie raport')})[id]?.()||T('Dalej')};
+ iterate:()=>step7(t)==='pick'?T('Wybierzcie wersję do wdrożenia','Pick the version to deploy'):T('Zapiszcie eksperyment'),risk:()=>T('Podejmijcie cztery decyzje wdrożeniowe'),deploy:()=>T('Przetestujcie asystenta i zróbcie test końcowy','Try the assistant and run the final test'),report:()=>T('Wyeksportujcie raport')})[id]?.()||T('Dalej')};
 // The path bar's Next label for a step (also the start page's main button): the action here, else where it leads.
 const nextLabel=(n,st=pathState(team()))=>{const s=PATH_STEPS().find(x=>x.id===n.id);return atTarget(s)?NEXT_HERE(s.id):`${T('Dalej')}: ${s.id===st.cur?NEXT_WHERE(s):s.label}`};
-const NEXT_WHERE=s=>({join:s.go[0]==='rybex'?T('strona firmy Rybex'):'',risk:s.go[0]==='arch'?T('decyzje wdrożeniowe'):'',demos:T('następna demonstracja')})[s.id]||s.label;
+const NEXT_WHERE=s=>({join:s.go[0]==='rybex'?T('strona firmy Rybex'):'',demos:T('następna demonstracja')})[s.id]||s.label;
 // A redraw keeps keyboard focus on the bar's control it was on (a run can end while the participant sits on Next);
 // not while Next itself navigates (pathNav), where the target page decides focus.
 function closePathMap(){const m=$('#pathMap'),b=$('#pathMapBtn');if(m)m.hidden=true;if(b)b.setAttribute('aria-expanded','false')}
@@ -207,5 +211,5 @@ function renderShell(){
  renderProg(false);renderSaveWarn();
  const d=document.body.dataset;d.example=String(S.example);d.view=S.view;d.team=S.team;d.lang=S.lang;d.sub=S.view==='demos'||S.view==='lab'||S.view==='rybex'?S.sub[S.view]:'';
  document.documentElement.lang=S.lang;document.title='RAG Lab – Rybex'}
-function render(){clearInterval(X.ragTimer);aiAbort();const key=`${S.team}|${S.view}|${S.sub.lab}`,keep=key===X.formKey?['expNote','qi'].map(id=>{const e=$('#'+id);return e?[id,e.value]:null}).filter(Boolean):[];X.formKey=key;if(S.view!=='lab'||!roomOk())roomDispose();renderShell();({home:vHome,brief:vBrief,data:vData,demos:vDemos,lab:vLab,arch:vArch,deliver:vDeliver,rybex:vRybex,trainer:vTrainer})[S.view]();keep.forEach(([id,v])=>{const e=$('#'+id);if(e)e.value=v});renderCaseBar();renderPathBar();icons()}
+function render(){clearInterval(X.ragTimer);aiAbort();const key=`${S.team}|${S.view}|${S.sub.lab}`,keep=key===X.formKey?['expNote','qi'].map(id=>{const e=$('#'+id);return e?[id,e.value]:null}).filter(Boolean):[];X.formKey=key;if(S.view!=='lab'||!roomOk())roomDispose();renderShell();({home:vHome,brief:vBrief,data:vData,demos:vDemos,lab:vLab,arch:vArch,golive:vGolive,deliver:vDeliver,rybex:vRybex,trainer:vTrainer})[S.view]();keep.forEach(([id,v])=>{const e=$('#'+id);if(e)e.value=v});renderCaseBar();renderPathBar();icons()}
 
