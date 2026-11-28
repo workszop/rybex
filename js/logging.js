@@ -12,15 +12,18 @@ function fmtTs(ts){const d=new Date(ts);return isNaN(d)?String(ts):d.toLocaleStr
 function logSig(cfg,res){return JSON.stringify([cfg,{...res,primary:{...(res||{}).primary,m:''}}])}
 // An entry saved with the final test visible and carrying its result (tracks with a hidden test only).
 const testSaved=l=>Object.hasOwn(TEST_TRACKS,l.track)&&testScore(l)!=null;
+// Lab step 5 lists the saved experiments to pick the version to deploy: redraw it after every save, since the station panel
+// is built once when the lab mounts and opening the station later does not redraw it.
+function pickSync(track){if(track==='rag'&&typeof ragPickRender==='function'){ragPickRender();if(X.room)X.room.handle.refresh()}}
 // opt is accepted for older callers and ignored.
 function logAdd(track,cfg,res,primary,opt={}){const t=team(),input=$('#expNote'),note=input?input.value.trim():'',same=logSig(cfg,{...res,primary}),fin=testSaved({track,res:{...res,primary}});
  const dup=t.log.find(l=>l.track===track&&l.cfg&&l.res&&logSig(l.cfg,l.res)===same);
- if(dup&&note&&!dup.note){dup.note=note;input.value='';noteErr(false);noteSync(track);save();renderProg();renderLabLog(track);toast(T('Dopisaliśmy wniosek do zapisanego wyniku.'));return}
+ if(dup&&note&&!dup.note){dup.note=note;input.value='';noteErr(false);noteSync(track);save();renderProg();renderLabLog(track);pickSync(track);toast(T('Dopisaliśmy wniosek do zapisanego wyniku.'));return}
  if(dup){toast(T('Ten wynik jest już w dzienniku. Zmieńcie jedno ustawienie, aby zapisać nowy eksperyment.'),{action:[T('Otwórz dziennik'),()=>go('deliver')]});return}
  if(noteRequired(track,fin)&&!note&&!S.trainer){toast(NOTE_MSG());noteErr(true);if(input)input.focus();return}
  const tv=(testLabOf(t,track)||{testViews:0}).testViews;
  t.log.push({id:newId(),ts:new Date().toISOString(),track,cfg,res:{...res,primary},note,testViews:tv});if(input)input.value='';noteErr(false);noteSync(track);
- const ok=save();renderProg();renderHeroProg(track);renderLabSteps(track);renderLabLog(track);syncRevealGate();updateSaveReady(track,cfg,res,primary);if(S.view==='lab'&&S.sub.lab===track)renderChallenge(track);
+ const ok=save();renderProg();renderHeroProg(track);renderLabSteps(track);renderLabLog(track);pickSync(track);syncRevealGate();updateSaveReady(track,cfg,res,primary);if(S.view==='lab'&&S.sub.lab===track)renderChallenge(track);
  if(ok)toast(T('Zapisano w dzienniku zespołu.'),{action:[T('Otwórz dziennik'),()=>go('deliver')]});
  else toast(T('Nie zapisano w pamięci przeglądarki. Pobierzcie plik zespołu.'))}
 // The first final-result save (test revealed, the save carries a test result, at least MIN_EXPERIMENTS experiments, no entry
