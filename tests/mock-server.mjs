@@ -25,6 +25,12 @@ function answer(body) {
     const d = ['ok', 'ok', 'ok', 'dent', 'label', 'code'][h % 6];
     return { defect: d, reason: 'mock: ' + d };
   }
+  // Workshop helper (js/helpbot.js): a question about the code asks to read a file first, then answers from it.
+  if (sys.includes('pomocnikiem warsztatu')) {
+    if (lastText.startsWith('Fragmenty kodu')) return { answer: 'Mock: przeczytałem ' + ((lastText.match(/\[([^\]\n]+)\]/) || [])[1] || '?') + '.', read: [] };
+    if (/\bkod\w*|\bcode\b/i.test(lastText)) return { answer: '', read: [{ path: 'js/deploy.js', find: 'dpWhy' }] };
+    return { answer: 'Mock: **Dalej** jest aktywny, gdy zadanie stacji jest zrobione.\nSprawdźcie tekst na dole panelu.', read: [] };
+  }
   if (sys.includes('sędzi') || sys.includes('judge')) return { correct: true, grounded: true, reason: 'mock judge' };
   if (sys.includes('reklamac') || sys.includes('complaint')) {
     const t = lastText.toLowerCase(); let best = 'quality', bs = 0;

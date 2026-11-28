@@ -29,6 +29,6 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)ret
 
 // ─── Init ───
 ((S.lang==='en'||new URLSearchParams(location.search).has('i18n'))?needEn():Promise.resolve()).then(function init(){S.trainer=new URLSearchParams(location.search).get('trainer')==='1';document.body.dataset.trainer=String(S.trainer);const r=parseHash();if(r){S.view=r.v;routeSub(r);siteVisit()}else{try{history.replaceState(null,'',hashFor(S.view))}catch(e){location.hash=hashFor(S.view)}}
- normHash();render();
+ normHash();render();helpInit();
  const BRAND_FONTS=['400 1em Raleway','700 1em Raleway','400 1em "IBM Plex Sans"','600 1em "IBM Plex Sans"','400 1em "Roboto Mono"'];
  Promise.race([Promise.all(BRAND_FONTS.map(f=>document.fonts.load(f).catch(()=>null))),new Promise(res=>setTimeout(res,FONT_WAIT_MS))]).then(()=>document.documentElement.classList.add('app-ready'))});
