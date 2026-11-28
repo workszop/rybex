@@ -59,7 +59,8 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
  if(isObj(t.deploy)){const p=t.deploy,str=(x,n)=>typeof x==='string'?x.slice(0,n):'';d.deploy={asked:clampInt(p.asked,0,1e4,0),done:p.done===true,meets:['yes','no'].includes(p.meets)?p.meets:'',note:str(p.note,1500),ts:str(p.ts,40),
   rows:Array.isArray(p.rows)?p.rows.slice(0,40).filter(isObj).map(x=>({q:str(x.q,300),a:str(x.a,700),good:x.good===true,refused:x.refused===true,oos:x.oos===true,doc:str(x.doc,80),type:str(x.type,20),src:str(x.src,120),found:x.found===true,why:str(x.why,40)})):[],
   res:isObj(p.res)?{ok:clampInt(p.res.ok,0,99,0),n:clampInt(p.res.n,0,99,0),ref:clampInt(p.res.ref,0,99,0),nOos:clampInt(p.res.nOos,0,99,0),hit:clampInt(p.res.hit,0,99,0)}:null}}
- d.lab.rag.testViews=clampInt(r.testViews,0,1e6,0);d.lab.rag.revealed=!!r.revealed;d.lab.rag.judge=!!r.judge;if(Array.isArray(r.msgs))d.lab.rag.msgs=r.msgs.map(cleanMsg).filter(Boolean);
+ d.lab.rag.testViews=clampInt(r.testViews,0,1e6,0);
+ const goliveTest=isObj(t.deploy)&&(t.deploy.done===true||Array.isArray(t.deploy.rows)&&t.deploy.rows.length>0);d.lab.rag.revealed=!!r.revealed&&goliveTest;d.lab.rag.judge=!!r.judge;if(Array.isArray(r.msgs))d.lab.rag.msgs=r.msgs.map(cleanMsg).filter(Boolean);
  return d}
 function readStore(){const raw=localStorage.getItem(STORE_KEY);return raw?JSON.parse(raw):null}
 function normTeams(o){const r={};if(isObj(o))for(const k in o)r[k]=normTeam(o[k]);return r}

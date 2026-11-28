@@ -53,7 +53,10 @@ const finalSaved=(t,k)=>t.log.some(l=>l.track===k&&(testSaved(l)||!t.seen.testSa
 // Where the lab's last step stands: 'exp' fewer than MIN_EXPERIMENTS, 'pick' no version chosen to deploy, 'done'.
 // The final test is no longer in the lab: it runs on the deployed assistant (view golive).
 function step7(t){const k=t.track;if(!k||expOf(t,k)<MIN_EXPERIMENTS)return'exp';return ragPickOk(t)?'done':'pick'}
-const ragPickedRun=t=>{const L=t.lab&&t.lab.rag,id=L&&L.pick;return id?t.log.find(l=>l.id===id&&l.track==='rag'&&!(l.res&&l.res.test))||null:null},ragPickOk=t=>!!ragPickedRun(t);
+// Lab experiments that can go live: every saved run of the track except the go-live final test (res.deploy). Runs saved
+// while an old lab reveal was on (res.test) count too: the earlier lab flow ran them on the test questions.
+const ragLabRuns=t=>t.log.filter(l=>l.track==='rag'&&isObj(l.cfg)&&isObj(l.res)&&!l.res.deploy);
+const ragPickedRun=t=>{const L=t.lab&&t.lab.rag,id=L&&L.pick;return id?ragLabRuns(t).find(l=>l.id===id)||null:null},ragPickOk=t=>!!ragPickedRun(t);
 // Step 1 needs the company news once the team is past onboarding. Only real prior work (a log entry or a ticked
 // checklist item) exempts a team from it: a typed name alone does not.
 const realWork=t=>t.log.length>0||Object.values(t.checks).some(Boolean);
