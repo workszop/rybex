@@ -445,5 +445,6 @@ body.in-room #pathNext { display: none; }
 .help-form .input{flex:1;min-width:0;resize:none}
 .help-locked{padding:12px 14px;border-top:1px solid var(--line,#e7e5e4)}
 .help-locked p{margin:0 0 8px}
-body.in-room .help-bot{bottom:84px}body.in-room .help-panel{bottom:152px}
+/* In the lab the robot stays in the corner; the station panel's foot keeps its right end clear of it */
+body.in-room .room-panel .room-panel-foot{padding-right:max(88px,calc((100% - 1240px) / 2))}
 @media (max-width:768px){.help-bot{right:12px;bottom:12px;width:50px;height:50px}.help-panel{right:12px;bottom:72px;height:min(520px,calc(100vh - 100px))}}
