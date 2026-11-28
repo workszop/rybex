@@ -4,6 +4,8 @@
 class AiError extends Error{constructor(kind,detail){super(kind);this.kind=kind;this.detail=detail||''}}
 const AI_FATAL=new Set(['example','nocode','bad_code','budget','network','not_configured','no_embed','aborted']);
 const usd=x=>'$'+num(x,x<1?4:2);
+// An earlier build of this copy could keep an own OpenRouter key in the browser; that option is gone, so drop any stored key.
+try{localStorage.removeItem('rybex.orKey');sessionStorage.removeItem('rybex.orKey')}catch(e){}
 function hashStr(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^h1>>>16,2246822507)^Math.imul(h2^h2>>>13,3266489909);h2=Math.imul(h2^h2>>>16,2246822507)^Math.imul(h1^h1>>>13,3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
 // Models sometimes wrap JSON in code fences or add a sentence around it: take the outermost {...}.
 function parseJsonLoose(t){if(typeof t!=='string')return null;const s=t.replace(/```(?:json)?/gi,''),a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<=a)return null;try{const o=JSON.parse(s.slice(a,b+1));return isObj(o)?o:null}catch(e){return null}}

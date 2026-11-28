@@ -7,6 +7,7 @@
 //   room.open('data'); room.setPanels({ data: el }); room.setData(data); room.refresh(); room.dispose();
 // refresh() asks opts.guide again (the app calls it when the task's state changed).
 // opts.seen: stations already opened in an earlier mount (the app records them in onOpen), so the walk goes on where it stood.
+// opts.fullStations: stations whose panel opens over the whole window (on screens wider than 900 px); "Wróć do pokoju" still returns to the room.
 // setData passes new data to the room's own setData(data) (if it has one), e.g. photos that arrived after the mount.
 //
 // Look: the engine grounds and lights every room the same way. Contact shadows are traced from whatever stands
@@ -900,6 +901,7 @@
     const hint = el('div', { class: 'room-hint room-guide' }, [el('div', { class: 'room-guide-row' }, [guideText, guideBtn]), guideTip]);
     // Stations opened so far. opts.seen restores a walk the app kept (the room is mounted again on a language or team switch).
     const seen = new Set((Array.isArray(opts.seen) ? opts.seen : []).filter(s => STATIONS.includes(s)));
+    const fullAt = (Array.isArray(opts.fullStations) ? opts.fullStations : []).filter(s => STATIONS.includes(s));
     const liveEl = el('div', { class: 'room-live', 'aria-live': 'polite', role: 'status' });
     const btns = {};
     const bar = el('div', { class: 'room-toolbar', role: 'toolbar', 'aria-label': L.bar });
@@ -986,6 +988,7 @@
       // Keep focus on the panel's own buttons (prev/next) or inside the shown slot; otherwise start at the title.
       const a = document.activeElement;
       if (!a || !(head.contains(a) || slots[s].contains(a))) titleEl.focus({ preventScroll: true });
+      if (fullAt.includes(s) && innerWidth > 900) setFull(true);
       if (onOpen) onOpen(s);
     }
     function open(s) { if (!STATIONS.includes(s)) return; if (g3) g3.glideTo(s); show(s); }

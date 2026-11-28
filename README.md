@@ -13,6 +13,8 @@ Changed: every team works on the knowledge assistant from the start (`track:'rag
 
 Not yet adapted: `tests/guided.mjs`, `tests/ai.mjs`, `tests/rooms.mjs`, `prezentacja.html`, `tools/record-replay.mjs` and `replay.json` still cover all five tracks. `tests/i18n.mjs` passes; in `guided.mjs` the `ragdata` and `ragtypes` sections pass, and sections that drive the removed labs fail in their own test code.
 
+The cost demo ("Tokeny i koszt") fetches live prices of the newest Claude Sonnet and GPT Terra models from OpenRouter's public model list; the last good result is cached in localStorage for use offline. In the 3D room the experiment station opens full window on screens wider than 900 px (`fullStations` in `Rooms.mount`).
+
 The rest of this file is the upstream README and still describes the five-track app.
 
 ---
