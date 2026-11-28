@@ -147,3 +147,20 @@
 .room-panel.is-full .room-panel-head, .room-panel.is-full .room-panel-do, .room-panel.is-full .room-panel-body, .room-panel.is-full .room-panel-foot { padding-left: max(24px, calc((100% - 1240px) / 2)); padding-right: max(24px, calc((100% - 1240px) / 2)); }
 .room-panel.is-full .room-slot .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 900px) { .room-full-btn { display: none; } }
+
+/* Wizard walk (opts.gate): locked stations, the next one pulses when a locked one is tried, Back / Next in the panel foot. */
+.room-btn.is-locked { opacity: .45; cursor: not-allowed; }
+.room-btn.is-locked .room-n { border-style: dashed; }
+.room-btn.is-pulse { animation: room-pulse .9s ease-out 2; }
+@keyframes room-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,213,0,.9); } 100% { box-shadow: 0 0 0 10px rgba(255,213,0,0); } }
+@media (prefers-reduced-motion: reduce) { .room-btn.is-pulse { animation: none; outline: 3px solid var(--yellow, #FFD500); } }
+.room-root.is-wizard .room-panel-foot { justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.room-back { font: inherit; font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line-strong, #857C69); background: var(--surface, #fff); color: var(--ink, #1C1917); cursor: pointer; }
+.room-back[hidden] { display: none; }
+.room-back:hover { background: var(--paper-3, #EAE6E0); }
+.room-todo { margin: 0; flex: 1 1 240px; font-size: 14px; color: var(--ink-2, #44403C); text-align: right; }
+.room-todo.is-ready { color: var(--green-ink, #1F6B33); font-weight: 600; }
+.room-root.is-wizard .room-onward { background: var(--yellow, #FFD500); color: var(--ink, #1C1917); font-weight: 700; padding: 12px 20px; }
+.room-root.is-wizard .room-onward:hover:not(:disabled) { background: var(--yellow-600, #E6C000); }
+.room-root.is-wizard .room-onward:disabled { background: var(--paper-3, #EAE6E0); color: var(--ink-3, #78716C); cursor: not-allowed; }
+.room-root.is-wizard [data-room-prev], .room-root.is-wizard [data-room-next], .room-root.is-wizard .room-wide-btn { display: none; }

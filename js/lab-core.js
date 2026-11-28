@@ -30,8 +30,31 @@ function vLab(){X.aiHook=null;const M=trMeta(),k=S.sub.lab,m=M[k],t=team(),tone=
  +`<section class="sec" id="labExp"><div class="wrap">${Object.hasOwn(TEST_TRACKS,k)?goalLine(k):''}<div id="labFinal" class="callout tone-green edu-block mt" aria-live="polite" hidden></div><div class="mt">${card('notebook-pen',T('Zapisane eksperymenty'),`<p class="hint" style="margin-top:0">${T('Każdy zapisany eksperyment tego zadania, od najnowszego: co ustawiliście i jaki był wynik.')}</p><div id="labLog"></div>`,{tone})}</div></div></section>`;
  renderHeroProg(k);bindJump();
  $('#tod').onclick=()=>{if(!S.example&&!team().seen['lab.'+k+'.data']){team().seen['lab.'+k+'.data']=true;save();renderLabSteps(k)}if(X.room)return X.room.handle.open('data');openDataCardModal(k)};
- X.labRedraw=null;labRag();
+ X.labRedraw=null;X.revealHook=null;labRag();
  renderLabSteps(k);renderLabLog(k);syncRevealGate();roomSync(k)}
+// ─── Knowledge-assistant wizard in the room ───
+// Stations and what each asks for: Zadanie (connect with the class code), Dane (choose the documents), Budowa (fragments and
+// the knowledge base), Eksperyment (run on the practice set and save, MIN_EXPERIMENTS times), Wyniki (the final test, saved).
+// A station is done when its work is in the team's state; the engine opens stations only up to the first one not done.
+function ragGate(){const t=team(),L=t.lab.rag,n=expOf(t,'rag'),M=MIN_EXPERIMENTS,built=typeof ragBuilt==='function'&&ragBuilt(L);
+ return{tags:{experiment:`${Math.min(n,M)}/${M}`},
+  stations:{
+   brief:{done:AIS.state==='ready'||n>0||built,todo:T('Wpiszcie kod zajęć od prowadzącego i naciśnijcie „Połącz”.','Enter the class code from the trainer and press “Connect”.')},
+   data:{done:!!t.seen['room.rag.data']||n>0,todo:T('Przejrzyjcie dokumenty i zostawcie zaznaczone tylko te, które powinny trafić do bazy wiedzy.','Look through the documents and keep ticked only those that belong in the knowledge base.')},
+   method:{done:built||n>0,todo:T('Ustawcie wielkość fragmentów i naciśnijcie „Zbudujcie bazę wiedzy”.','Set the fragment size and press “Build the knowledge base”.')},
+   experiment:{done:n>=M,todo:!n?T(`Eksperyment 1 z ${M}: uruchomcie model na ${RQ_DEV.length} pytaniach i zapiszcie wynik w dzienniku.`,`Experiment 1 of ${M}: run the model on the ${RQ_DEV.length} questions and save the result to the log.`):T(`Eksperyment ${Math.min(n+1,M)} z ${M}: zmieńcie jedno ustawienie, uruchomcie model ponownie i zapiszcie wynik.`,`Experiment ${Math.min(n+1,M)} of ${M}: change one setting, run the model again and save the result.`)},
+   results:{done:finalSaved(t,'rag'),todo:T('Odsłońcie test końcowy, uruchomcie na nim model i zapiszcie wynik.','Reveal the final test, run the model on it and save the result.')}},
+  finish:{label:T('Dalej: Architektura','Next: Architecture'),text:T('Laboratorium gotowe: eksperymenty i test końcowy są zapisane.','The lab is done: the experiments and the final test are saved.'),go:()=>go('arch')}}}
+// The station panels: a short brief with the class code, then the lab's blocks, each on its station; extras stay folded.
+function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild},fold=(sum,...els)=>{const d=document.createElement('details');d.className='mt';d.innerHTML=`<summary>${sum}</summary>`;els.filter(Boolean).forEach(e=>d.append(e));return d};
+ const intro=div(card(M.ic,T('Wasze zadanie','Your task'),`<p style="margin-top:0"><b>${M.inp} → ${M.proc} → ${M.out}</b></p><p style="margin-bottom:0">${M.how}</p>`,{tone:'blue'}));
+ const q=div(`<div class="mt">${trackQuote('data')}</div>`),ex=$('#labExp');
+ const log=ex&&ex.querySelector('#labLog')?ex:null;
+ return{brief:pane(intro,div('<div class="mt"></div>'),$('#aiSlot')),
+  data:pane($('#ragSecDocs'),q),
+  method:pane($('#ragSecChunks'),$('#ragSecBuild'),$('#ragSecMap')),
+  experiment:pane($('#ragSecRun'),$('#ragSecAsk'),fold(T('Pomysły na kolejny eksperyment','Ideas for the next experiment'),$('#ragIdeas'))),
+  results:pane($('#ragSecTest'),$('#challengeSlot'),log)}}
 // ─── Lab: walk-in rooms (rooms/*.js) ───
 // Room mode moves the lab sections just drawn into the five station panels of the track's room (never cloned, so ids,
 // handlers and typed text stay). #roomHost sits outside #main: re-renders keep the canvas and only swap the panels.
@@ -67,13 +90,13 @@ function roomGuide(k,seen){const t=team(),n=expOf(t,k),M=MIN_EXPERIMENTS,tags={e
 const ROOM_STATIONS=['brief','data','method','experiment','results'],roomSeen=k=>{const t=team(),s=ROOM_STATIONS.filter(x=>t.seen['room.'+k+'.'+x]);if(t.track===k&&t.seen.data){if(!s.includes('brief'))s.push('brief');if(!s.includes('data'))s.push('data')}return s};
 function roomSync(k){if(roomWant()&&!roomReady[k])roomFetch(k);if(!roomOk(k)){roomDispose();roomHost.dataset.roomStatus=roomBusy[k]?'loading':'2d';const b=$('#roomOn');if(b)b.onclick=()=>guardRun(()=>{S.rooms=true;save();render()});return}
  const pane=(...n)=>{const d=document.createElement('div');d.className='room-pane';d.append(...n.filter(Boolean));return d};
- // Brief: the hero with the step strip and the data card; method: the "Budowa" card; experiment: the model and its runs; results: the saved experiments.
- const hero=$('#main .group-hero').closest('.sec'),exp=pane($('#labProto')),meth=pane($('#labMethod')),brief=pane(hero,$('#labData')),res=pane($('#labExp')),data=pane();
- renderDataViewer(TRACK_FILE[k],data);mainEl.replaceChildren($('.page-head',mainEl));
- const P={brief,data,method:meth,experiment:exp,results:res},r=X.room;roomHost.hidden=false;document.body.classList.add('in-room');roomHost.style.setProperty('--room-head',Math.ceil(mainEl.getBoundingClientRect().height)+2+'px');
+ // The knowledge assistant walks as a wizard: one task per station, built from the lab's own blocks (moved, never cloned).
+ const P=k==='rag'?ragPanes(pane):(()=>{const hero=$('#main .group-hero').closest('.sec'),exp=pane($('#labProto')),meth=pane($('#labMethod')),brief=pane(hero,$('#labData')),res=pane($('#labExp')),data=pane();
+  renderDataViewer(TRACK_FILE[k],data);return{brief,data,method:meth,experiment:exp,results:res}})();
+ mainEl.replaceChildren($('.page-head',mainEl));const r=X.room,data=P.data;roomHost.hidden=false;document.body.classList.add('in-room');roomHost.style.setProperty('--room-head',Math.ceil(mainEl.getBoundingClientRect().height)+2+'px');
  if(r&&r.track===k&&r.lang===S.lang&&r.team===S.team&&r.handle.status!=='disposed'){r.handle.setPanels(P);r.data=data;return}
  // Seen-progress: the team's data file counts as seen when the data station opens, as on the data page.
- const h=Rooms.mount({host:roomHost,track:k,lang:S.lang,data:roomData(k),titles:ROOM_TITLES(),panels:P,seen:roomSeen(k),fullStations:['experiment'],guide:seen=>roomGuide(k,seen),onSave:S.example?null:exportTeam,
+ const h=Rooms.mount({host:roomHost,track:k,lang:S.lang,data:roomData(k),titles:ROOM_TITLES(),panels:P,seen:roomSeen(k),fullStations:k==='rag'?ROOM_STATIONS:['experiment'],guide:seen=>roomGuide(k,seen),gate:k==='rag'?ragGate:null,onSave:S.example?null:exportTeam,
   // A station opened with the room cut by the fold or by the sticky bars: scroll so the room's top sits just under them (the whole room and panel in view, the page heading fully above).
   onOpen:s=>{const t=team(),b=roomHost.getBoundingClientRect(),top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h'))||0;if(b.bottom>innerHeight+2||b.top<top-2)window.scrollBy(0,b.top-top);
    if(ROOM_STATIONS.includes(s)&&!t.seen['room.'+k+'.'+s]){t.seen['room.'+k+'.'+s]=true;save()}
@@ -94,7 +117,7 @@ function revealGate(k){const t=team(),L=testLabOf(t,k);if(S.trainer||!L||L.revea
 const GATE_MSG=()=>T('Zanim odsłonicie test końcowy, uruchomcie model na zestawie ćwiczeniowym i zapiszcie wynik w dzienniku.');
 // The inline gate message next to the reveal button (#gateMsg); cleared once the gate is open.
 const GATE_P='<p class="hint" id="gateMsg" aria-live="polite"></p>';
-const syncRevealGate=()=>{$$('[data-reveal]').forEach(b=>{const g=revealGate(b.dataset.reveal);b.dataset.blocked=g;const m=$('#gateMsg');if(!g&&m)m.textContent=''});syncTestSave()};
+const syncRevealGate=()=>{$$('[data-reveal]').forEach(b=>{const g=revealGate(b.dataset.reveal);b.dataset.blocked=g;const m=$('#gateMsg');if(!g&&m)m.textContent=''});syncTestSave();if(X.revealHook&&$('#ragTestBox'))X.revealHook()};
 // A closed gate says what is missing and moves focus to the save button; an open one reveals the test and runs `after`.
 function tryReveal(k,L,after){if(revealGate(k)){const msg=GATE_MSG(),gm=$('#gateMsg'),sv=$('#sv');toast(msg,{reason:'experiment'});if(gm)gm.textContent=msg;if(sv)roomShow(sv).focus();return}
  if(!toastEl.hidden&&toastEl.dataset.reason==='experiment')hideToast();toggleReveal(L);save();after();syncRevealGate();renderLabSteps(k);renderPathBar()}

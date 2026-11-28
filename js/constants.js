@@ -138,10 +138,8 @@ const LANES=()=>[
  ['store',T('Przechowywanie'),[['files',T('Pliki / data lake')],['sql',T('Baza SQL')],['vec',T('Baza wektorowa')],['reg',T('Rejestr modeli i logów')]]],
  ['ui',T('Interfejs'),[['dash',T('Panel operatora')],['chat',T('Czat')],['form',T('Formularz web')],['alert',T('Alert e-mail / Slack')],['rep',T('Raport PDF')]]],
  ['int',T('Integracje i utrzymanie'),[['mes',T('Integracja ERP / MES')],['mon',T('Monitoring jakości i dryfu')],['hitl',T('Weryfikacja przez człowieka')],['acl',T('Uprawnienia i audyt')]]]];
+// The components a knowledge assistant usually needs: used only by the worked example, never shown to the team as a hint or template.
 const PRESET={rag:['doc','chunk','rag','llm','vec','chat','acl','mon']};
-// A template replaces the diagram but keeps the safeguards a team added itself (often from a go-live warning's fix button).
-const TPL_KEEP=['anon','hitl'];
-function presetFor(k){return PRESET[k]||[]}
 const INFRA=['local','cloud','hybrid'];
 // Model calls go through the class Worker (worker/), which holds the OpenRouter key. ?ai=<url> overrides it for testing.
 const AI_DEFAULT_URL='https://rybex-ai.andrzey-jankowski.workers.dev';

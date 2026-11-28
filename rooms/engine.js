@@ -7,6 +7,10 @@
 //   room.open('data'); room.setPanels({ data: el }); room.setData(data); room.refresh(); room.dispose();
 // refresh() asks opts.guide again (the app calls it when the task's state changed).
 // opts.seen: stations already opened in an earlier mount (the app records them in onOpen), so the walk goes on where it stood.
+// opts.gate(): the guided walk (wizard). Returns { stations: { brief: { done, todo }, ... }, tags?, finish?: { label, go } }.
+//   A station is open only up to the first one not done ("next"); the ones after it are locked in the toolbar and in the room.
+//   The panel foot then holds only "Wstecz" (previous station) and "Dalej" (next station, enabled once this one is done;
+//   while it is not, the foot says what is missing). On the last station "Dalej" runs finish.go (leaving the room).
 // opts.fullStations: stations whose panel opens over the whole window (on screens wider than 900 px); "Wróć do pokoju" still returns to the room.
 // setData passes new data to the room's own setData(data) (if it has one), e.g. photos that arrived after the mount.
 //
@@ -28,8 +32,8 @@
   const EYE = 1.65, RADIUS = 0.3, SPEED = 3.2, PITCH_MAX = Math.PI / 3, LOOK_RATE = 0.005, PR_MAX = 1.5;
   const LABEL_PX = 34, LABEL_PX_FAR = 28; // station label height on screen (CSS px), near and far
   const TXT = {
-    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
-    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
+    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
+    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', locked: 'Finish the current station first: ', todo: 'To go on: ', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
   };
   // The walk through a room: five stations in a fixed order. The guide at the bottom names the next one, the panel
   // says what to do at this one (opts.steps overrides the lines per station: { brief: 'text' | { pl, en }, ... }).
@@ -893,7 +897,7 @@
     const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     // ---- DOM ----
-    const rootEl = el('div', { class: 'room-root', 'data-room-track': track, 'data-room-status': 'loading', 'data-room-station': 'none' });
+    const rootEl = el('div', { class: 'room-root' + (opts.gate ? ' is-wizard' : ''), 'data-room-track': track, 'data-room-status': 'loading', 'data-room-station': 'none' });
     const G = GUIDE[lang], N = STATIONS.length, numOf = s => STATIONS.indexOf(s) + 1;
     const doOf = s => tr((opts.steps || {})[s]) || G.steps[s];
     // The guide: what to open next, with a button that goes there. Shown while no station is open.
@@ -902,6 +906,12 @@
     // Stations opened so far. opts.seen restores a walk the app kept (the room is mounted again on a language or team switch).
     const seen = new Set((Array.isArray(opts.seen) ? opts.seen : []).filter(s => STATIONS.includes(s)));
     const fullAt = (Array.isArray(opts.fullStations) ? opts.fullStations : []).filter(s => STATIONS.includes(s));
+    // Wizard state (opts.gate): read fresh on every progress(); frontier = the first station not done.
+    let gateNow = null;
+    const gateRead = () => { if (!opts.gate) return null; try { const g = opts.gate(); return g && g.stations ? g : null; } catch (e) { console.warn('Rooms: gate failed', e); return null; } };
+    const gDone = s => !!(gateNow && gateNow.stations[s] && gateNow.stations[s].done);
+    const frontier = () => STATIONS.find(s => !gDone(s)) || null;
+    const allowed = s => !gateNow || STATIONS.indexOf(s) <= (frontier() ? STATIONS.indexOf(frontier()) : STATIONS.length - 1);
     const liveEl = el('div', { class: 'room-live', 'aria-live': 'polite', role: 'status' });
     const btns = {};
     const bar = el('div', { class: 'room-toolbar', role: 'toolbar', 'aria-label': L.bar });
@@ -927,7 +937,9 @@
     const stepEl = el('span', { class: 'room-step' }), doEl = el('p', { class: 'room-panel-do' });
     const head = el('header', { class: 'room-panel-head' }, [el('div', { class: 'room-panel-heading' }, [stepEl, titleEl]), el('div', { class: 'room-panel-nav' }, [fullBtn, wideBtn, prevBtn, nextBtn, closeBtn])]);
     const onwardBtn = el('button', { type: 'button', class: 'room-onward', 'data-room-onward': true });
-    const foot = el('footer', { class: 'room-panel-foot' }, onwardBtn);
+    const backBtn = el('button', { type: 'button', class: 'room-back', 'data-room-back': true, hidden: true });
+    const todoEl = el('p', { class: 'room-todo', 'aria-live': 'polite', hidden: true });
+    const foot = el('footer', { class: 'room-panel-foot' }, [backBtn, todoEl, onwardBtn]);
     const panel = el('section', { class: 'room-panel', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': titleEl.id, hidden: true }, [head, doEl, body, foot]);
     rootEl.append(hint, bar, panel, liveEl);
     host.append(rootEl);
@@ -946,6 +958,8 @@
     const nextOf = () => STATIONS.find(s => !seen.has(s)) || null;
     let onwardTo = null, guideTo = null; // where the panel's onward button and the guide's button lead
     function progress() {
+      gateNow = gateRead();
+      if (gateNow) { progressGate(); return; }
       let ov = null;
       if (opts.guide) { try { ov = opts.guide([...seen]) || null; } catch (e) { console.warn('Rooms: guide failed', e); } }
       const led = !!ov && (ov.done || STATIONS.includes(ov.station)), nx = led ? (ov.done ? null : ov.station) : nextOf();
@@ -969,6 +983,34 @@
         onwardBtn.textContent = onwardTo ? `${G.next} ${numOf(onwardTo)}. ${titleOf(onwardTo)} \u2192` : G.finish;
       }
     }
+    // The wizard: toolbar states (done / next / locked), the guide names the next station and its task, and the panel foot
+    // has Back (previous station) and Next (enabled only when this station is done; otherwise the missing step is named).
+    let finishGo = null;
+    function progressGate() {
+      const fr = frontier(), g = gateNow, todoOf = s => (g.stations[s] && tr(g.stations[s].todo)) || doOf(s);
+      for (const s of STATIONS) {
+        const st = gDone(s) ? 'done' : s === fr ? 'next' : 'locked', b = btns[s];
+        b.classList.toggle('is-done', st === 'done'); b.classList.toggle('is-next', st === 'next'); b.classList.toggle('is-locked', st === 'locked');
+        b.disabled = st === 'locked'; b.setAttribute('aria-disabled', String(st === 'locked')); b.title = st === 'locked' && fr ? L.locked + `${numOf(fr)}. ${titleOf(fr)}` : '';
+        b.querySelector('.room-btn-state').textContent = st === 'done' ? ` (${G.seen})` : st === 'next' ? ` (${G.nextMark})` : ` (${L.locked.replace(/: $/, '')})`;
+        const tag = g.tags && g.tags[s], tagEl = b.querySelector('.room-tag'); tagEl.textContent = tag || ''; tagEl.hidden = !tag;
+        const lab = g3 && g3.byKey[s] && g3.byKey[s].lab; if (lab && lab.userData.setState) lab.userData.setState(st === 'locked' ? '' : st);
+      }
+      guideTo = fr; rootEl.dataset.roomNext = fr || 'none';
+      guideText.textContent = fr ? `${G.step(numOf(fr), N)} · ${titleOf(fr)}: ${todoOf(fr)}` : (g.finish && tr(g.finish.text)) || G.done;
+      guideBtn.hidden = !fr && !(g.finish && g.finish.go); guideBtn.textContent = fr ? `${G.go}: ${numOf(fr)}. ${titleOf(fr)} \u2192` : (g.finish ? `${tr(g.finish.label)} \u2192` : '');
+      guideTip.hidden = true;
+      finishGo = g.finish && g.finish.go || null;
+      if (station === 'none') return;
+      const i = STATIONS.indexOf(station), done = gDone(station), nxt = STATIONS[i + 1] || null, prev = STATIONS[i - 1] || null;
+      stepEl.textContent = G.step(i + 1, N); doEl.textContent = todoOf(station);
+      foot.hidden = false; prevBtn.hidden = nextBtn.hidden = true;
+      backBtn.hidden = !prev; if (prev) backBtn.textContent = `\u2190 ${L.back1}: ${numOf(prev)}. ${titleOf(prev)}`;
+      onwardTo = done ? nxt : null;
+      onwardBtn.textContent = nxt ? `${G.next} ${numOf(nxt)}. ${titleOf(nxt)} \u2192` : (g.finish ? `${tr(g.finish.label)} \u2192` : G.finish);
+      onwardBtn.disabled = !done; onwardBtn.setAttribute('aria-disabled', String(!done));
+      todoEl.hidden = false; todoEl.textContent = done ? L.ready : L.todo + todoOf(station); todoEl.classList.toggle('is-ready', done);
+    }
     // Full screen: the open panel covers the window so the task has room; any move to another station (the onward
     // button, the arrows, the toolbar) and Esc bring the 3D room back with the panel beside it.
     function setFull(v) {
@@ -979,6 +1021,7 @@
     function show(s) {
       clearTimeout(pendingOpen);
       if (!STATIONS.includes(s)) return;
+      if (!allowed(s)) { refuse(s); return; }
       if (s !== station) setFull(false);
       station = s; rootEl.dataset.roomStation = s; seen.add(s); progress(); body.scrollTop = 0;
       for (const k of STATIONS) { slots[k].hidden = k !== s; btns[k].setAttribute('aria-pressed', String(k === s)); }
@@ -990,11 +1033,15 @@
       if (!a || !(head.contains(a) || slots[s].contains(a))) titleEl.focus({ preventScroll: true });
       if (fullAt.includes(s) && innerWidth > 900) setFull(true);
       if (onOpen) onOpen(s);
+      if (gateNow) progress();
     }
-    function open(s) { if (!STATIONS.includes(s)) return; if (g3) g3.glideTo(s); show(s); }
+    function open(s) { if (!STATIONS.includes(s) || !allowed(s)) { if (STATIONS.includes(s)) refuse(s); return; } if (g3) g3.glideTo(s); show(s); }
     // User-initiated: glide first, open on arrival (at once when there is no 3D view).
+    // A locked station (wizard): say which station comes first and point at it.
+    function refuse(s) { const fr = frontier(); liveEl.textContent = L.locked + (fr ? `${numOf(fr)}. ${titleOf(fr)}` : ''); if (fr) { const b = btns[fr]; b.classList.remove('is-pulse'); void b.offsetWidth; b.classList.add('is-pulse'); } }
     function visit(s) {
       clearTimeout(pendingOpen);
+      if (!allowed(s)) { refuse(s); return; }
       if (!g3) { show(s); return; }
       const ms = g3.glideTo(s);
       if (ms <= 0) show(s); else pendingOpen = setTimeout(() => { if (!disposed) show(s); }, ms);
@@ -1028,8 +1075,9 @@
     on(prevBtn, 'click', () => step(-1));
     on(nextBtn, 'click', () => step(1));
     on(closeBtn, 'click', close);
-    on(onwardBtn, 'click', () => { if (onwardTo) open(onwardTo); else close(); });
-    on(guideBtn, 'click', () => { if (guideTo) visit(guideTo); });
+    on(onwardBtn, 'click', () => { if (onwardBtn.disabled) return; if (onwardTo) open(onwardTo); else if (gateNow && finishGo) { close(); finishGo(); } else close(); });
+    on(backBtn, 'click', () => { const i = STATIONS.indexOf(station); if (i > 0) open(STATIONS[i - 1]); });
+    on(guideBtn, 'click', () => { if (guideTo) visit(guideTo); else if (gateNow && finishGo) finishGo(); });
     on(window, 'keydown', e => {
       if (e.key !== 'Escape' || station === 'none' || e.defaultPrevented) return;
       const a = document.activeElement;
