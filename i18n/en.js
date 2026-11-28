@@ -665,7 +665,6 @@ window.I18N_EN={
 "odpowiedź + numer dokumentu i paragrafu":"answer + document and paragraph reference",
 "odznaki":"badges",
 "ok.":"approx.",
-"otwórzcie dane wybranego zadania":"open the data for your task",
 "plik większy niż 5 MB":"file larger than 5 MB",
 "pobraliście raport projektu w HTML albo Markdown.":"you downloaded the project report as HTML or Markdown.",
 "podajcie nazwę zespołu i otwórzcie stronę firmową":"enter your team name and open the company site",

@@ -152,6 +152,8 @@ const legend=a=>`<div class="legend">${a.map(([c,l,d])=>`<span>${swatch(c,d)}${e
 function slider(id,label,min,max,step,val,show){return`<div class="ctl"><label for="${id}">${label}: <output id="${id}V" for="${id}">${show}</output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`}
 function sectionBand(icon,title,body,tone='ink'){return`<section class="sec"><div class="wrap"><div class="sec-head">${badge(icon,tone,1)}<h2>${title}</h2></div>${body}</div></section>`}
 function card(icon,title,body,o={}){return`<div class="card ${o.cls||''}"><div class="card-head"><span class="tile-h">${badge(icon,o.tone||'ink')}<h${o.h||3}>${title}</h${o.h||3}></span>${o.meta||''}</div><div class="card-body ${o.flush?'flush':''}">${body}</div>${o.foot?`<div class="card-foot">${o.foot}</div>`:''}</div>`}
+// Steps where students only look: say it outright, with what counts the step as done and where the real work comes.
+const noActionNote=(what,later)=>`<div class="callout edu-block tone-green no-action" role="note"><p style="margin:0"><span class="edu-chip tone-green">${T('Nic nie musicie robić','Nothing to do here')}</span> ${what}${later?` ${later}`:''}</p></div>`;
 const pageHead=(title,lead,extra='')=>`<header class="page-head"><h1 class="app-title">${title}</h1>${lead?`<p class="edu-lead">${lead}</p>`:''}${extra}</header>`;
 
 // ─── ZIP (store-only, no dependency) ───

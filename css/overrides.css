@@ -477,3 +477,28 @@ body.in-room .room-panel .room-panel-foot{padding-right:max(88px,calc((100% - 12
 .exp-go .card-foot>button,.exp-go .card-foot>.btn{align-self:flex-start}
 .exp-go .card-foot .chip{white-space:normal;text-align:left}
 .exp-go #expNote{resize:vertical;min-height:58px;line-height:1.4}
+
+/* Station 3: documents cut into fragments, the overlap shown on both sides */
+.rag-dv{display:grid;gap:14px;max-height:520px;overflow:auto;padding:2px}
+.rag-dv-doc{border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--surface);padding:10px 12px}
+.rag-dv-doc>header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.rag-dv-doc>header b{overflow-wrap:anywhere}
+.rag-dv-frag{border-radius:8px;padding:8px 10px;cursor:pointer;border:1px solid transparent}
+.rag-dv-frag.is-a{background:var(--paper-2)}
+.rag-dv-frag.is-b{background:color-mix(in srgb,var(--blue,#177AA8) 9%,white)}
+.rag-dv-frag:hover,.rag-dv-frag:focus-visible{border-color:var(--ink)}
+.rag-dv-h{margin:0 0 4px;font:600 12px/1.3 var(--font-mono);color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
+.rag-dv-t{margin:0;font-size:15px;line-height:1.55}
+.rag-ov-in{background:var(--yellow);color:var(--yellow-ink);padding:0 2px;border-radius:3px}
+.rag-ov-out{background:transparent;color:inherit;text-decoration:underline 2px dashed var(--yellow-600,#E6C000);text-underline-offset:3px}
+.rag-dv-join{margin:2px 0;padding:2px 10px;font-size:12px;color:var(--ink-3);text-align:center;border-top:1px dashed var(--line-strong)}
+.rag-dv-join.is-ov{color:var(--ink);font-weight:600;border-top:2px solid var(--yellow-600,#E6C000)}
+.no-action .edu-chip{margin-right:6px;font-weight:700}
+
+/* The score beside the run button */
+.rag-run-score{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:baseline;font-size:15px}
+.rag-run-score b{font:700 20px/1 var(--font-mono);color:var(--ink)}
+.rag-run-score b.is-old{color:var(--ink-3);text-decoration:line-through 1px}
+.rag-run-score .hint{margin:0}
+/* The top menu scrolls away with the page; the path bar below it stays pinned to the top */
+.edu-header{position:static}
