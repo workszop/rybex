@@ -42,9 +42,18 @@ function ragGate(){const t=team(),L=t.lab.rag,n=expOf(t,'rag'),M=MIN_EXPERIMENTS
    brief:{done:AIS.state==='ready'||n>0||built,todo:T('Wpiszcie kod zajęć od prowadzącego i naciśnijcie „Połącz”.','Enter the class code from the trainer and press “Connect”.')},
    data:{done:!!t.seen['room.rag.data']||n>0,todo:T('Przejrzyjcie dokumenty i zostawcie zaznaczone tylko te, które powinny trafić do bazy wiedzy.','Look through the documents and keep ticked only those that belong in the knowledge base.')},
    method:{done:built||n>0,todo:T('Ustawcie wielkość fragmentów i naciśnijcie „Zbudujcie bazę wiedzy”.','Set the fragment size and press “Build the knowledge base”.')},
-   experiment:{done:n>=M,todo:!n?T(`Eksperyment 1 z ${M}: uruchomcie model na ${RQ_DEV.length} pytaniach i zapiszcie wynik w dzienniku.`,`Experiment 1 of ${M}: run the model on the ${RQ_DEV.length} questions and save the result to the log.`):T(`Eksperyment ${Math.min(n+1,M)} z ${M}: zmieńcie jedno ustawienie, uruchomcie model ponownie i zapiszcie wynik.`,`Experiment ${Math.min(n+1,M)} of ${M}: change one setting, run the model again and save the result.`)},
+   experiment:{done:n>=M,subs:{cur:ragExpCur(),go:i=>{X.ragExp=i;ragExpRender();if(X.room)X.room.handle.refresh()},items:Array.from({length:M},(_,i)=>({label:T(`Eksperyment ${i+1} z ${M}`,`Experiment ${i+1} of ${M}`),done:n>i,todo:n>i?T('Ten eksperyment jest zapisany.','This experiment is saved.'):!i?T(`Uruchomcie model na ${RQ_DEV.length} pytaniach i zapiszcie wynik w dzienniku.`,`Run the model on the ${RQ_DEV.length} questions and save the result to the log.`):T('Zmieńcie jedno ustawienie, uruchomcie model ponownie i zapiszcie wynik.','Change one setting, run the model again and save the result.')}))},todo:!n?T(`Eksperyment 1 z ${M}: uruchomcie model na ${RQ_DEV.length} pytaniach i zapiszcie wynik w dzienniku.`,`Experiment 1 of ${M}: run the model on the ${RQ_DEV.length} questions and save the result to the log.`):T(`Eksperyment ${Math.min(n+1,M)} z ${M}: zmieńcie jedno ustawienie, uruchomcie model ponownie i zapiszcie wynik.`,`Experiment ${Math.min(n+1,M)} of ${M}: change one setting, run the model again and save the result.`)},
    results:{done:finalSaved(t,'rag'),todo:T('Odsłońcie test końcowy, uruchomcie na nim model i zapiszcie wynik.','Reveal the final test, run the model on it and save the result.')}},
   finish:{label:T('Dalej: Architektura','Next: Architecture'),text:T('Laboratorium gotowe: eksperymenty i test końcowy są zapisane.','The lab is done: the experiments and the final test are saved.'),go:()=>go('arch')}}}
+// Experiments one at a time (the experiment station's sub-steps). X.ragExp is the experiment on screen, 0-based; it never runs
+// ahead of the saved ones. A saved experiment shows its record; the current one shows what to change, the run and the save.
+function ragExpCur(){const n=expOf(team(),'rag'),M=MIN_EXPERIMENTS;if(X.ragExpTeam!==S.team){X.ragExp=null;X.ragExpTeam=S.team}if(X.ragExp==null||X.ragExp>Math.min(n,M-1))X.ragExp=Math.min(n,M-1);return X.ragExp}
+function ragExpRender(){const v=$('#ragExpView');if(!v)return;const t=team(),runs=t.log.filter(l=>l.track==='rag'),n=runs.length,M=MIN_EXPERIMENTS,i=ragExpCur(),rec=i<n?runs[i]:null,prev=i>0?runs[i-1]:null;
+ const live=!rec,head=$('#ragExpHead',v),done=$('#ragExpDone',v),go=st=>{if(X.room)X.room.handle.open(st)};
+ head.innerHTML=`<div class="callout tone-${live?'yellow':'green'} edu-block"><p style="margin:0"><b>${T(`Eksperyment ${i+1} z ${M}`,`Experiment ${i+1} of ${M}`)}</b> – ${live?(i?T('zmieńcie jedną rzecz w porównaniu z poprzednim eksperymentem, uruchomcie model i zapiszcie wynik.','change one thing compared with the previous experiment, run the model and save the result.'):T('uruchomcie model na obecnych ustawieniach i zapiszcie wynik. To wasz punkt odniesienia.','run the model on the current settings and save the result. This is your reference point.')):T('zapisany.','saved.')}</p>${live&&prev?`<p style="margin:8px 0 0">${T('Poprzedni eksperyment','Previous experiment')}: ${esc(logText(prev))}</p><p class="row" style="margin:10px 0 0;gap:8px"><span>${T('Co zmienić?','What to change?')}</span><button type="button" class="btn-ghost btn-sm" data-exp-go="data">${T('Dokumenty (krok 2)','Documents (step 2)')}</button><button type="button" class="btn-ghost btn-sm" data-exp-go="method">${T('Fragmenty (krok 3)','Fragments (step 3)')}</button><button type="button" class="btn-ghost btn-sm" data-exp-go="ask">${T('Liczba fragmentów, próg, polecenie (niżej)','Fragment count, threshold, instruction (below)')}</button></p>`:''}</div>`;
+ done.innerHTML=rec?`<div class="card mt"><div class="card-body"><p style="margin-top:0">${esc(logText(rec))}</p>${rec.note?`<p style="margin-bottom:0"><b>${T('Wniosek','Conclusion')}:</b> ${esc(rec.note)}</p>`:''}</div></div>`:'';
+ ['#ragSecRun','#ragSecAsk','#ragIdeasFold'].forEach(sel=>{const e=$(sel);if(e)e.hidden=!live});
+ $$('[data-exp-go]',head).forEach(b=>b.onclick=()=>{const to=b.dataset.expGo;if(to==='ask'){const a=$('#ragSecAsk');if(a)a.scrollIntoView({block:'start',behavior:'smooth'})}else go(to)})}
 // The station panels: a short brief with the class code, then the lab's blocks, each on its station; extras stay folded.
 function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild},fold=(sum,...els)=>{const d=document.createElement('details');d.className='mt';d.innerHTML=`<summary>${sum}</summary>`;els.filter(Boolean).forEach(e=>d.append(e));return d};
  const intro=div(card(M.ic,T('Wasze zadanie','Your task'),`<p style="margin-top:0"><b>${M.inp} → ${M.proc} → ${M.out}</b></p><p style="margin-bottom:0">${M.how}</p>`,{tone:'blue'}));
@@ -53,7 +62,7 @@ function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElem
  return{brief:pane(intro,div('<div class="mt"></div>'),$('#aiSlot')),
   data:pane($('#ragSecDocs'),q),
   method:pane($('#ragSecChunks'),$('#ragSecBuild'),$('#ragSecMap')),
-  experiment:pane($('#ragSecRun'),$('#ragSecAsk'),fold(T('Pomysły na kolejny eksperyment','Ideas for the next experiment'),$('#ragIdeas'))),
+  experiment:pane(div('<div id="ragExpView"><div id="ragExpHead"></div><div id="ragExpDone"></div></div>'),$('#ragSecRun'),$('#ragSecAsk'),(()=>{const f=fold(T('Pomysły na kolejny eksperyment','Ideas for the next experiment'),$('#ragIdeas'));f.id='ragIdeasFold';return f})()),
   results:pane($('#ragSecTest'),$('#challengeSlot'),log)}}
 // ─── Lab: walk-in rooms (rooms/*.js) ───
 // Room mode moves the lab sections just drawn into the five station panels of the track's room (never cloned, so ids,
@@ -74,7 +83,7 @@ const ROOM_TITLES=()=>({brief:{pl:'Zadanie',en:'Brief'},data:{pl:'Dane',en:'Data
 function roomData(k){return{rag:{docs:DOCS.map(d=>d.id)}}}
 // An element inside a closed station (jump and path links, gate focus): open that station first.
 function roomShow(el){const sl=el&&X.room&&el.closest&&el.closest('#roomHost .room-slot');if(sl)X.room.handle.open(sl.dataset.station);return el}
-function roomDispose(){if(X.room){X.room.handle.dispose();X.room=null}roomHost.replaceChildren();roomHost.hidden=true;delete roomHost.dataset.roomStatus;document.body.classList.remove('in-room')}
+function roomDispose(){if(X.room){X.room.handle.dispose();X.room=null}roomHost.replaceChildren();roomHost.hidden=true;roomHost.classList.remove('is-flat');delete roomHost.dataset.roomStatus;document.body.classList.remove('in-room')}
 // Old panels stay in #roomHost while vLab re-renders #main; $() finds the new nodes because #main precedes #roomHost.
 // The room's guide once the team has reached the experiment station: what the lab still needs, in order - MIN_EXPERIMENTS
 // experiments (each one named: "Eksperyment 2 z 3"), then the final test on the team's own task, and the results.
@@ -88,21 +97,25 @@ function roomGuide(k,seen){const t=team(),n=expOf(t,k),M=MIN_EXPERIMENTS,tags={e
  return{done:true,tags,text:T('Laboratorium gotowe: eksperymenty i wynik są zapisane. Kolejny krok pokazuje pasek u góry.')}}
 // The walk is kept in the team (seen['room.<track>.<station>']), so it survives the room being mounted again (language or team switch, reload).
 const ROOM_STATIONS=['brief','data','method','experiment','results'],roomSeen=k=>{const t=team(),s=ROOM_STATIONS.filter(x=>t.seen['room.'+k+'.'+x]);if(t.track===k&&t.seen.data){if(!s.includes('brief'))s.push('brief');if(!s.includes('data'))s.push('data')}return s};
-function roomSync(k){if(roomWant()&&!roomReady[k])roomFetch(k);if(!roomOk(k)){roomDispose();roomHost.dataset.roomStatus=roomBusy[k]?'loading':'2d';const b=$('#roomOn');if(b)b.onclick=()=>guardRun(()=>{S.rooms=true;save();render()});return}
+function roomSync(k){const flat=k==='rag'&&!ROOMS_OFF&&!roomWant();
+ if(flat&&!window.Rooms)roomSrc('rooms/engine.js').then(()=>{if(S.view==='lab'&&S.sub.lab===k)render()},()=>{});
+ if(!flat&&roomWant()&&!roomReady[k])roomFetch(k);
+ if(!(flat?!!window.Rooms:roomOk(k))){roomDispose();roomHost.dataset.roomStatus=roomBusy[k]?'loading':'2d';const b=$('#roomOn');if(b)b.onclick=()=>guardRun(()=>{S.rooms=true;save();render()});return}
+ roomHost.classList.toggle('is-flat',flat);if(flat){const ro=$('#roomOn');if(ro)ro.closest('p').remove()}
  const pane=(...n)=>{const d=document.createElement('div');d.className='room-pane';d.append(...n.filter(Boolean));return d};
  // The knowledge assistant walks as a wizard: one task per station, built from the lab's own blocks (moved, never cloned).
  const P=k==='rag'?ragPanes(pane):(()=>{const hero=$('#main .group-hero').closest('.sec'),exp=pane($('#labProto')),meth=pane($('#labMethod')),brief=pane(hero,$('#labData')),res=pane($('#labExp')),data=pane();
   renderDataViewer(TRACK_FILE[k],data);return{brief,data,method:meth,experiment:exp,results:res}})();
  mainEl.replaceChildren($('.page-head',mainEl));const r=X.room,data=P.data;roomHost.hidden=false;document.body.classList.add('in-room');roomHost.style.setProperty('--room-head',Math.ceil(mainEl.getBoundingClientRect().height)+2+'px');
- if(r&&r.track===k&&r.lang===S.lang&&r.team===S.team&&r.handle.status!=='disposed'){r.handle.setPanels(P);r.data=data;return}
+ if(r&&r.track===k&&r.lang===S.lang&&r.team===S.team&&!!r.flat===flat&&r.handle.status!=='disposed'){r.handle.setPanels(P);r.data=data;if(k==='rag')ragExpRender();return}
  // Seen-progress: the team's data file counts as seen when the data station opens, as on the data page.
- const h=Rooms.mount({host:roomHost,track:k,lang:S.lang,data:roomData(k),titles:ROOM_TITLES(),panels:P,seen:roomSeen(k),fullStations:k==='rag'?ROOM_STATIONS:['experiment'],guide:seen=>roomGuide(k,seen),gate:k==='rag'?ragGate:null,onSave:S.example?null:exportTeam,
+ const h=Rooms.mount({host:roomHost,track:k,lang:S.lang,data:roomData(k),titles:ROOM_TITLES(),panels:P,seen:roomSeen(k),fullStations:k==='rag'?ROOM_STATIONS:['experiment'],guide:seen=>roomGuide(k,seen),gate:k==='rag'?ragGate:null,flat,start:X.roomLast,onEnter3d:flat&&roomCan()?()=>guardRun(()=>{S.rooms=true;save();render()}):null,onSave:S.example?null:exportTeam,
   // A station opened with the room cut by the fold or by the sticky bars: scroll so the room's top sits just under them (the whole room and panel in view, the page heading fully above).
-  onOpen:s=>{const t=team(),b=roomHost.getBoundingClientRect(),top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h'))||0;if(b.bottom>innerHeight+2||b.top<top-2)window.scrollBy(0,b.top-top);
+  onOpen:s=>{X.roomLast=s;const t=team(),b=roomHost.getBoundingClientRect(),top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h'))||0;if(b.bottom>innerHeight+2||b.top<top-2)window.scrollBy(0,b.top-top);
    if(ROOM_STATIONS.includes(s)&&!t.seen['room.'+k+'.'+s]){t.seen['room.'+k+'.'+s]=true;save()}
    if(s==='data'&&!t.seen.data&&trackFileOk(t.track,TRACK_FILE[k])){t.seen.data=true;save();renderPathBar()}renderLabSteps(k)},
   onExit2d:()=>guardRun(()=>{S.rooms=false;save();render();const b=$('#roomOn');if(b)b.focus()})});
- X.room={track:k,lang:S.lang,team:S.team,handle:h,data};
+ X.room={track:k,lang:S.lang,team:S.team,handle:h,data,flat};if(k==='rag')ragExpRender();
  // The 3D view failed after all (scripts half-loaded, a shader error): the page view with the notice.
  if(h.status==='fallback'){X.roomFail=true;roomDispose();render()}}
 // The language-model bar is shown on the two tracks built with the language model.

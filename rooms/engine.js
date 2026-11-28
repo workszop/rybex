@@ -11,6 +11,10 @@
 //   A station is open only up to the first one not done ("next"); the ones after it are locked in the toolbar and in the room.
 //   The panel foot then holds only "Wstecz" (previous station) and "Dalej" (next station, enabled once this one is done;
 //   while it is not, the foot says what is missing). On the last station "Dalej" runs finish.go (leaving the room).
+//   A station may have sub-steps: stations.x.subs = { items: [{ label, done }], cur, go(i) }. Back and Next then move between
+//   them first (Next only once the current one is done); the app redraws the station in go(i) and calls refresh().
+// opts.flat: no 3D at all, the same toolbar and panel as a page (the plain view of the wizard). The panel stays open, the
+//   toolbar is the step strip, and the toolbar's 2D button becomes "Pokój 3D" (opts.onEnter3d; hidden without it).
 // opts.fullStations: stations whose panel opens over the whole window (on screens wider than 900 px); "Wróć do pokoju" still returns to the room.
 // setData passes new data to the room's own setData(data) (if it has one), e.g. photos that arrived after the mount.
 //
@@ -32,8 +36,8 @@
   const EYE = 1.65, RADIUS = 0.3, SPEED = 3.2, PITCH_MAX = Math.PI / 3, LOOK_RATE = 0.005, PR_MAX = 1.5;
   const LABEL_PX = 34, LABEL_PX_FAR = 28; // station label height on screen (CSS px), near and far
   const TXT = {
-    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
-    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', locked: 'Finish the current station first: ', todo: 'To go on: ', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
+    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
+    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
   };
   // The walk through a room: five stations in a fixed order. The guide at the bottom names the next one, the panel
   // says what to do at this one (opts.steps overrides the lines per station: { brief: 'text' | { pl, en }, ... }).
@@ -897,7 +901,8 @@
     const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     // ---- DOM ----
-    const rootEl = el('div', { class: 'room-root' + (opts.gate ? ' is-wizard' : ''), 'data-room-track': track, 'data-room-status': 'loading', 'data-room-station': 'none' });
+    const flat = !!opts.flat;
+    const rootEl = el('div', { class: 'room-root' + (opts.gate ? ' is-wizard' : '') + (flat ? ' is-flat room-fallback' : ''), 'data-room-track': track, 'data-room-status': 'loading', 'data-room-station': 'none' });
     const G = GUIDE[lang], N = STATIONS.length, numOf = s => STATIONS.indexOf(s) + 1;
     const doOf = s => tr((opts.steps || {})[s]) || G.steps[s];
     // The guide: what to open next, with a button that goes there. Shown while no station is open.
@@ -923,7 +928,7 @@
     }
     const saveBtn = opts.onSave ? el('button', { type: 'button', class: 'room-btn room-save', 'data-room-save': true, title: L.saveTitle }, L.save) : null;
     if (saveBtn) bar.append(saveBtn);
-    const exitBtn = el('button', { type: 'button', class: 'room-btn room-2d', 'data-room-2d': true, title: L.exitTitle }, L.exit);
+    const exitBtn = el('button', { type: 'button', class: 'room-btn room-2d', 'data-room-2d': true, title: flat ? L.enter3dTitle : L.exitTitle, hidden: flat && !opts.onEnter3d }, flat ? L.enter3d : L.exit);
     bar.append(exitBtn);
     const titleEl = el('h2', { class: 'room-panel-title', id: id + '-title', tabindex: '-1' });
     const wideBtn = el('button', { type: 'button', class: 'room-icon room-wide-btn', 'data-room-wide': true, 'aria-label': L.wide, 'aria-pressed': 'false', title: L.wide }, '↔');
@@ -985,7 +990,7 @@
     }
     // The wizard: toolbar states (done / next / locked), the guide names the next station and its task, and the panel foot
     // has Back (previous station) and Next (enabled only when this station is done; otherwise the missing step is named).
-    let finishGo = null;
+    let finishGo = null, subNext = null, subBack = null, subGo = null;
     function progressGate() {
       const fr = frontier(), g = gateNow, todoOf = s => (g.stations[s] && tr(g.stations[s].todo)) || doOf(s);
       for (const s of STATIONS) {
@@ -1002,19 +1007,23 @@
       guideTip.hidden = true;
       finishGo = g.finish && g.finish.go || null;
       if (station === 'none') return;
-      const i = STATIONS.indexOf(station), done = gDone(station), nxt = STATIONS[i + 1] || null, prev = STATIONS[i - 1] || null;
-      stepEl.textContent = G.step(i + 1, N); doEl.textContent = todoOf(station);
+      const i = STATIONS.indexOf(station), nxt = STATIONS[i + 1] || null, prev = STATIONS[i - 1] || null;
+      const sub = g.stations[station] && g.stations[station].subs, c = sub ? Math.max(0, Math.min(sub.items.length - 1, sub.cur | 0)) : 0, it = sub ? sub.items[c] : null;
+      const done = sub && c < sub.items.length - 1 ? !!it.done : gDone(station), todo = (it && tr(it.todo)) || todoOf(station);
+      subGo = sub ? sub.go : null; subBack = sub && c > 0 ? c - 1 : null; subNext = sub && c < sub.items.length - 1 ? c + 1 : null;
+      stepEl.textContent = G.step(i + 1, N) + (it ? ` \u00b7 ${tr(it.label)}` : ''); doEl.textContent = todo;
       foot.hidden = false; prevBtn.hidden = nextBtn.hidden = true;
-      backBtn.hidden = !prev; if (prev) backBtn.textContent = `\u2190 ${L.back1}: ${numOf(prev)}. ${titleOf(prev)}`;
-      onwardTo = done ? nxt : null;
-      onwardBtn.textContent = nxt ? `${G.next} ${numOf(nxt)}. ${titleOf(nxt)} \u2192` : (g.finish ? `${tr(g.finish.label)} \u2192` : G.finish);
+      backBtn.hidden = subBack == null && !prev;
+      backBtn.textContent = subBack != null ? `\u2190 ${L.back1}: ${tr(sub.items[subBack].label)}` : prev ? `\u2190 ${L.back1}: ${numOf(prev)}. ${titleOf(prev)}` : '';
+      onwardTo = done && subNext == null ? nxt : null;
+      onwardBtn.textContent = subNext != null ? `${G.next} ${tr(sub.items[subNext].label)} \u2192` : nxt ? `${G.next} ${numOf(nxt)}. ${titleOf(nxt)} \u2192` : (g.finish ? `${tr(g.finish.label)} \u2192` : G.finish);
       onwardBtn.disabled = !done; onwardBtn.setAttribute('aria-disabled', String(!done));
-      todoEl.hidden = false; todoEl.textContent = done ? L.ready : L.todo + todoOf(station); todoEl.classList.toggle('is-ready', done);
+      todoEl.hidden = false; todoEl.textContent = done ? L.ready : L.todo + todo; todoEl.classList.toggle('is-ready', done);
     }
     // Full screen: the open panel covers the window so the task has room; any move to another station (the onward
     // button, the arrows, the toolbar) and Esc bring the 3D room back with the panel beside it.
     function setFull(v) {
-      v = !!v && station !== 'none'; if (panel.classList.contains('is-full') === v) return;
+      v = !!v && station !== 'none' && !flat; if (panel.classList.contains('is-full') === v) return;
       panel.classList.toggle('is-full', v); rootEl.dataset.roomPanel = v ? "full" : "side"; panel.setAttribute('aria-modal', String(v));
       fullBtn.setAttribute('aria-pressed', String(v)); fullBtn.textContent = v ? L.back : L.full; fullBtn.title = v ? L.backTitle : L.fullTitle;
     }
@@ -1048,7 +1057,7 @@
     }
     function close() {
       clearTimeout(pendingOpen);
-      if (station === 'none') return;
+      if (station === 'none' || flat) return;
       setFull(false);
       const was = station, focusBack = panel.contains(document.activeElement) || document.activeElement === document.body;
       station = 'none'; rootEl.dataset.roomStation = 'none';
@@ -1069,17 +1078,17 @@
     const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); domOff.push(() => t.removeEventListener(ev, fn, o)); };
     for (const s of STATIONS) on(btns[s], 'click', () => visit(s));
     if (saveBtn) on(saveBtn, 'click', () => { if (opts.onSave) opts.onSave(); });
-    on(exitBtn, 'click', () => { if (onExit2d) onExit2d(); });
+    on(exitBtn, 'click', () => { if (flat) { if (opts.onEnter3d) opts.onEnter3d(); } else if (onExit2d) onExit2d(); });
     on(wideBtn, 'click', () => { const w = panel.classList.toggle('is-wide'); wideBtn.setAttribute('aria-pressed', String(w)); });
     on(fullBtn, 'click', () => setFull(!panel.classList.contains('is-full')));
     on(prevBtn, 'click', () => step(-1));
     on(nextBtn, 'click', () => step(1));
     on(closeBtn, 'click', close);
-    on(onwardBtn, 'click', () => { if (onwardBtn.disabled) return; if (onwardTo) open(onwardTo); else if (gateNow && finishGo) { close(); finishGo(); } else close(); });
-    on(backBtn, 'click', () => { const i = STATIONS.indexOf(station); if (i > 0) open(STATIONS[i - 1]); });
+    on(onwardBtn, 'click', () => { if (onwardBtn.disabled) return; if (gateNow && subNext != null && subGo) { subGo(subNext); body.scrollTop = 0; if (flat) rootEl.scrollIntoView({ block: 'start' }); return; } if (onwardTo) open(onwardTo); else if (gateNow && finishGo) { close(); finishGo(); } else close(); });
+    on(backBtn, 'click', () => { if (gateNow && subBack != null && subGo) { subGo(subBack); body.scrollTop = 0; return; } const i = STATIONS.indexOf(station); if (i > 0) open(STATIONS[i - 1]); });
     on(guideBtn, 'click', () => { if (guideTo) visit(guideTo); else if (gateNow && finishGo) finishGo(); });
     on(window, 'keydown', e => {
-      if (e.key !== 'Escape' || station === 'none' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || station === 'none' || e.defaultPrevented || flat) return;
       const a = document.activeElement;
       if (a && a !== document.body && !rootEl.contains(a)) return;
       e.preventDefault(); if (panel.classList.contains('is-full')) setFull(false); else close();
@@ -1088,7 +1097,7 @@
     // ---- 3D ----
     let g3 = null;
     const fontOwned = new Set(); // this room's late-font redraws
-    try {
+    if (flat) setStatus('flat'); else try {
       const T = window.THREE, build = builders[track];
       if (!T || !build || !supported()) throw new Error(!T ? 'THREE missing' : !build ? `no room "${track}"` : 'WebGL unavailable');
       g3 = fontScoped(fontOwned, () => create3d(T, build({ THREE: T, kit, lang, data, reducedMotion })));
@@ -1102,6 +1111,7 @@
     if (g3) setStatus('ready');
     if (g3) for (const s of STATIONS) if (!tr(titles[s]) && g3.byKey[s]) btnText[s].textContent = g3.byKey[s].label;
     progress();
+    if (flat) { const st = STATIONS.includes(opts.start) && allowed(opts.start) ? opts.start : (frontier() || STATIONS[STATIONS.length - 1]); show(st); }
 
     // A throw half-way (shader compile, bad spec) must not leave a WebGL context, listeners or a frame loop behind.
     function create3d(T, spec) {

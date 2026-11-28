@@ -65,7 +65,7 @@ function expCount(k){return expOf(team(),k)}
 function noteSync(track){const i=$('#expNote');if(!i)return;const r=noteRequired(track);i.dataset.noteRequired=r;i.setAttribute('aria-required',r);const q=$('#expNoteReq');if(q)q.textContent=noteReqTxt(r)}
 function noteErr(on){const i=$('#expNote'),m=$('#expNoteMsg');if(!i)return;if(on)i.setAttribute('aria-invalid','true');else i.removeAttribute('aria-invalid');if(m)m.textContent=on?NOTE_MSG():''}
 document.addEventListener('input',e=>{if(e.target.id==='expNote'&&e.target.hasAttribute('aria-invalid'))noteErr(false)});
-function renderHeroProg(k){if(X.room)X.room.handle.refresh();const el=$('#heroProg');if(!el)return;const n=expCount(k),m=MIN_EXPERIMENTS;el.innerHTML=`<span class="gh-num">${n>m?n:`${n}/${m}`}</span> <span class="edu-overline">${T('eksperymenty')}${n>m?` (min. ${m})`:''}</span><div class="gh-bar"><span style="width:${Math.min(100,n/m*100)}%"></span></div>`}
+function renderHeroProg(k){if(k==='rag'&&typeof ragExpRender==='function')ragExpRender();if(X.room)X.room.handle.refresh();const el=$('#heroProg');if(!el)return;const n=expCount(k),m=MIN_EXPERIMENTS;el.innerHTML=`<span class="gh-num">${n>m?n:`${n}/${m}`}</span> <span class="edu-overline">${T('eksperymenty')}${n>m?` (min. ${m})`:''}</span><div class="gh-bar"><span style="width:${Math.min(100,n/m*100)}%"></span></div>`}
 
 // ─── Team file ───
 function teamFileName(){return`rybex_team_${S.team}.json`}

@@ -159,8 +159,20 @@
 .room-back[hidden] { display: none; }
 .room-back:hover { background: var(--paper-3, #EAE6E0); }
 .room-todo { margin: 0; flex: 1 1 240px; font-size: 14px; color: var(--ink-2, #44403C); text-align: right; }
-.room-todo.is-ready { color: var(--green-ink, #1F6B33); font-weight: 600; }
+.room-todo.is-ready { color: var(--ink, #1C1917); font-weight: 600; }
+.room-todo.is-ready::before { content: "\2713  "; color: #1F7A3A; }
 .room-root.is-wizard .room-onward { background: var(--yellow, #FFD500); color: var(--ink, #1C1917); font-weight: 700; padding: 12px 20px; }
 .room-root.is-wizard .room-onward:hover:not(:disabled) { background: var(--yellow-600, #E6C000); }
 .room-root.is-wizard .room-onward:disabled { background: var(--paper-3, #EAE6E0); color: var(--ink-3, #78716C); cursor: not-allowed; }
 .room-root.is-wizard [data-room-prev], .room-root.is-wizard [data-room-next], .room-root.is-wizard .room-wide-btn { display: none; }
+
+/* Flat wizard (opts.flat): the room's toolbar and panel as a page – the toolbar is the step strip, the panel sits in the flow,
+   its foot sticks to the bottom of the window, nothing to close or widen. */
+.room-root.is-flat { height: auto; min-height: 0; background: transparent; overflow: visible; padding: 0 16px 0; }
+.room-root.is-flat::before { display: none; }
+.room-root.is-flat .room-hint, .room-root.is-flat [data-room-close], .room-root.is-flat .room-full-btn { display: none; }
+.room-root.is-flat .room-toolbar { position: sticky; top: var(--hdr-h, 0px); left: auto; z-index: 5; max-width: 1240px; margin: 8px auto 0; }
+.room-root.is-flat .room-panel { position: static; max-width: 1240px !important; width: auto; max-width: none; height: auto; max-height: none; margin: 12px auto 0; animation: none; box-shadow: none; }
+.room-root.is-flat .room-panel-body { overflow: visible; max-height: none; }
+.room-root.is-flat .room-panel-foot { position: sticky; bottom: 0; z-index: 4; }
+#roomHost.is-flat { height: auto !important; border-top: 0; }
