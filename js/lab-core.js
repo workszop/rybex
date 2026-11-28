@@ -65,7 +65,10 @@ function ragPickRender(){const v=$('#ragPickView');if(!v)return;const t=team(),L
    <span class="hint rag-pick-c">${esc(cfgText(l))}</span>${l.note?`<span class="rag-pick-n">${T('Wniosek','Conclusion')}: ${esc(l.note)}</span>`:''}</button>`}).join('')}</div>
   ${pk?`<div class="callout tone-green edu-block mt"><p style="margin:0">${T('Wersja wybrana. Ustawienia laboratorium są teraz takie jak w tym eksperymencie. Następny krok: Architektura, a potem Wdrożenie, gdzie przetestujecie asystenta w czacie i zrobicie test końcowy.','Version picked. The lab settings now match this experiment. Next: Architecture, then Go-live, where you try the assistant in the chat and run the final test.')}</p></div>`:''}`,{tone:'yellow'});
  $$('[data-pick]',v).forEach(b=>b.onclick=()=>{const l=runs.find(x=>x.id===b.dataset.pick);if(!l)return;const c=l.cfg||{},L2=team().lab.rag;
-  if(L2.revealed){toast(T('Test końcowy jest odsłonięty – wersji nie można już zmienić.','The final test is revealed – the version can no longer change.'));return}
+  // The final test now runs on the deployed assistant. A test revealed in the lab by an earlier version of the app no longer
+  // locks the choice (the reveal stays counted in testViews); only a final test already run at the go-live does.
+  const D=team().deploy;if(D&&(D.done||(D.rows||[]).length)){toast(T('Test końcowy wdrożonej wersji jest już zrobiony – wersji nie można zmienić.','The final test of the deployed version is done – the version can no longer change.'));return}
+  if(L2.revealed)L2.revealed=false;
   L2.pick=l.id;if(Array.isArray(c.docs))L2.docs=c.docs.slice();['size','overlap','k','min'].forEach(x=>{if(typeof c[x]==='number')L2[x]=c[x]});L2.ins=c.ins||null;save();
   announce(T('Wybrano wersję do wdrożenia.','Version to deploy picked.'));ragPickRender();icons(v);if(X.room)X.room.handle.refresh();renderProg();if(typeof renderPathBar==='function')renderPathBar()});
  icons(v)}

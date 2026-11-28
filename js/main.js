@@ -2,6 +2,11 @@
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // ─── Listeners ───
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
+// The top menu stays on one line: on a narrow screen it scrolls sideways, with arrows at the ends that show only when
+// there is more menu on that side.
+$('#nav').addEventListener('scroll',navArrows,{passive:true});addEventListener('resize',navArrows);
+$('#navL').onclick=()=>{const n=$('#nav');n.scrollBy({left:-Math.max(120,n.clientWidth*.7),behavior:'smooth'})};
+$('#navR').onclick=()=>{const n=$('#nav');n.scrollBy({left:Math.max(120,n.clientWidth*.7),behavior:'smooth'})};
 $('#teamSel').onchange=e=>{const v=+e.target.value;if(S.example){e.target.value=S.team;return}if(AIS.run)e.target.value=S.team;guardRun(()=>{S.team=v;badgeQ=[];save();render()})};
 $('#tbToggle').onclick=()=>{const b=$('#teamBar'),on=b.classList.toggle('open');$('#tbToggle').setAttribute('aria-expanded',on);renderProg()};
 MOBILE_MQ.addEventListener('change',()=>{if(!isTyping()&&!inspEl.open)softRender()});

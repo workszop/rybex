@@ -408,3 +408,14 @@ body.in-room #pathNext { display: none; }
 .dp-why{margin:6px 0 0;font-size:.92rem;color:var(--ink-2,#44403C)}
 .dp-meets{border:0;padding:0;margin:0 0 10px;display:flex;gap:16px;flex-wrap:wrap}
 .dp-meets legend{font-weight:600;margin-bottom:6px;padding:0}
+
+/* Top menu on one line: scrolls sideways on narrow screens, arrows at the ends */
+.nav-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+.edu-header .nav{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-behavior:smooth;min-width:0}
+.edu-header .nav::-webkit-scrollbar{display:none}
+.edu-header .nav button{flex:none;white-space:nowrap}
+.nav-arr{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid var(--line-strong,#857C69);border-radius:50%;background:var(--surface,#fff);color:var(--ink,#1C1917);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 0 0 6px var(--paper,#fff)}
+.nav-arr:hover{background:var(--paper-3,#EAE6E0)}
+.nav-arr[hidden]{display:none}
+.nav-arr-l{left:0}.nav-arr-r{right:0}
+@media (max-width:768px){.nav-wrap{flex:1 0 100%;padding-bottom:8px}.edu-header .nav{flex:1 1 auto;flex-wrap:nowrap;padding-bottom:0}.nav-arr{top:calc(50% - 4px)}}
