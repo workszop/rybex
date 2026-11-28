@@ -79,7 +79,7 @@ function dpBack(){const o=$('#dpBackBody');dpSess();if(!o||!X.dpLast)return;cons
 function dpTestDraw(){const o=$('#dpTest');if(!o)return;const t=team(),L=t.lab.rag,D=dpSess(),pk=ragPickedRun(t),asked=D.asked,can=asked>=DP_MIN_ASK,rows=X.dpRun?X.dpRun.rows:D.rows,res=X.dpRun?X.dpRun.res:D.res;
  o.innerHTML=card('flag',T(`Test końcowy: ${RQ_TEST.length} pytań, których asystent nigdy nie widział`,`Final test: ${RQ_TEST.length} questions the assistant has never seen`),`<p style="margin-top:0">${T(`Te pytania nie były w zestawie ćwiczeniowym, więc ustawień nie dało się do nich dopasować. Wynik pokaże, jak asystent poradzi sobie z prawdziwymi pytaniami pracowników. Wśród nich są pytania spoza dokumentów – tu dobra odpowiedź to odmowa.`,`These questions were not in the practice set, so the settings could not be fitted to them. The score shows how the assistant copes with real staff questions. Some are out of scope – there the right answer is a refusal.`)}</p>
   ${!can&&!res?`<div class="callout tone-yellow edu-block"><p style="margin:0">${T(`Najpierw przetestujcie asystenta w czacie: zadaliście ${asked} z ${DP_MIN_ASK} pytań.`,`First try the assistant in the chat: you asked ${asked} of ${DP_MIN_ASK} questions.`)}</p></div>`:''}
-  ${D.done?'':`<div class="row mt"><button type="button" class="${res?'btn-ghost':'btn'}" id="dpRun" ${can||res?'':'disabled'}>${ic(res?'rotate-ccw':'play')}${res?T('Uruchomcie test ponownie','Run the test again'):T('Uruchomcie test końcowy','Run the final test')}</button></div>${aiRunBox('dpRunBox')}`}
+  ${D.done||(res&&(X.dpRun||D.log)&&!(rows||[]).some(x=>x.why==='err'))?'':`<div class="row mt"><button type="button" class="${res?'btn-ghost':'btn'}" id="dpRun" ${can||res?'':'disabled'}>${ic(res?'rotate-ccw':'play')}${res?T('Uruchomcie test ponownie','Run the test again'):T('Uruchomcie test końcowy','Run the final test')}</button></div>${aiRunBox('dpRunBox')}`}
   <div id="dpRes">${res?dpResHTML(rows,res,pk):''}</div>`,{tone:'red'});
  const r=$('#dpRun');if(r)r.onclick=dpRunTest;dpBindRes();icons(o)}
 async function dpRunTest(){if(X.dpBusy)return;if(AIS.state!=='ready'){toast(T('Najpierw wpiszcie kod zajęć i naciśnijcie „Połącz”.','First enter the class code and press “Connect”.'));return}
@@ -94,7 +94,9 @@ async function dpRunTest(){if(X.dpBusy)return;if(AIS.state!=='ready'){toast(T('N
    // The test is now seen: the lab's settings stay locked from here on, as with the old reveal. Locked only once the
    // run succeeded, so a failed or cancelled run (no question shown) leaves the lab open.
    if(!L.revealed){L.revealed=true;L.testViews=(L.testViews||0)+1}
-   X.dpRun={...r,judge:false,rows};const D=D0;D.rows=rows.map(x=>({q:x.q,a:x.a,good:x.good,refused:x.refused,oos:x.oos,doc:x.doc,type:x.type,src:x.srcTxt,found:x.found,why:x.why}));D.res={ok:r.res.ok,n:r.res.n,ref:r.res.ref,nOos:r.res.nOos,hit:r.res.hit};save()}
+   X.dpRun={...r,judge:false,rows};const D=D0;D.rows=rows.map(x=>({q:x.q,a:x.a,good:x.good,refused:x.refused,oos:x.oos,doc:x.doc,type:x.type,src:x.srcTxt,found:x.found,why:x.why}));D.res={ok:r.res.ok,n:r.res.n,ref:r.res.ref,nOos:r.res.nOos,hit:r.res.hit};
+   // What the log entry needs, kept with the team: a refresh between the run and the save must not force a second run.
+   D.log={cfg:ragCfg(L,X.dpRun),res:ragResOut(r.res),ai:isObj(r.sum)?r.sum:null,agree:typeof r.agree==='number'?r.agree:null};save()}
   finally{run.end()}}
  catch(e){if(e instanceof AiError)aiFailToast(e);else{console.error('dpRunTest',e);toast(T('Test końcowy się nie udał.','The final test failed.'))}}
  finally{X.dpBusy='';dpDraw()}}
@@ -121,10 +123,10 @@ function dpBindRes(){const D=dpSess();
  $$('[name=dpMeets]').forEach(r=>r.onchange=()=>{D.meets=r.value;save()});
  const n=$('#dpNote');if(n)n.oninput=()=>{D.note=n.value;save()};
  const f=$('#dpFinish');if(f)f.onclick=()=>go('deliver');
- const s=$('#dpSave');if(s)s.onclick=()=>{const t=team(),L=t.lab.rag,R=X.dpFor===D?X.dpRun:null,note=(D.note||'').trim(),err=$('#dpNoteE');
+ const s=$('#dpSave');if(s)s.onclick=()=>{const t=team(),L=t.lab.rag,R=X.dpFor===D?X.dpRun:null,P=R?{cfg:ragCfg(L,R),res:ragResOut(R.res),ai:R.sum,agree:R.agree}:D.log,note=(D.note||'').trim(),err=$('#dpNoteE');
   if(!D.meets){err.textContent=T('Zaznaczcie, czy asystent spełnia wasze kryterium.','Mark whether the assistant meets your criterion.');return}
   if(note.length<10){err.textContent=T('Napiszcie co najmniej jedno zdanie wniosku (od 10 znaków).','Write at least one sentence of conclusion (10+ characters).');$('#dpNote').focus();return}
-  if(!R){err.textContent=T('Uruchomcie test ponownie – wynik z wcześniejszej sesji nie ma pełnych danych do dziennika.','Run the test again – the result from an earlier session lacks the full data for the log.');return}
+  if(!P){err.textContent=T('Uruchomcie test ponownie – wynik z wcześniejszej sesji nie ma pełnych danych do dziennika.','Run the test again – the result from an earlier session lacks the full data for the log.');return}
   err.textContent='';
-  t.log.push({id:newId(),ts:new Date().toISOString(),track:'rag',cfg:ragCfg(L,R),res:{...ragResOut(R.res),test:true,deploy:true,ai:R.sum,agree:R.agree,primary:{m:T('poprawne odpowiedzi modelu (test końcowy)'),v:R.res.n?R.res.ok/R.res.n:0,hi:true,test:true}},note:`${D.meets==='yes'?T('Można wdrożyć.','Can go live.'):T('Jeszcze nie do wdrożenia.','Not ready to go live.')} ${note}`,testViews:L.testViews||1});
+  t.log.push({id:newId(),ts:new Date().toISOString(),track:'rag',cfg:P.cfg,res:{...P.res,test:true,deploy:true,ai:P.ai,agree:P.agree,primary:{m:T('poprawne odpowiedzi modelu (test końcowy)'),v:P.res.n?P.res.ok/P.res.n:0,hi:true,test:true}},note:`${D.meets==='yes'?T('Można wdrożyć.','Can go live.'):T('Jeszcze nie do wdrożenia.','Not ready to go live.')} ${note}`,testViews:L.testViews||1});
   D.done=true;D.ts=new Date().toISOString();save();renderProg();renderPathBar();toast(T('Zapisano wynik testu końcowego. Warsztat zakończony.','Final-test score saved. Workshop finished.'));dpTestDraw()}}
