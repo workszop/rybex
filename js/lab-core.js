@@ -18,7 +18,7 @@ function labBuilt(t,k){if(expOf(t,k)>0)return true;return k==='rag'&&typeof ragB
 function labStepState(k,t=team()){const n=expOf(t,k),tl=testLabOf(t,k);
  return{task:true,data:!!(t.track===k&&t.seen.data||t.seen['room.'+k+'.data']||t.seen['lab.'+k+'.data']),build:labBuilt(t,k),experiment:n>=MIN_EXPERIMENTS,result:tl?finalSaved(t,k):n>=MIN_EXPERIMENTS}}
 // The step strip in the lab hero. A safe no-op when the strip is not on the page; lab files call it after a training, a run or a save.
-function renderLabSteps(k=S.sub.lab){const el=$('#labSteps');if(!el||!LAB_KEYS.includes(k))return;const st=labStepState(k),L5=LAB_STEPS(k),cur=(L5.find(s=>!st[s[0]])||[])[0];
+function renderLabSteps(k=S.sub.lab){if(k==='rag')ragExpSettingsRender();const el=$('#labSteps');if(!el||!LAB_KEYS.includes(k))return;const st=labStepState(k),L5=LAB_STEPS(k),cur=(L5.find(s=>!st[s[0]])||[])[0];
  el.dataset.track=k;el.dataset.done=L5.filter(s=>st[s[0]]).length;el.setAttribute('aria-label',T('Kroki ćwiczenia'));
  if(setHTML(el,L5.map(([id,l],i)=>`<li data-step="${id}" data-done="${!!st[id]}"${id===cur?' aria-current="step"':''}><span class="ls-n">${st[id]?ic('check'):i+1}</span><span class="ls-t">${l}<span class="sr-only"> ${st[id]?T('(zrobione)'):id===cur?T('(teraz)'):''}</span></span></li>`).join('')))icons(el)}
 function vLab(){X.aiHook=null;const M=trMeta(),k=S.sub.lab,m=M[k],t=team(),tone=TONE[k],compact=true;
@@ -50,10 +50,58 @@ function ragGate(){const t=team(),L=t.lab.rag,n=expOf(t,'rag'),M=MIN_EXPERIMENTS
 function ragExpCur(){const n=expOf(team(),'rag'),M=MIN_EXPERIMENTS;if(X.ragExpTeam!==S.team){X.ragExp=null;X.ragExpTeam=S.team}if(X.ragExp==null||X.ragExp>Math.min(n,M-1))X.ragExp=Math.min(n,M-1);return X.ragExp}
 function ragExpRender(){const v=$('#ragExpView');if(!v)return;const t=team(),runs=t.log.filter(l=>l.track==='rag'),n=runs.length,M=MIN_EXPERIMENTS,i=ragExpCur(),rec=i<n?runs[i]:null,prev=i>0?runs[i-1]:null;
  const live=!rec,head=$('#ragExpHead',v),done=$('#ragExpDone',v),go=st=>{if(X.room)X.room.handle.open(st)};
- head.innerHTML=`<div class="callout tone-${live?'yellow':'green'} edu-block"><p style="margin:0"><b>${T(`Eksperyment ${i+1} z ${M}`,`Experiment ${i+1} of ${M}`)}</b> – ${live?(i?T('zmieńcie jedną rzecz w porównaniu z poprzednim eksperymentem, uruchomcie model i zapiszcie wynik.','change one thing compared with the previous experiment, run the model and save the result.'):T('uruchomcie model na obecnych ustawieniach i zapiszcie wynik. To wasz punkt odniesienia.','run the model on the current settings and save the result. This is your reference point.')):T('zapisany.','saved.')}</p>${live&&prev?`<p style="margin:8px 0 0">${T('Poprzedni eksperyment','Previous experiment')}: ${esc(logText(prev))}</p><p class="row" style="margin:10px 0 0;gap:8px"><span>${T('Co zmienić?','What to change?')}</span><button type="button" class="btn-ghost btn-sm" data-exp-go="data">${T('Dokumenty (krok 2)','Documents (step 2)')}</button><button type="button" class="btn-ghost btn-sm" data-exp-go="method">${T('Fragmenty (krok 3)','Fragments (step 3)')}</button><button type="button" class="btn-ghost btn-sm" data-exp-go="ask">${T('Liczba fragmentów, próg, polecenie (niżej)','Fragment count, threshold, instruction (below)')}</button></p>`:''}</div>`;
+ head.innerHTML=`<div class="callout tone-${live?'yellow':'green'} edu-block"><p style="margin:0"><b>${T(`Eksperyment ${i+1} z ${M}`,`Experiment ${i+1} of ${M}`)}</b> – ${live?(i?T('zmieńcie jedną rzecz w porównaniu z poprzednim eksperymentem, uruchomcie model i zapiszcie wynik.','change one thing compared with the previous experiment, run the model and save the result.'):T('uruchomcie model na obecnych ustawieniach i zapiszcie wynik. To wasz punkt odniesienia.','run the model on the current settings and save the result. This is your reference point.')):T('zapisany.','saved.')}</p>${live&&prev?`<p style="margin:8px 0 0">${T('Poprzedni eksperyment','Previous experiment')}: ${esc(logText(prev))}</p>`:''}</div>`;
  done.innerHTML=rec?`<div class="card mt"><div class="card-body"><p style="margin-top:0">${esc(logText(rec))}</p>${rec.note?`<p style="margin-bottom:0"><b>${T('Wniosek','Conclusion')}:</b> ${esc(rec.note)}</p>`:''}</div></div>`:'';
- ['#ragSecRun','#ragSecAsk','#ragIdeasFold'].forEach(sel=>{const e=$(sel);if(e)e.hidden=!live});
+ {const e=$('#ragExpSplit');if(e)e.hidden=!live}ragExpSettingsRender();
  $$('[data-exp-go]',head).forEach(b=>b.onclick=()=>{const to=b.dataset.expGo;if(to==='ask'){const a=$('#ragSecAsk');if(a)a.scrollIntoView({block:'start',behavior:'smooth'})}else go(to)})}
+// The experiment station as two columns. Left: what this experiment changes (the answer settings moved here from the
+// chat card, the base settings with links to stations 2 and 3, a live comparison with the previous experiment, the ideas)
+// and the run-and-save steps (the run button, then the save bar). Right: the results of the run and the single-question
+// chat. The lab's own nodes are moved, never cloned, so their ids and handlers stay.
+function ragExpSplit(div){const rk=$('#rk'),sl=rk&&rk.closest('.grid2'),ins=$('#ragInsBox'),ideas=$('#ragIdeas'),run=$('#ragSecRun'),out=$('#ragModelOut'),ask=$('#ragSecAsk');
+ const w=div(`<div class="exp-split" id="ragExpSplit"><aside class="exp-left"><div class="card exp-set"><div class="card-head"><span class="tile-h">${badge('sliders-horizontal','yellow')}<h3>${T('1. Co zmieniacie','1. What you change')}</h3></span></div><div class="card-body"><div id="ragExpDiff" aria-live="polite"></div><p class="bm-lbl">${T('Ustawienia odpowiedzi','Answer settings')}</p><div id="ragExpAns"></div><p class="bm-lbl">${T('Ustawienia bazy wiedzy','Knowledge-base settings')}</p><div id="ragExpBase"></div><div id="ragExpIdeas"></div></div></div>
+  <div class="card exp-go mt"><div class="card-head"><span class="tile-h">${badge('play','green')}<h3>${T('2. Uruchomcie i zapiszcie','2. Run and save')}</h3></span></div><div class="card-body"><ol class="exp-steps" id="ragExpSteps"></ol><div id="ragExpRun"></div></div></div></aside>
+  <section class="exp-right"><div class="card"><div class="card-head"><span class="tile-h">${badge('list-checks','blue')}<h3>${T('Wyniki na zestawie ćwiczeniowym','Results on the practice set')}</h3></span></div><div class="card-body"><p class="hint" id="ragExpOutHint" style="margin-top:0"></p><div id="ragExpOut"></div></div></div><div id="ragExpAsk" class="mt"></div></section></div>`);
+ if(sl)$('#ragExpAns',w).append(sl);if(ins)$('#ragExpAns',w).append(ins);if(ideas)$('#ragExpIdeas',w).append(ideas);
+ // The run card keeps its button, progress and save bar; only the long results table goes right.
+ if(run){const body=run.querySelector('.card-body')||run,intro=body.querySelector(':scope > p');if(intro)intro.remove();$('#ragExpRun',w).append(...body.childNodes)}
+ // The note: a two-line field here, so the whole hint and a full sentence stay visible (same id and attributes).
+ {const i=$('#expNote',w);if(i&&i.tagName==='INPUT'){const ta=document.createElement('textarea');for(const at of i.attributes)if(at.name!=='type')ta.setAttribute(at.name,at.value);ta.rows=2;ta.value=i.value;ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault()}});i.replaceWith(ta)}}
+ if(out)$('#ragExpOut',w).append(out);if(ask)$('#ragExpAsk',w).append(ask);
+ // Any change of a setting or the note redraws the comparison and the steps.
+ w.addEventListener('input',()=>ragExpSettingsRender());w.addEventListener('change',()=>ragExpSettingsRender());
+ return w}
+// The settings of the lab now, in the shape of a saved experiment's cfg.
+const ragCfgNow=L=>({docs:ragDocIds(L),size:L.size,overlap:L.overlap,k:L.k,min:L.min,ins:typeof L.ins==='string'&&L.ins.trim()&&L.ins.trim()!==RAG_INS()?L.ins.trim():null});
+// What differs from the previous experiment, as plain lines; base = the change needs a new knowledge base.
+function ragCfgDiff(a,b){const out=[];if(!a||!b)return out;const ad=a.docs||[],bd=b.docs||[],add=bd.filter(x=>!ad.includes(x)),rem=ad.filter(x=>!bd.includes(x));
+ if(add.length||rem.length)out.push({base:true,t:T('dokumenty w bazie','documents in the base')+': '+[...rem.map(x=>'− '+DOC_NAME(x)),...add.map(x=>'+ '+DOC_NAME(x))].join(', ')});
+ if(a.size!==b.size)out.push({base:true,t:T(`wielkość fragmentu ${a.size} → ${b.size} słów`,`fragment size ${a.size} → ${b.size} words`)});
+ if(a.overlap!==b.overlap)out.push({base:true,t:T(`zakładka ${a.overlap} → ${b.overlap} zd.`,`overlap ${a.overlap} → ${b.overlap} sent.`)});
+ if(a.k!==b.k)out.push({t:T(`liczba fragmentów k ${a.k} → ${b.k}`,`number of fragments k ${a.k} → ${b.k}`)});
+ if(Math.abs((a.min||0)-(b.min||0))>1e-9)out.push({t:T(`próg podobieństwa ${num(a.min,2)} → ${num(b.min,2)}`,`similarity threshold ${num(a.min,2)} → ${num(b.min,2)}`)});
+ if((a.ins||null)!==(b.ins||null))out.push({t:T('polecenie dla modelu','the model instruction')});
+ return out}
+function ragExpSettingsRender(){const d=$('#ragExpDiff');if(!d)return;const t=team(),L=t.lab.rag,runs=ragLabRuns(t),i=ragExpCur(),prev=i>0?runs[i-1]:null,cur=ragCfgNow(L),ch=prev?ragCfgDiff(prev.cfg,cur):[],ready=typeof ragReady==='function'&&ragReady(L),go=st=>{if(X.room)X.room.handle.open(st)};
+ // 1. The comparison with the previous experiment: none yet, one change (good), more than one (no way to tell what helped).
+ const n=ch.length,list=n?`<ul class="exp-chg">${ch.map(c=>`<li>${esc(c.t)}${c.base?` <span class="edu-chip tone-stone">${T('wymaga nowej bazy','needs a new base')}</span>`:''}</li>`).join('')}</ul>`:'';
+ d.innerHTML=!prev?`<div class="callout edu-block tone-blue"><p style="margin:0">${T('Pierwszy eksperyment to punkt odniesienia: nic nie zmieniajcie, tylko uruchomcie model na obecnych ustawieniach i zapiszcie wynik.','The first experiment is your reference point: change nothing, just run the model on the current settings and save the result.')}</p></div>`
+  :n===0?`<div class="callout edu-block tone-yellow"><p style="margin:0"><b>${T('Nic jeszcze nie zmieniliście.','You have not changed anything yet.')}</b> ${T('Zmieńcie jedną rzecz w porównaniu z eksperymentem','Change one thing compared with experiment')} ${i}: ${T('suwak lub polecenie poniżej, dokumenty (stacja 2) albo fragmenty (stacja 3).','a slider or the instruction below, the documents (station 2) or the fragments (station 3).')}</p></div>`
+  :n===1?`<div class="callout edu-block tone-green"><p style="margin:0"><b>${T('Zmieniacie jedną rzecz – dobrze.','You change one thing – good.')}</b> ${T('Względem eksperymentu','Compared with experiment')} ${i}:</p>${list}</div>`
+  :`<div class="callout edu-block tone-red"><p style="margin:0"><b>${T(`Zmieniliście ${n} rzeczy naraz.`,`You changed ${n} things at once.`)}</b> ${T('Nie będzie wiadomo, która z nich zmieniła wynik. Zostawcie jedną, resztę cofnijcie:','You will not know which one changed the result. Keep one and undo the rest:')}</p>${list}</div>`;
+ // 2. Base settings: a summary, where to change them, and whether the base matches them.
+ const b=$('#ragExpBase');if(b){b.innerHTML=`<p style="margin:0">${T(`Dokumentów w bazie: <b>${cur.docs.length}</b> · fragment do <b>${L.size}</b> słów · zakładka <b>${L.overlap}</b> zd.`,`Documents in the base: <b>${cur.docs.length}</b> · fragments up to <b>${L.size}</b> words · overlap <b>${L.overlap}</b> sent.`)}</p><p class="row" style="margin:8px 0 0;gap:8px"><button type="button" class="btn-ghost btn-sm" data-exp-to="data">${ic('folder-open')}${T('Zmieńcie dokumenty (stacja 2)','Change the documents (station 2)')}</button><button type="button" class="btn-ghost btn-sm" data-exp-to="method">${ic('scissors')}${T('Zmieńcie fragmenty (stacja 3)','Change the fragments (station 3)')}</button></p><p class="hint" style="margin:6px 0 0">${ready?T('Baza jest zbudowana na tych ustawieniach.','The base is built on these settings.'):T('Po zmianie dokumentów albo fragmentów bazę trzeba zbudować ponownie (stacja 3).','After changing the documents or the fragments the base must be built again (station 3).')}</p>`;
+  $$('[data-exp-to]',b).forEach(x=>x.onclick=()=>go(x.dataset.expTo));icons(b)}
+ // 3. The steps, each ticked from the real state, the first open one marked.
+ const m=L.mrun,ran=!!(m&&m.set==='dev'&&typeof ragSig==='function'&&m.sig===ragSig(L,'dev')),note=(($('#expNote')||{}).value||'').trim(),needNote=typeof noteRequired==='function'&&noteRequired('rag');
+ const steps=[[!prev||n===1,prev?T('Zmieńcie jedną rzecz (panel obok).','Change one thing (panel beside).'):T('Pierwszy eksperyment: bez zmian.','First experiment: no changes.'),null],
+  [ready,T('Baza wiedzy aktualna','Knowledge base up to date')+(ready?'':' – '+T('zbudujcie ją w stacji 3','build it in station 3')),ready?null:['method',T('Stacja 3','Station 3')]],
+  [ran,T(`Uruchomcie model na ${RQ_DEV.length} pytaniach (przycisk niżej).`,`Run the model on the ${RQ_DEV.length} questions (button below).`),null],
+  [false,T('Wpiszcie wniosek i zapiszcie wynik w dzienniku.','Write the conclusion and save the result to the log.')+(needNote&&!note?'':''),null]];
+ const first=steps.findIndex(x=>!x[0]),st=$('#ragExpSteps');
+ if(st){st.innerHTML=steps.map((x,j)=>`<li class="${x[0]?'is-done':j===first?'is-now':''}"><span class="exp-st-mark">${x[0]?'✓':j+1}</span><span>${esc(x[1])}${x[2]?` <button type="button" class="linkbtn" data-exp-to="${x[2][0]}">${esc(x[2][1])}</button>`:''}</span></li>`).join('');$$('[data-exp-to]',st).forEach(x=>x.onclick=()=>go(x.dataset.expTo))}
+ const oh=$('#ragExpOutHint');if(oh)oh.textContent=ran?T('Wynik dla obecnych ustawień. Zacznijcie od błędnych odpowiedzi – podpowiedzą, co zmienić w następnym eksperymencie.','The result for the current settings. Start with the wrong answers – they suggest what to change in the next experiment.'):m&&m.set==='dev'?T('To wynik dla wcześniejszych ustawień. Po zmianie uruchomcie model ponownie.','This result is for earlier settings. After a change, run the model again.'):T('Uruchomcie model (panel „2. Uruchomcie i zapiszcie” wyżej) – tutaj pojawi się każda odpowiedź asystenta z oceną.','Run the model (panel “2. Run and save” above) – every answer of the assistant appears here with its verdict.');
+ const sp=$('#ragExpSplit');if(sp)Object.assign(sp.dataset,{changes:n,ran,ready})}
 // Lab step 5: the saved experiments side by side; the team picks the one that goes live. Picking copies its settings back
 // to the lab (documents, fragments, k, threshold, instruction), so the go-live view builds exactly that assistant.
 // The picked experiment's settings back into the lab (the go-live also uses it to undo changes made after the pick).
@@ -82,7 +130,7 @@ function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElem
  return{brief:pane(intro,div('<div class="mt"></div>'),$('#aiSlot')),
   data:pane($('#ragSecDocs'),q),
   method:pane($('#ragSecChunks'),$('#ragSecBuild'),$('#ragSecMap')),
-  experiment:pane(div('<div id="ragExpView"><div id="ragExpHead"></div><div id="ragExpDone"></div></div>'),$('#ragSecRun'),$('#ragSecAsk'),(()=>{const f=fold(T('Pomysły na kolejny eksperyment','Ideas for the next experiment'),$('#ragIdeas'));f.id='ragIdeasFold';return f})()),
+  experiment:pane(div('<div id="ragExpView"><div id="ragExpHead"></div><div id="ragExpDone"></div></div>'),ragExpSplit(div)),
   results:pane(div('<div id="ragPickView"></div>'),$('#challengeSlot'),log)}}
 // ─── Lab: walk-in rooms (rooms/*.js) ───
 // Room mode moves the lab sections just drawn into the five station panels of the track's room (never cloned, so ids,
