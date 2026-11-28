@@ -1,4 +1,23 @@
-# AI Project Lab – Rybex
+# RAG Lab – Rybex
+
+A copy of the Rybex workshop app (branch `simple` of `workszop/rybex`) cut down to one track: the **company knowledge assistant (RAG)**. Participants build a RAG pipeline on 12 Rybex documents (choose documents, fragment size and overlap, build the vector base, ask questions, run the practice set, reveal the final test once) inside the same nine-step guided path, company website, demos, risk cards, architecture and report.
+
+Removed from the upstream app:
+
+- the vision inspection, complaints, demand-forecast and machine-failure labs (`js/lab-vision.js`, `js/lab-complaints.js`, `js/lab-forecast.js`, `js/lab-maint.js`, `js/vision-engine.js`) and their 3D rooms (`rooms/room-*.js` except `room-rag.js`);
+- the can photo sets (`assets/vision-generated/`, `assets/vision-realistic/`), the photo bundler and the vision test suites;
+- the synthetic sales, sensor and complaint datasets, the track picker, the other tracks' memos, quiz variants, go-live wording, challenges and persona lines;
+- `CNAME` (the upstream app owns `rybex.warsztaty-ai.com`); the git remote is renamed to `upstream`.
+
+Changed: every team works on the knowledge assistant from the start (`track:'rag'`), step 3 of the path is "Zadanie i kryterium" (read the memo, write a success criterion), and the "Pokażcie przykład zespołu" preview is a knowledge-assistant project. Team files from the full app load, with entries of the other tracks dropped.
+
+Not yet adapted: `tests/guided.mjs`, `tests/ai.mjs`, `tests/rooms.mjs`, `prezentacja.html`, `tools/record-replay.mjs` and `replay.json` still cover all five tracks. `tests/i18n.mjs` passes; in `guided.mjs` the `ragdata` and `ragtypes` sections pass, and sections that drive the removed labs fail in their own test code.
+
+The rest of this file is the upstream README and still describes the five-track app.
+
+---
+
+## Upstream README: AI Project Lab – Rybex
 
 Workshop app for running an AI project end to end for Rybex, a canned-fish manufacturer: task choice, data, building a prototype, evaluation and report. It is built as a guided simulation for non-technical participants: an incident to solve, a recommended nine-step path, a company website and short checks along the way. Polish and English.
 

@@ -10,13 +10,9 @@ function bindJump(){setHdrH();
   window.scrollTo({top:el.getBoundingClientRect().top+scrollY-off,behavior:reduce?'auto':'smooth'})})}
 // ─── The five steps of every lab (the same order as the five room stations) ───
 // The labels name what the team does on its track; the done-state comes only from the team's saved work.
-const LAB_STEPS=k=>[['task',T('Zadanie')],['data',({vision:T('Zdjęcia puszek'),rag:T('Dokumenty firmy'),complaints:T('Zgłoszenia klientów'),forecast:T('Historia sprzedaży'),maint:T('Odczyty czujników')})[k]||T('Dane')],
- ['build',({rag:T('Budowa bazy wiedzy'),complaints:T('Polecenie i przykłady')})[k]||T('Trenowanie modelu')],['experiment',T('Eksperymenty')],
- ['result',Object.hasOwn(TEST_TRACKS,k)?T('Test końcowy'):k==='forecast'?T('Wynik na ukrytych miesiącach'):T('Wynik na nowych minutach')]];
-// Built: a model run exists (complaints), the knowledge base is built on the current settings (knowledge assistant, ragBuilt) or the model is trained on the current settings (vision, forecast, machine failures); a saved experiment also counts.
-function labBuilt(t,k){const L=t.lab;if(expOf(t,k)>0)return true;
- if(k==='vision')return typeof visTrained==='function'&&visTrained(L.vision);if(k==='complaints')return L.compl.runs.length>0;if(k==='rag')return typeof ragBuilt==='function'&&ragBuilt(L.rag);
- if(k==='forecast')return typeof fcTrained==='function'&&fcTrained(L.fc);if(k==='maint')return typeof mtTrained==='function'&&mtTrained(L.mt);return false}
+const LAB_STEPS=k=>[['task',T('Zadanie')],['data',T('Dokumenty firmy')],['build',T('Budowa bazy wiedzy')],['experiment',T('Eksperymenty')],['result',T('Test końcowy')]];
+// Built: the knowledge base is built on the current settings (ragBuilt); a saved experiment also counts.
+function labBuilt(t,k){if(expOf(t,k)>0)return true;return k==='rag'&&typeof ragBuilt==='function'&&ragBuilt(t.lab.rag)}
 // task: the lab is open; data: the data file, the data card or the room's data station was opened; experiment: MIN_EXPERIMENTS saved;
 // result: the final-test result is in the log (tracks with a hidden test), elsewhere the experiments themselves (their check is already on unseen data).
 function labStepState(k,t=team()){const n=expOf(t,k),tl=testLabOf(t,k);
@@ -25,20 +21,16 @@ function labStepState(k,t=team()){const n=expOf(t,k),tl=testLabOf(t,k);
 function renderLabSteps(k=S.sub.lab){const el=$('#labSteps');if(!el||!LAB_KEYS.includes(k))return;const st=labStepState(k),L5=LAB_STEPS(k),cur=(L5.find(s=>!st[s[0]])||[])[0];
  el.dataset.track=k;el.dataset.done=L5.filter(s=>st[s[0]]).length;el.setAttribute('aria-label',T('Kroki ćwiczenia'));
  if(setHTML(el,L5.map(([id,l],i)=>`<li data-step="${id}" data-done="${!!st[id]}"${id===cur?' aria-current="step"':''}><span class="ls-n">${st[id]?ic('check'):i+1}</span><span class="ls-t">${l}<span class="sr-only"> ${st[id]?T('(zrobione)'):id===cur?T('(teraz)'):''}</span></span></li>`).join('')))icons(el)}
-function vLab(){X.aiHook=null;const M=trMeta(),k=S.sub.lab,m=M[k],t=team(),tone=TONE[k],compact=!!(t.track&&t.track===k&&!X.showAllTracks);
- const trackNav=`<div class="tabs mt${compact?' tabs-compact':''}" id="trackTabs" role="navigation" aria-label="${T('Zadania')}">${LAB_KEYS.map(x=>`<button type="button" data-k="${x}" class="${k===x?'on':''}" ${k===x?'aria-current="true"':''}${compact&&x!==k?' hidden':''}>${ic(M[x].ic)}${M[x].title}${t.track===x?` <span class="edu-chip tone-ink">${T('wybrana')}</span>`:''}</button>`).join('')}${t.track&&t.track===k?`<button type="button" class="btn-ghost btn-sm track-toggle" id="trackTabsToggle" aria-expanded="${!compact}">${compact?T('Inne zadania (4)','Other tasks (4)'):T('Zwiń inne zadania','Hide other tasks')} ${ic(compact?'chevron-down':'chevron-up')}</button>`:t.track?`<button type="button" class="btn-ghost btn-sm track-toggle" id="backMyTrack">${ic('arrow-left')}${T(`Wróćcie do: ${M[t.track].title}`,`Back to: ${M[t.track].title}`)}</button>`:''}</div>`;
+function vLab(){X.aiHook=null;const M=trMeta(),k=S.sub.lab,m=M[k],t=team(),tone=TONE[k],compact=true;
+ const trackNav='';
  mainEl.innerHTML=pageHead(nm('lab'),T('Zbudujcie rozwiązanie AI krok po kroku: obejrzyjcie dane, zbudujcie pierwszą wersję, przeprowadźcie co najmniej trzy eksperymenty i zapiszcie wynik.'),`${trackNav}${roomBar()}`)
- +`<section class="sec"><div class="wrap"><div class="group-hero tone-${tone} edu-block"><div><p class="edu-overline">${T('Zadanie')}</p><p class="gh-title">${m.title}</p><p>${m.inp} → ${m.proc} → ${m.out}</p><p class="mt" id="labIntro">${m.how} ${T('Idźcie po kolei przez pięć kroków: zadanie, dane, budowa, eksperymenty, wynik.')}</p><p class="row mt"><button type="button" class="btn-ghost btn-sm" id="pickTrack" aria-pressed="${t.track===k}">${ic(t.track===k?'check':'flag')}${t.track===k?T('To zadanie naszego zespołu'):T('Wybierzcie jako zadanie zespołu')}</button></p></div><div id="heroProg"></div></div><ol id="labSteps" class="lab-steps mt"></ol></div></section>`
- +jumpBar()+`<section class="sec" id="labData"><h2 class="sr-only">${T('Dane i budowa rozwiązania')}</h2><div class="wrap"><div class="grid2">${card('database',T('Krok 2 · Dane'),`<p>${T('Plik')}: <code>${m.data}</code></p><p>${T('Zanim cokolwiek zbudujecie, obejrzyjcie dane: co w nich jest, ile ich jest i czego brakuje.')}</p><p><button type="button" class="linkbtn" id="tod">${T('Zobaczcie kartę danych')}</button></p>`,{tone})}<div id="labMethod">${card('list-checks',T('Budowa: jak powstaje to rozwiązanie'),`<div class="grid3"><div><span class="edu-overline">${T('Wejście')}</span><p>${m.inp}</p></div><div><span class="edu-overline">${T('Przetwarzanie')}</span><p>${m.proc}</p></div><div><span class="edu-overline">${T('Wyjście')}</span><p>${m.out}</p></div></div><ol class="lab-build" id="labBuild">${m.build.map(x=>`<li>${glx(x)}</li>`).join('')}</ol>`,{tone})}</div></div>${k==='maint'?`<div class="mt">${personaQuote('anna','maint')}</div>`:''}</div></section>`
+ +`<section class="sec"><div class="wrap"><div class="group-hero tone-${tone} edu-block"><div><p class="edu-overline">${T('Zadanie')}</p><p class="gh-title">${m.title}</p><p>${m.inp} → ${m.proc} → ${m.out}</p><p class="mt" id="labIntro">${m.how} ${T('Idźcie po kolei przez pięć kroków: zadanie, dane, budowa, eksperymenty, wynik.')}</p></div><div id="heroProg"></div></div><ol id="labSteps" class="lab-steps mt"></ol></div></section>`
+ +jumpBar()+`<section class="sec" id="labData"><h2 class="sr-only">${T('Dane i budowa rozwiązania')}</h2><div class="wrap"><div class="grid2">${card('database',T('Krok 2 · Dane'),`<p>${T('Plik')}: <code>${m.data}</code></p><p>${T('Zanim cokolwiek zbudujecie, obejrzyjcie dane: co w nich jest, ile ich jest i czego brakuje.')}</p><p><button type="button" class="linkbtn" id="tod">${T('Zobaczcie kartę danych')}</button></p>`,{tone})}<div id="labMethod">${card('list-checks',T('Budowa: jak powstaje to rozwiązanie'),`<div class="grid3"><div><span class="edu-overline">${T('Wejście')}</span><p>${m.inp}</p></div><div><span class="edu-overline">${T('Przetwarzanie')}</span><p>${m.proc}</p></div><div><span class="edu-overline">${T('Wyjście')}</span><p>${m.out}</p></div></div><ol class="lab-build" id="labBuild">${m.build.map(x=>`<li>${glx(x)}</li>`).join('')}</ol>`,{tone})}</div></div></div></section>`
  +`<section class="sec" id="labProto"><div class="wrap"><div class="sec-head">${badge(m.ic,tone,1)}<h2>${T('Budowa i eksperymenty')}</h2></div><div id="aiSlot"></div><div id="proto"></div><div id="challengeSlot"></div></div></section>`
  +`<section class="sec" id="labExp"><div class="wrap">${Object.hasOwn(TEST_TRACKS,k)?goalLine(k):''}<div id="labFinal" class="callout tone-green edu-block mt" aria-live="polite" hidden></div><div class="mt">${card('notebook-pen',T('Zapisane eksperymenty'),`<p class="hint" style="margin-top:0">${T('Każdy zapisany eksperyment tego zadania, od najnowszego: co ustawiliście i jaki był wynik.')}</p><div id="labLog"></div>`,{tone})}</div></div></section>`;
  renderHeroProg(k);bindJump();
- $$('#trackTabs button[data-k]').forEach(b=>b.onclick=()=>{go('lab',b.dataset.k);const t=$(`#trackTabs button[data-k="${b.dataset.k}"]`);if(t&&S.view==='lab')t.focus()});
- const tt=$('#trackTabsToggle');if(tt)tt.onclick=()=>{X.showAllTracks=!X.showAllTracks;const c=!X.showAllTracks;$('#trackTabs').classList.toggle('tabs-compact',c);$$('#trackTabs button[data-k]').forEach(b=>{b.hidden=c&&b.dataset.k!==k});tt.setAttribute('aria-expanded',String(!c));tt.innerHTML=(c?T('Inne zadania (4)','Other tasks (4)'):T('Zwiń inne zadania','Hide other tasks'))+' '+ic(c?'chevron-down':'chevron-up');icons(tt);if(X.room)roomHost.style.setProperty('--room-head',Math.ceil(mainEl.getBoundingClientRect().height)+2+'px')};
- const bm=$('#backMyTrack');if(bm)bm.onclick=()=>{X.showAllTracks=false;go('lab',team().track)};
- $('#pickTrack').onclick=()=>guardRun(()=>{const tt=team();setTrack(tt,tt.track===k?null:k);save();render();const b=$('#pickTrack');if(b)b.focus()});
  $('#tod').onclick=()=>{if(!S.example&&!team().seen['lab.'+k+'.data']){team().seen['lab.'+k+'.data']=true;save();renderLabSteps(k)}if(X.room)return X.room.handle.open('data');openDataCardModal(k)};
- X.labRedraw=null;({vision:labVision,rag:labRag,complaints:labCompl,forecast:labFc,maint:labMaint})[k]();
+ X.labRedraw=null;labRag();
  renderLabSteps(k);renderLabLog(k);syncRevealGate();roomSync(k)}
 // ─── Lab: walk-in rooms (rooms/*.js) ───
 // Room mode moves the lab sections just drawn into the five station panels of the track's room (never cloned, so ids,
@@ -55,12 +47,8 @@ let glMemo;const glOk=()=>{if(glMemo===undefined)try{const g=document.createElem
 const roomCan=()=>!X.roomFail&&(window.Rooms?Rooms.supported():glOk()),roomWant=()=>!ROOMS_OFF&&S.rooms!==false&&roomCan(),roomOk=(k=S.sub.lab)=>roomWant()&&!!window.Rooms&&!!roomReady[k];
 const roomBar=()=>ROOMS_OFF?'':S.rooms===false?(roomCan()?`<p class="mt" style="margin-bottom:0"><button type="button" class="btn-ghost btn-sm" id="roomOn">${ic('box')}${T('Wejdźcie do pokoju 3D')}</button></p>`:''):roomCan()?'':`<p class="hint mt" id="roomNote" style="margin-bottom:0">${T('Ta przeglądarka nie pokaże pokoju 3D (brak WebGL2), dlatego zadanie jest w zwykłym widoku strony.')}</p>`;
 const ROOM_TITLES=()=>({brief:{pl:'Zadanie',en:'Brief'},data:{pl:'Dane',en:'Data'},method:{pl:'Budowa',en:'Build'},experiment:{pl:'Eksperyment',en:'Experiment'},results:{pl:'Wyniki',en:'Results'}});
-// What the room shows of the real data: can photos (data: URLs only, safe on file://), document codes, categories,
-// products and one product's monthly sales, and a vibration window around the first sensor event.
-function roomData(k){const i=langIx();if(k==='vision'){visInit();return{vision:{photos:VIS.train.slice(0,6).map(x=>x.url).filter(u=>/^data:/.test(u)),brand:'Rybex'}}}
- if(k==='rag')return{rag:{docs:DOCS.map(d=>d.id)}};if(k==='complaints')return{complaints:{categories:CK.map(c=>CAT[c][i])}};
- if(k==='forecast')return{forecast:{products:PRODUCTS.map(p=>p[i]),monthly:DATA.sales.filter(r=>r.product===PRODUCTS[0][0]).map(r=>r.units_k)}};
- const R=DATA.sensors,a=Math.max(0,R.findIndex(r=>r.anomaly)-90);return{maint:{series:R.slice(a,a+120).map(r=>r.vibration_mm_s)}}}
+// What the room shows of the real data: the document codes.
+function roomData(k){return{rag:{docs:DOCS.map(d=>d.id)}}}
 // An element inside a closed station (jump and path links, gate focus): open that station first.
 function roomShow(el){const sl=el&&X.room&&el.closest&&el.closest('#roomHost .room-slot');if(sl)X.room.handle.open(sl.dataset.station);return el}
 function roomDispose(){if(X.room){X.room.handle.dispose();X.room=null}roomHost.replaceChildren();roomHost.hidden=true;delete roomHost.dataset.roomStatus;document.body.classList.remove('in-room')}
@@ -112,15 +100,11 @@ function tryReveal(k,L,after){if(revealGate(k)){const msg=GATE_MSG(),gm=$('#gate
  if(!toastEl.hidden&&toastEl.dataset.reason==='experiment')hideToast();toggleReveal(L);save();after();syncRevealGate();renderLabSteps(k);renderPathBar()}
 // ─── Saved experiments of the track ───
 const OLD_RUN=()=>T('starszy zapis');
-// Entries from before the guided labs: rules runs on the model tracks, language-model and rules runs on vision (its model is trained now) and the forecast method table. They stay readable, nothing more.
-const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return l.track==='vision'?c.mode!=='train':AI_TRACKS.includes(l.track)?c.mode!=='llm'||l.track==='rag'&&!('size'in c):l.track==='forecast'&&!('trend'in c)};
+// Entries from before the guided lab (rules runs, search without vectors). They stay readable, nothing more.
+const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return c.mode!=='llm'||!('size'in c)};
 // One line on an experiment's settings (the result is never part of it).
 function cfgText(l){const c=l.cfg||{};try{switch(l.track){
-  case'vision':return c.mode==='train'?visCfgTxt(c):OLD_RUN();
-  case'rag':{if(legacyRun(l))return OLD_RUN();const ds=Array.isArray(c.docs)?c.docs:[];return T(`dokumenty: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (z wersją archiwalną)':''}, fragment do ${c.size} słów, zakładka ${c.overlap} zd., k=${c.k}, próg ${num(c.min,2)}, polecenie ${c.ins?'zmienione':'domyślne'}`,`documents: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (with the archived version)':''}, fragment up to ${c.size} words, overlap ${c.overlap} sent., k=${c.k}, threshold ${num(c.min,2)}, ${c.ins?'changed':'default'} instruction`)+(c.lang?', '+String(c.lang).toUpperCase():'')}
-  case'complaints':return c.mode==='llm'?`prompt ${c.ver}, ${cnt(c.shots,'example')}`:OLD_RUN();
-  case'forecast':{const p=PRODUCTS[c.p]?PRODUCTS[c.p][langIx()]:c.p;return legacyRun(l)?`${OLD_RUN()}: ${p}, h=${c.h}`:`${p}, ${T(`ukryte miesiące: ${c.h}`,`hidden months: ${c.h}`)}, ${T('model uczy się')}: ${[c.trend?T('trend'):'',c.season?T('sezonowość'):''].filter(Boolean).join(' + ')||T('tylko średni poziom')}`}
-  case'maint':return mtCfgTxt(c)}}catch(e){}
+  case'rag':{if(legacyRun(l))return OLD_RUN();const ds=Array.isArray(c.docs)?c.docs:[];return T(`dokumenty: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (z wersją archiwalną)':''}, fragment do ${c.size} słów, zakładka ${c.overlap} zd., k=${c.k}, próg ${num(c.min,2)}, polecenie ${c.ins?'zmienione':'domyślne'}`,`documents: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (with the archived version)':''}, fragment up to ${c.size} words, overlap ${c.overlap} sent., k=${c.k}, threshold ${num(c.min,2)}, ${c.ins?'changed':'default'} instruction`)+(c.lang?', '+String(c.lang).toUpperCase():'')}}}catch(e){}
  return T('ustawienia nieznane')}
 // The track's saved experiments, newest first, each with its plain result; above them the result that goes into the report, once it exists.
 function renderLabLog(k=S.sub.lab){const el=$('#labLog');if(!el||!LAB_KEYS.includes(k))return;const t=team(),es=t.log.filter(l=>l.track===k&&isObj(l.cfg)&&isObj(l.res)),b=bestRun(t,k),fin=$('#labFinal'),test=Object.hasOwn(TEST_TRACKS,k),done=!!b&&(test?b.test!=null:es.length>=MIN_EXPERIMENTS);

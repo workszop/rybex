@@ -20,9 +20,9 @@ function applyRoute(){const r=parseHash();if(!r){normHash();return}const changed
  else if((!document.activeElement||document.activeElement===document.body)&&(JSON.stringify(S.sub[r.v])!==sub0||(f0&&f0!==document.body&&!f0.isConnected)))mainEl.focus({preventScroll:true})}
 function go(v,sub){if(AIS.run)return guardRun(()=>go(v,sub));clearInterval(X.ragTimer);aiAbort();if(sub)S.sub[v]=sub;const h=hashFor(v);if(location.hash!==h){try{history.pushState(null,'',h)}catch(e){location.hash=h;return}}applyRoute()}
 // ─── Path ───
-const TEST_TRACKS={vision:'vision',rag:'rag',complaints:'compl'};
+const TEST_TRACKS={rag:'rag'};
 // Each track's own file in the data view; for RAG any process document counts as the team's data.
-const TRACK_FILE={vision:'can_images/ (210)',rag:'PROCES-01.md',complaints:'complaints.csv',forecast:'sales_history.csv',maint:'sensors.csv'};
+const TRACK_FILE={rag:'PROCES-01.md'};
 const trackFileOk=(k,f)=>!!k&&(k==='rag'?/^PROCES-0\d\.md$/.test(f):Object.hasOwn(TRACK_FILE,k)&&TRACK_FILE[k]===f);
 function hasWork(t){return!!(t.name.trim()||t.log.length||Object.values(t.checks).some(Boolean))}
 function demoDone(t,key){return quizDone(t,key)}
@@ -30,7 +30,7 @@ function reqDemos(track){return['split','metr',...(AI_TRACKS.includes(track)?['t
 function PATH_STEPS(t=team()){const d=reqDemos(t.track).find(k=>!demoDone(t,k))||'split',lb=['lab',t.track||S.sub.lab],nw=newsDue(t);return[
  {id:'join',label:T('Przydział i strona firmy'),min:10,go:nw?['rybex','news']:['home'],hint:nw?T('przeczytajcie na stronie firmy komunikat o zwrocie partii'):T('podajcie nazwę zespołu i otwórzcie stronę firmową')},
  {id:'cycle',label:T('Cykl projektu'),min:10,go:['demos','life'],hint:T('przejdźcie etapy cyklu projektu AI')},
- {id:'task',label:T('Wybór zadania','Choosing the task'),min:10,go:['brief'],hint:T('wybierzcie zadanie i wpiszcie kryterium sukcesu')},
+ {id:'task',label:T('Zadanie i kryterium','Task and criterion'),min:10,go:['brief'],hint:T('przeczytajcie notatkę i wpiszcie kryterium sukcesu','read the memo and write a success criterion')},
  {id:'data',label:T('Dane zadania'),min:15,go:['data'],hint:T('otwórzcie dane wybranego zadania')},
  {id:'demos',label:T('Demonstracje'),min:20,go:['demos',d],subs:reqDemos(t.track),hint:T('obejrzyjcie demonstracje wymagane dla waszego zadania')+(rem=>rem.length?': '+rem.join(', '):'')(reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]))},
  {id:'build',label:T('Laboratorium, runda 1'),min:25,go:lb,hint:T('zbudujcie pierwszą wersję rozwiązania, uruchomcie ją i zapiszcie wynik w dzienniku')},
@@ -74,7 +74,7 @@ function atTarget(s){return s.go[0]===S.view&&(s.go.length<2||s.go[1]===S.sub[S.
 const quizFocus=()=>$('#quiz .qz-q:not([data-state=right]) [data-o]');
 // Next on the data page opens the team's own file first, then focuses its entry in the folder tree.
 function pathFocus(id){const t=team();if(id==='data'&&t.track&&!trackFileOk(t.track,FSEL)){FSEL=TRACK_FILE[t.track];vData();icons(mainEl)}
- const el=({data:()=>$('.tree button[aria-current]'),join:()=>{if(S.view==='rybex'){siteVisit();renderPathBar();return $('.rybex-frame .rf-page h2')}return $('#onboardName')||$('#siteOpen')},task:()=>t.track?$('#goal'):$('#main [data-t]'),build:()=>t.track==='rag'&&!expOf(t,'rag')?$(({build:'#ragBuildBtn',run:'#ragRun',save:'#sv'})[ragNext(t.lab.rag)]):labBuilt(t,t.track)?$('#sv'):$(BUILD_BTNS),iterate:()=>({reveal:()=>revealTarget(t.track),save:()=>$('#sv'),run:()=>$(t.track==='vision'?'#visTrain':RUN_BTNS),again:()=>$(`[data-reveal="${t.track}"]`)})[step7(t)]?.()||$('#expNote'),report:()=>$('#expH'),cycle:quizFocus,demos:quizFocus,risk:()=>S.view==='arch'?$('#goLive [data-d]:not([data-choice]) [data-o]')||$('#goLive [data-o]'):$('#riskDemo [data-r]:not([data-choice]) [data-o]')||$('#riskDemo [data-o]')})[id]?.()||mainEl;
+ const el=({data:()=>$('.tree button[aria-current]'),join:()=>{if(S.view==='rybex'){siteVisit();renderPathBar();return $('.rybex-frame .rf-page h2')}return $('#onboardName')||$('#siteOpen')},task:()=>t.track?$('#goal'):$('#main [data-t]'),build:()=>t.track==='rag'&&!expOf(t,'rag')?$(({build:'#ragBuildBtn',run:'#ragRun',save:'#sv'})[ragNext(t.lab.rag)]):labBuilt(t,t.track)?$('#sv'):$(BUILD_BTNS),iterate:()=>({reveal:()=>revealTarget(t.track),save:()=>$('#sv'),run:()=>$(RUN_BTNS),again:()=>$(`[data-reveal="${t.track}"]`)})[step7(t)]?.()||$('#expNote'),report:()=>$('#expH'),cycle:quizFocus,demos:quizFocus,risk:()=>S.view==='arch'?$('#goLive [data-d]:not([data-choice]) [data-o]')||$('#goLive [data-o]'):$('#riskDemo [data-r]:not([data-choice]) [data-o]')||$('#riskDemo [data-o]')})[id]?.()||mainEl;
  const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
  // An action button the bar names (train the model, save the result, export the report) is pressed, not
  // only focused: the bar's label already says what it does, so a second, identical button click is not needed. Fields,
@@ -90,7 +90,7 @@ function revealTarget(k){return revealGate(k)?$('#sv'):$(`[data-reveal="${k}"]`)
 function setHdrH(){const hd=$('.edu-header'),pb=$('#pathBar'),cb=$('#caseBar'),hh=e=>e?e.getBoundingClientRect().height:0,h=hd&&getComputedStyle(hd).position==='sticky'?hh(hd):0,p=h+hh(pb),r=document.documentElement.style;r.setProperty('--hdr-top',h+'px');r.setProperty('--cb-top',p+'px');r.setProperty('--hdr-h',p+(cb&&!cb.hidden?hh(cb):0)+'px')}
 // Case bar (spec 4.2): the incident stays in view on the working screens once the team has a task.
 const CASE_VIEWS=['data','lab','arch','deliver'];
-const caseLine=()=>{const s=STORY(),k=team().track,tail=({rag:T('pracownicy szukają w procedurach, co robić z taką partią'),complaints:T('do skrzynki reklamacji wpływa więcej zgłoszeń niż zwykle'),forecast:T('zabrakło towaru zastępczego: ile produkować w kolejnych miesiącach'),maint:T('zamykarka i retorta stają: awarie trzeba wykrywać szybciej')})[k]||T('kontrola jakości na linii');
+const caseLine=()=>{const s=STORY(),k=team().track,tail=T('pracownicy szukają w procedurach, co robić z taką partią');
  return T(`Sprawa: partia ${s.lot}, ${PRODUCTS[s.product][0]} – zwrot z sieci, ${tail}.`,`Case: lot ${s.lot}, ${PRODUCTS[s.product][1]} – returned by a retail chain, ${tail}.`)};
 function renderCaseBar(){const el=$('#caseBar'),t=team(),on=!!t.track&&CASE_VIEWS.includes(S.view);el.hidden=!on;
  if(!on){el.innerHTML='';delete el.dataset.lot;delete el.dataset.track;return}
@@ -98,7 +98,7 @@ function renderCaseBar(){const el=$('#caseBar'),t=team(),on=!!t.track&&CASE_VIEW
 // Next's text when the next step's target is the current page: the step's action, not a link elsewhere.
 const NEXT_HERE=id=>{const t=team();return({join:()=>S.view==='rybex'?T('Przeczytajcie komunikat o zwrocie partii'):$('#onboardName')?T('Podajcie nazwę zespołu'):T('Otwórzcie stronę firmową'),cycle:()=>T('Odpowiedzcie na pytania'),demos:()=>T('Odpowiedzcie na pytania'),
  task:()=>t.track?T('Wpiszcie kryterium sukcesu'):T('Wybierzcie zadanie'),data:()=>T('Otwórzcie dane swojego zadania'),build:()=>t.track==='rag'&&!expOf(t,'rag')?({build:T('Zbudujcie bazę wiedzy'),run:T('Uruchomcie model na zestawie ćwiczeniowym'),save:T('Zapiszcie wynik w dzienniku')})[ragNext(t.lab.rag)]:labBuilt(t,t.track)?T('Zapiszcie wynik w dzienniku'):AI_TRACKS.includes(t.track)?T('Uruchomcie model na zestawie ćwiczeniowym'):T('Wytrenujcie model'),
- iterate:()=>({reveal:revealGate(t.track)?T('Zapiszcie eksperyment'):T('Odsłońcie test końcowy'),save:T('Zapiszcie wynik testu'),run:t.track==='vision'?T('Wytrenujcie model'):T('Uruchomcie model na teście końcowym'),again:T('Odsłońcie test ponownie i zapiszcie wynik')})[step7(t)]||T('Zapiszcie eksperyment'),risk:()=>S.view==='arch'?T('Podejmijcie cztery decyzje wdrożeniowe'):T('Odpowiedzcie na pytania o ryzyka'),report:()=>T('Wyeksportujcie raport')})[id]?.()||T('Dalej')};
+ iterate:()=>({reveal:revealGate(t.track)?T('Zapiszcie eksperyment'):T('Odsłońcie test końcowy'),save:T('Zapiszcie wynik testu'),run:T('Uruchomcie model na teście końcowym'),again:T('Odsłońcie test ponownie i zapiszcie wynik')})[step7(t)]||T('Zapiszcie eksperyment'),risk:()=>S.view==='arch'?T('Podejmijcie cztery decyzje wdrożeniowe'):T('Odpowiedzcie na pytania o ryzyka'),report:()=>T('Wyeksportujcie raport')})[id]?.()||T('Dalej')};
 // The path bar's Next label for a step (also the start page's main button): the action here, else where it leads.
 const nextLabel=(n,st=pathState(team()))=>{const s=PATH_STEPS().find(x=>x.id===n.id);return atTarget(s)?NEXT_HERE(s.id):`${T('Dalej')}: ${s.id===st.cur?NEXT_WHERE(s):s.label}`};
 const NEXT_WHERE=s=>({join:s.go[0]==='rybex'?T('strona firmy Rybex'):'',risk:s.go[0]==='arch'?T('decyzje wdrożeniowe'):'',demos:T('następna demonstracja')})[s.id]||s.label;
@@ -118,26 +118,28 @@ function renderPathBar(ps){if(X.room)X.room.handle.refresh();if(S.example)return
   if(!document.activeElement||document.activeElement===document.body)mainEl.focus({preventScroll:true})}};icons(el);setHdrH();
  if(fid&&!pathNav&&(!document.activeElement||document.activeElement===document.body)){const f=document.getElementById(fid);if(f)f.focus({preventScroll:true})}}
 
-// ─── Worked example (spec 4.13): one finished, deliberately incomplete forecast project, read-only ───
-// The log entries copy the shapes and values the forecast lab saves (Szprot w oleju: trend and seasonality at 6 hidden months,
-// trend alone, then 9 hidden months).
-// Gaps on purpose: 2 of 4 go-live decisions, 3 of 5 risks, about half the checklist, notes for sections 1-3 only, other labs untouched.
-function EXAMPLE_TEAM(){const lab=defaultLab(),qa=k=>{const q=QUIZZES()[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
-  ex=(id,ts,h,season,mape,mae,slope,note)=>({id,ts,track:'forecast',cfg:{p:0,h,trend:1,season},res:{mape,mae,slope,trained:true,primary:{m:'MAPE',v:mape,hi:false,test:true}},note,testViews:0});
- lab.fc={p:0,h:9,trend:1,season:1,fit:'0|9|1|1'};
- return{name:T('Przykład: prognoza Szprotu'),track:'forecast',goal:T('Prognoza sprzedaży Szprotu w oleju na 6 miesięcy z błędem (MAPE) poniżej 5%.'),
+// ─── Worked example (spec 4.13): one finished, deliberately incomplete knowledge-assistant project, read-only ───
+// The log entries copy the shapes the knowledge-assistant lab saves (ragCfg, ragResOut) on the practice set (24 questions, 4 out of scope):
+// the default base with the archived procedure in it, the same base without the archived version, then 5 fragments per answer.
+// Gaps on purpose: final test not revealed, 2 of 4 go-live decisions, 3 of 5 risks, about half the checklist, notes for sections 1-3 only, the RAG quiz not done.
+function EXAMPLE_TEAM(){const lab=defaultLab(),all=DOCS.map(d=>d.id),cur=all.filter(id=>id!=='ARCH-01'),qa=k=>{const q=QUIZZES()[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
+  sum=cost=>({model:AI_MODELS.deepseek.id,calls:24,inTok:26400,outTok:3300,cost,paid:cost,ms:1400,cached:0}),
+  ex=(id,ts,docs,k,ok,hit,ref,prec,cost,note)=>({id,ts,track:'rag',cfg:{mode:'llm',docs,size:40,overlap:0,k,min:.3,ins:null,lang:'pl',model:AI_MODELS.deepseek.id,emb:AI_EMBED.id,judge:false},
+   res:{hit,ok,ref,n:24,nOos:4,prec,test:false,ai:sum(cost),primary:{m:T('poprawne odpowiedzi modelu'),v:ok/24,hi:true,test:false}},note,testViews:0});
+ lab.rag.docs=cur;lab.rag.k=5;
+ return{name:T('Przykład: asystent procedur'),track:'rag',goal:T('Asystent odpowiada poprawnie na 8 z 10 pytań pracowników, zawsze podaje źródło i odmawia przy pytaniach spoza procedur.'),
   checks:Object.fromEntries(['1.0','1.1','1.2','2.0','2.1','2.3','3.0','3.2','3.5','4.0','4.2','5.0'].map(k=>[k,true])),
-  notes:{1:T('Problem: planowanie produkcji Szprotu w sezonie, dla działu planowania. Sukces: błąd prognozy poniżej 5% na 6 miesięcy.'),
-   2:T('Dane: sales_history.csv, 36 miesięcy sprzedaży. Ostatnie miesiące to test (podział chronologiczny). Brak danych o promocjach i cenach.'),
-   3:T('Model: trend i sezonowość, bo sprzedaż ma wyraźny sezon. Infrastruktura hybrydowa: dane sprzedaży z ERP zostają w zakładzie.')},
-  arch:{sel:Object.fromEntries(PRESET.forecast.map(k=>[k,true])),infra:'hybrid',decisions:{runWhere:'hybrid',reviewEvery:'quarterly'}},
-  log:[ex('ex1','2026-11-05T10:12:00.000Z',6,1,0.04232415277446049,6.444299833761529,1.0375973303670745,T('Model z trendem i sezonowością myli się średnio o 4,2% na 6 ukrytych miesiącach.')),
-   ex('ex2','2026-11-05T10:20:00.000Z',6,0,0.07899797965914232,11.590767519466075,1.0375973303670745,T('Bez sezonowości błąd rośnie do 7,9%: model nie wie, że niektóre miesiące są mocniejsze.')),
-   ex('ex3','2026-11-05T10:31:00.000Z',9,1,0.03999604622914333,6.005431875415086,1.0677655677655677,T('9 ukrytych miesięcy: model ma mniej danych do nauki, a błąd to 4,0%.'))],
-  lab,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
+  notes:{1:T('Problem: pracownicy linii 2 szukają w procedurach, co robić z wstrzymaną partią i jak często kontrolować szew. Sukces: 8 z 10 poprawnych odpowiedzi ze źródłem.'),
+   2:T('Dane: 12 dokumentów firmy (procedury PROCES-01…08, instrukcja, FAQ, komunikat o zmianie i archiwalna wersja kontroli szwu). Pytania podzielone na zestaw ćwiczeniowy i ukryty test końcowy.'),
+   3:T('Metoda: RAG – wektory fragmentów (gotowy model embeddingów) i model językowy, który pisze odpowiedź z numerem dokumentu. Infrastruktura hybrydowa: dokumenty zostają w zakładzie.')},
+  arch:{sel:Object.fromEntries(PRESET.rag.map(k=>[k,true])),infra:'hybrid',decisions:{runWhere:'hybrid',reviewEvery:'quarterly'}},
+  log:[ex('ex1','2026-11-05T10:12:00.000Z',all,3,16,19,3,.71,.0039,T('Baza ze wszystkimi dokumentami: 16 z 24 poprawnych. Kilka odpowiedzi o szwie cytuje wersję archiwalną.')),
+   ex('ex2','2026-11-05T10:20:00.000Z',cur,3,19,21,3,.8,.0038,T('Bez archiwalnej wersji kontroli szwu: 19 z 24. Pytania o szew mają teraz aktualne liczby.')),
+   ex('ex3','2026-11-05T10:31:00.000Z',cur,5,20,22,4,.74,.0052,T('5 fragmentów zamiast 3: 20 z 24 i wszystkie pytania spoza zakresu odrzucone, ale odpowiedzi kosztują więcej.'))],
+  lab,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr'),tok:qa('tok')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
 // A fresh copy per entry; its badges are taken silently (nothing is announced in the example).
 function buildExample(){const t=normTeam(EXAMPLE_TEAM());t.badges=earnedBadges(t);badgeOwner=t;return t}
-function enterExample(){if(AIS.run)return guardRun(enterExample);badgeQ=[];hideToast();if(!S.example)exFrom={view:S.view,sub:{...S.sub},siteFrom};S.example=true;exTeam=buildExample();S.sub.lab='forecast';go('deliver');announce(T('Podgląd przykładu zespołu. Wasza praca jest bezpieczna.'))}
+function enterExample(){if(AIS.run)return guardRun(enterExample);badgeQ=[];hideToast();if(!S.example)exFrom={view:S.view,sub:{...S.sub},siteFrom};S.example=true;exTeam=buildExample();S.sub.lab='rag';go('deliver');announce(T('Podgląd przykładu zespołu. Wasza praca jest bezpieczna.'))}
 function exitExample(){if(AIS.run)return guardRun(exitExample);badgeQ=[];hideToast();const f=exFrom||{view:S.view,sub:{...S.sub},siteFrom};S.example=false;exTeam=null;exFrom=null;S.sub=f.sub;go(f.view);siteFrom=f.siteFrom||null;announce(T('Wróciliście do swojej pracy.'))}
 // Takes the path bar's sticky slot while the example is shown.
 function renderExampleBar(){const el=$('#pathBar');el.setAttribute('aria-label',T('Podgląd przykładu'));
@@ -202,6 +204,6 @@ function renderShell(){
  $('#langSeg').setAttribute('aria-label',T('Język'));$$('#langSeg button').forEach(b=>{const on=b.dataset.l===S.lang;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
  renderProg(false);renderSaveWarn();
  const d=document.body.dataset;d.example=String(S.example);d.view=S.view;d.team=S.team;d.lang=S.lang;d.sub=S.view==='demos'||S.view==='lab'||S.view==='rybex'?S.sub[S.view]:'';
- document.documentElement.lang=S.lang;document.title='AI Project Lab – Rybex';publishVisionContract()}
+ document.documentElement.lang=S.lang;document.title='RAG Lab – Rybex'}
 function render(){clearInterval(X.ragTimer);aiAbort();const key=`${S.team}|${S.view}|${S.sub.lab}`,keep=key===X.formKey?['expNote','qi'].map(id=>{const e=$('#'+id);return e?[id,e.value]:null}).filter(Boolean):[];X.formKey=key;if(S.view!=='lab'||!roomOk())roomDispose();renderShell();({home:vHome,brief:vBrief,data:vData,demos:vDemos,lab:vLab,arch:vArch,deliver:vDeliver,rybex:vRybex,trainer:vTrainer})[S.view]();keep.forEach(([id,v])=>{const e=$('#'+id);if(e)e.value=v});renderCaseBar();renderPathBar();icons()}
 

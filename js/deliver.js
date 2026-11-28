@@ -6,16 +6,10 @@ const NOTE_PROMPTS=()=>({1:T('Jaki problem rozwiązujecie, dla kogo i jakie jest
 // final one (the report shows it, never a later look at the test); before that, the best practice-set entry. Forecast and machine
 // failures: every saved result is already measured on data the model did not see, and the best one is shown.
 // Records from before the guided labs (legacyRun) count only when the track has nothing newer.
-// Vision ranks by the share of defects found (the metric the lab names); entries saved without it fall back to their F1.
-const visPart=m=>!isObj(m)?null:typeof m.r==='number'?m.r:typeof m.f1==='number'?m.f1:null;
 function devScore(l){const r=l.res||{},p=r.primary||{},c=l.cfg||{};
- if(l.track==='vision')return visPart(r.val);
- if(l.track==='complaints')return c.mode==='llm'?(r.test==null&&typeof r.acc==='number'?r.acc:null):(typeof r.dev==='number'?r.dev:null);
  if(l.track==='rag')return p.test?null:p.v;
  return null}
 function testScore(l){const r=l.res||{},p=r.primary||{};
- if(l.track==='vision')return visPart(r.test);
- if(l.track==='complaints')return typeof r.test==='number'?r.test:null;
  return p.test&&typeof p.v==='number'?p.v:null}
 const cfgKey=l=>{const{set,...c}=l.cfg||{};return JSON.stringify(c)};
 function bestRun(t,k){const all=t.log.filter(l=>l.track===k&&l.res&&isObj(l.res.primary)&&typeof l.res.primary.v==='number'),nw=all.filter(l=>!legacyRun(l)),e=nw.length?nw:all;if(!e.length)return null;
@@ -26,34 +20,24 @@ function bestRun(t,k){const all=t.log.filter(l=>l.track===k&&l.res&&isObj(l.res.
  const dev=e.filter(l=>devScore(l)!=null);
  if(!dev.length)return{entry:e.reduce((a,x)=>win(x,a,y=>y.res.primary.v)?x:a),dev:null,test:null,testEntry:null};
  const b=dev.reduce((a,x)=>win(x,a,devScore)?x:a);return{entry:b,dev:devScore(b),test:null,testEntry:null}}
-const BEST_METRIC=k=>({vision:T('wykryte wady'),complaints:T('trafność'),rag:T('poprawne odpowiedzi'),maint:T('wykryte awarie')})[k]||'';
+const BEST_METRIC=k=>({rag:T('poprawne odpowiedzi')})[k]||'';
 const LOST_TEST=()=>T('Zespół odsłonił test końcowy, ale nie zapisał jego wyniku.');
 // Test views on the team's track and whether an entry saved with the test revealed exists (null on tracks without a hidden test).
 function testFacts(t,k){const L=k?testLabOf(t,k):null;if(!L)return null;const n=L.testViews,saved=t.log.some(l=>l.track===k&&testSaved(l));return{n,lost:n>0&&!saved}}
 // ─── Plain result: counts on one data part, stated on their own ───
-const COMPL_ROWS=set=>set==='test'?DATA.compl.slice(36):set==='dev16'?DATA.compl.slice(20,36):DATA.compl.slice(0,36);
 const PART_NAME=(p,loc)=>p==='test'?T(loc?'na teście końcowym':'test końcowy',loc?'on the final test':'final test'):T(loc?'na zestawie ćwiczeniowym':'zestaw ćwiczeniowy',loc?'on the practice set':'practice set');
 const ofN=(a,n)=>T(`${a} z ${n}`,`${a} of ${n}`);
 // One saved entry on one part ('dev' or 'test'): v = the value the track ranks by, txt = the result in plain counts.
 // null when the entry holds no result for that part. Older keyword-rule entries show the numbers stored with them.
 function plainScore(l,part){if(!isObj(l))return null;const r=l.res||{},c=l.cfg||{},p=r.primary||{};try{
  if(l.track==='rag'){if(!!p.test!==(part==='test')||typeof r.ok!=='number'||!r.n)return null;return{v:r.ok/r.n,txt:`${T('poprawne odpowiedzi')} ${ofN(r.ok,r.n)}`}}
- if(l.track==='complaints'){let set,acc,hz=typeof r.safety==='number'?r.safety:null;
-  if(c.mode==='llm'){set=c.set==='test'?'test':c.set==='dev16'?'dev16':'dev';if((set==='test')!==(part==='test')||typeof r.acc!=='number')return null;acc=r.acc}
-  else{set=part==='test'?'test':'dev';acc=part==='test'?r.test:r.dev;if(typeof acc!=='number')return null;if(!!p.test!==(part==='test'))hz=null}
-  const rows=COMPL_ROWS(set),n=rows.length,H=rows.filter(x=>x.hazard).length;
-  return{v:acc,set,txt:`${T('kategorie')} ${ofN(Math.round(acc*n),n)}${hz==null?'':` · ${T('groźne')} ${ofN(Math.round(hz*H),H)}`}`}}
- if(l.track==='vision'){const m=part==='test'?r.test:r.val;if(!isObj(m)||typeof m.r!=='number')return null;const tp=Math.round(m.tp),fn=Math.round(m.fn),counts=isFinite(tp)&&isFinite(fn)&&tp+fn>0;
-  return{v:m.r,txt:`${T('wykryte wady')} ${counts?ofN(tp,tp+fn):pct(m.r)}${typeof m.fp==='number'?`, ${T('fałszywe alarmy')} ${Math.round(m.fp)}`:''}`}}}catch(e){}return null}
+ }catch(e){}return null}
 // "zestaw ćwiczeniowy: …" or, for a final result, "test końcowy: …" for one saved entry of a hidden-test track; null elsewhere.
 const plainLine=l=>{if(!Object.hasOwn(TEST_TRACKS,l.track))return null;const d=plainScore(l,'dev'),t=plainScore(l,'test');return d||t?[d?`${PART_NAME('dev')}: ${d.txt}`:'',t?`${PART_NAME('test')}: ${t.txt}`:''].filter(Boolean).join(' · '):null};
-// The forecast error of an entry: a number in the guided lab's shape, the best method's error in older entries.
-const fcErr=l=>{const r=l.res||{};return typeof r.mape==='number'?r.mape:isObj(r.mape)&&typeof r.mape[r.best]==='number'?r.mape[r.best]:null};
 // The plain result of one saved entry on any track; '' when the entry stores nothing readable.
 function resultText(l){const r=l.res||{};try{
  if(Object.hasOwn(TEST_TRACKS,l.track))return plainLine(l)||'';
- if(l.track==='forecast'){const e=fcErr(l);return e==null?'':`${T('błąd prognozy (MAPE)')} ${pct(e)}`+(typeof r.mae==='number'?T(`, średnio ${num(r.mae)} tys. szt. na miesiąc`,`, on average ${num(r.mae)}k units a month`):'')}
- if(l.track==='maint')return mtPlain(r.ev,r.fp)||(typeof r.f1==='number'?`F1 ${pct(r.f1)}`:'')}catch(e){}return''}
+ }catch(e){}return''}
 // The headline sentence for one part: the result on its own.
 function partVerdict(k,l,part){const s=plainScore(l,part);return s?{...s,line:`${cap(PART_NAME(part))}: ${s.txt}.`}:null}
 const cap=x=>x?x[0].toUpperCase()+x.slice(1):x;
@@ -77,11 +61,8 @@ function reportMD(){const f=reportFacts(),t=f.t,svg=archSVG(),rk=riskReport(),gl
 function reportHTML(){const f=reportFacts(),t=f.t,svg=archSVG(),rk=riskReport(),gl=goLiveReport();return`<!doctype html><html lang="${S.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(f.title)}</title><style>:root{--ink:#1C1917;--ink-2:#44403C;--line:#C9C2B7;--stone:#F5F3F0}body{font:16px/1.55 'IBM Plex Sans',Arial,sans-serif;color:var(--ink);margin:0;padding:32px 5vw}h1,h2{font-family:Raleway,'IBM Plex Sans',Arial,sans-serif;line-height:1.15}h2{margin-top:32px;padding-bottom:6px;border-bottom:1px solid var(--line)}dt{font-weight:700;margin-top:10px}dd{margin:0;color:var(--ink-2)}ul.c{list-style:none;padding:0}table{border-collapse:collapse;width:100%;font-size:14px;table-layout:fixed}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:var(--stone)}svg{max-width:100%;height:auto}body{overflow-wrap:anywhere}@media (max-width:600px){body{padding:20px 16px}table{font-size:13px}th,td{padding:4px 6px}}</style></head><body><h1>${esc(f.title)}</h1><h2>${esc(f.lotH)}</h2><p>${esc(f.caseTxt)}</p><h2>${T('Podsumowanie')}</h2><dl><dt>${T('Zadanie')}</dt><dd>${esc(f.trackTxt)}</dd><dt>${T('Jak zbudowano rozwiązanie')}</dt><dd>${esc(f.build)}</dd><dt>${T('Kryterium sukcesu')}</dt><dd>${esc(f.goal)}</dd><dt>${esc(f.bestH)}</dt><dd>${esc(f.bestTxt)}</dd>${f.testTxt?`<dt>${TEST_H()}</dt><dd>${esc(f.testTxt)}</dd>`:''}<dt>${T('Odznaki')}</dt><dd>${esc(badgeLine(t))}</dd></dl>${SEC().map(s=>`<h2>${esc(s.t)}</h2><ul class="c">${s.items.map((i,n)=>`<li>${t.checks[s.id+'.'+n]?'☑':'☐'} ${esc(i)}</li>`).join('')}</ul>${t.notes[s.id]?`<p>${esc(t.notes[s.id]).replace(/\n/g,'<br>')}</p>`:''}`).join('')}<h2>${T('Architektura')}</h2>${svg||`<p>${T('(brak)')}</p>`}${f.sel.length?`<ul>${f.sel.map(x=>`<li><b>${esc(x[0])}:</b> ${esc(x[1].join(', '))}</li>`).join('')}<li><b>${T('Infrastruktura')}:</b> ${esc(infraName(t.arch.infra))}</li></ul>`:''}<h2>${esc(GL_H())}</h2><dl>${gl.rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1]==null?GL_NONE():r[1])}</dd>`).join('')}</dl><p><b>${esc(GL_WARN_H())}:</b>${gl.warn.length?'':' '+esc(GL_NOWARN())}</p>${gl.warn.length?`<ul>${gl.warn.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<h2>${esc(RISK_H())}</h2><p>${esc(riskCountTxt(rk))}</p><ul>${rk.rows.map(r=>`<li><b>${esc(r[0])}:</b> ${esc(r[1]==null?RISK_NONE():r[1])}</li>`).join('')}</ul><h2>${T('Dziennik eksperymentów')}</h2>${t.log.length?`<table><tr><th>${T('Czas')}</th><th>${T('Zadanie')}</th><th>${T('Wynik')}</th><th>${T('Notatka')}</th></tr>${t.log.map(l=>`<tr><td>${esc(fmtTs(l.ts))}</td><td>${esc(l.text?l.track:trackName(l.track))}</td><td>${esc(logText(l))}${l.testViews?` (${T('test końcowy oglądany')}: ${l.testViews})`:''}</td><td>${esc(l.note)}</td></tr>`).join('')}</table>`:`<p>${T('(brak wpisów)')}</p>`}${f.chTxt?`<p>${CH_DONE_H()}: ${esc(f.chTxt)}</p>`:''}</body></html>`}
 // Puts a saved experiment's settings back into its lab. Older records (legacyRun) have no lab to go back to.
 function restoreRun(l){if(!l||!l.cfg||legacyRun(l))return;const L=lab(),c=l.cfg,r=l.res||{};try{if(c.mode==='llm'){const mk=Object.keys(AI_MODELS).find(k=>AI_MODELS[k].id===c.model);if(mk)S.ai.model=mk;
-  if(l.track==='complaints'){const C=L.compl;C.shots=c.shots;C.revealed=false;promptRestore(C,c.ver);if(C.runs.some(x=>x.id===r.run))C.rsel=r.run}
-  else if(l.track==='rag'){L.rag.docs=Array.isArray(c.docs)?[...c.docs]:L.rag.docs;L.rag.size=c.size;L.rag.overlap=c.overlap;L.rag.k=c.k;L.rag.min=c.min;L.rag.ins=typeof c.ins==='string'?c.ins:null;L.rag.judge=!!c.judge;L.rag.revealed=false;if(c.lang==='pl'||c.lang==='en')S.lang=c.lang}else return}
- // The trained model is not stored: the team trains it again on the restored settings.
- else if(l.track==='vision'){const V=L.vision;V.n=c.n;V.rounds=c.rounds;V.bright=c.bright?1:0;V.detail=c.detail?1:0;V.thr=c.thr;V.revealed=false;V.fit=null}
- else if(l.track==='forecast'){L.fc.p=c.p;L.fc.h=c.h;L.fc.trend=c.trend?1:0;L.fc.season=c.season?1:0;L.fc.fit=null}else if(l.track==='maint'){L.mt.f={...c.f};L.mt.thr=c.thr;L.mt.win=c.win;L.mt.fit=null}else return}catch(e){toast(T('Nie można przywrócić tego wpisu.'));return}setTeam(normTeam(team()));save();go('lab',l.track);toast(T('Przywrócono ustawienia eksperymentu.'))}
+  if(l.track==='rag'){L.rag.docs=Array.isArray(c.docs)?[...c.docs]:L.rag.docs;L.rag.size=c.size;L.rag.overlap=c.overlap;L.rag.k=c.k;L.rag.min=c.min;L.rag.ins=typeof c.ins==='string'?c.ins:null;L.rag.judge=!!c.judge;L.rag.revealed=false;if(c.lang==='pl'||c.lang==='en')S.lang=c.lang}else return}
+ else return}catch(e){toast(T('Nie można przywrócić tego wpisu.'));return}setTeam(normTeam(team()));save();go('lab',l.track);toast(T('Przywrócono ustawienia eksperymentu.'))}
 // What the exported report would still show as empty: [text, target]; target is a route, 'name' (the team name field) or 'check'.
 function reportGaps(t){const k=t.track,g=[],rs=RISK_SCENARIOS(),gd=GO_LIVE_DECISIONS(t),{done,tot}=checkProgress(t);
  if(!t.name.trim())g.push([T('nazwy zespołu'),'name']);
