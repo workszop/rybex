@@ -291,3 +291,17 @@ dialog:has(.rep-frame){max-width:min(860px,calc(100vw - 24px))}
 body.in-room #pathNext { display: none; }
 #ragIdeas > summary { display: none; }
 #ragIdeas { margin-top: 0; }
+
+/* Reset (clears the current team's work after a warning dialog): red, next to the language switch. */
+.hdr-reset{display:inline-flex;align-items:center;gap:6px;font:600 13.5px/1 var(--font-sans,inherit);padding:7px 12px;border-radius:var(--r-pill,999px);border:1px solid var(--red-600,#C92823);background:var(--red-600,#C92823);color:#fff;cursor:pointer}
+.hdr-reset:hover:not(:disabled){background:#A61F1B;border-color:#A61F1B}
+.hdr-reset:disabled{opacity:.45;cursor:not-allowed}
+.hdr-reset .ic,.hdr-reset svg{width:15px;height:15px}
+@media (min-width:769px) and (max-width:1400px){.nav button{padding:8px 9px;font-size:14px;gap:6px}}
+
+/* Lifecycle stage questions: the choice question and the team discussion side by side (stacked on narrow screens). */
+.life-qs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;border-top:1px dashed var(--line-2);padding-top:16px}
+.life-qs .life-q,.life-qs .life-disc{min-width:0}
+.life-qs .qz-t{display:block;font-weight:600;margin:0 0 8px}
+#lifeDiscN[data-ok=true]{color:var(--ink)}#lifeDiscN[data-ok=true]::before{content:"\2713  ";color:#1F7A3A}
+@media (max-width:860px){.life-qs{grid-template-columns:1fr}}

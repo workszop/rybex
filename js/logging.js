@@ -69,6 +69,21 @@ function renderHeroProg(k){if(k==='rag'&&typeof ragExpRender==='function')ragExp
 
 // ─── Team file ───
 function teamFileName(){return`rybex_team_${S.team}.json`}
+// ─── Clearing a team's work ───
+// A warning dialog first: what goes, what stays, a download button to keep a copy, and an explicit red confirm. The clear itself
+// goes through withUndo, so the toast still offers "Cofnij" right after; the room is remounted so its walk starts again.
+function resetTeamDialog(){if(S.example||AIS.run)return;const t=team(),nm=t.name.trim()||teamLabel(S.team);
+ const gone=[T('notatki, kryterium sukcesu i lista kontrolna','notes, the success criterion and the checklist'),T('wyniki laboratorium i dziennik eksperymentów','lab results and the experiment log'),T('ustawienia bazy wiedzy i asystenta','knowledge-base and assistant settings'),T('schemat architektury i decyzje wdrożeniowe','the architecture diagram and go-live decisions'),T('odpowiedzi w quizach i kartach ryzyk, odznaki, postęp na ścieżce','quiz and risk-card answers, badges, progress on the path')];
+ inspEl.innerHTML=`<div class="card" style="box-shadow:none;border:0"><div class="card-head"><span class="tile-h">${badge('triangle-alert','red')}<h3 id="inspTitle">${T(`Wyczyścić całą pracę zespołu „${esc(nm)}”?`,`Clear all the work of team “${esc(nm)}”?`)}</h3></span></div><div class="card-body">
+  <p style="margin-top:0"><b>${T('Uwaga: to usuwa pracę zespołu z tej przeglądarki.','Warning: this deletes the team’s work from this browser.')}</b> ${T('Zniknie:','This goes:')}</p><ul>${gone.map(x=>`<li>${x}</li>`).join('')}</ul>
+  <p>${T('Kod zajęć, język i pozostałe zespoły zostają. Zaraz po wyczyszczeniu możecie jeszcze kliknąć „Cofnij” w komunikacie na dole ekranu – potem pracy nie da się odzyskać, chyba że macie plik zespołu.','The class code, the language and the other teams stay. Right after clearing you can still press “Undo” in the message at the bottom – after that the work cannot be recovered unless you have the team file.')}</p>
+  <p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rsKeepName" checked> ${T('Zostawcie nazwę zespołu','Keep the team name')}</label></p></div>
+  <div class="card-foot"><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn-ghost btn-sm" id="rsSave">${ic('download')}${T('Najpierw pobierzcie plik zespołu','Download the team file first')}</button><button type="button" class="btn-ghost btn-sm" id="rsCancel">${T('Anuluj','Cancel')}</button><button type="button" class="btn btn-sm" id="rsGo" style="background:var(--red-600,#C92823);border-color:var(--red-600,#C92823);color:#fff">${ic('trash-2')}${T('Tak, wyczyśćcie wszystko','Yes, clear everything')}</button></div></div></div>`;
+ icons(inspEl);if(!inspEl.open)inspEl.showModal();$('#rsCancel').focus();
+ $('#rsCancel').onclick=()=>inspEl.close();$('#rsSave').onclick=()=>exportTeam();
+ $('#rsGo').onclick=()=>{const keep=$('#rsKeepName').checked,name=team().name;inspEl.close();roomDispose();
+  Object.assign(X,{ragExp:null,ragExpTeam:null,lifeSeen:null,life:0,roomLast:null,ragLast:null,ragFilter:'all'});
+  withUndo(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'),()=>{const d=defaultTeam();if(keep)d.name=name;setTeam(d)});announce(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'))}}
 function exportTeam(){if(S.example)return;dl(teamFileName(),JSON.stringify({app:APP_ID,version:FILE_VERSION,team:S.team,data:team()},null,1),'application/json');toast(T('Pobrano plik zespołu. Wczytajcie go na innym komputerze.'))}
 function importTeam(file){if(S.example)return;const rd=new FileReader();rd.onerror=()=>toast(T('Nie udało się odczytać pliku.'));rd.onload=()=>{let o;try{o=JSON.parse(rd.result)}catch(e){toast(T('To nie jest prawidłowy plik JSON. Nic nie zmieniono.'));return}
   if(!isObj(o)||o.app!==APP_ID||!isObj(o.data)){toast(T('To nie jest plik zespołu z tej aplikacji. Nic nie zmieniono.'));return}
