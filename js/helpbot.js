@@ -6,9 +6,9 @@
 // It guides; it does not give quiz answers, the puzzle order or which files are traps.
 // The knowledge assistant's guide and source come from the RAG Lab repo (the reference of its rework); the other tracks
 // read this app's repo and have a shorter guide of the earlier flow (they are reworked one by one, see WIZ_TRACKS).
-const HELP_REPO_OF=k=>wizTrack(k)?'https://raw.githubusercontent.com/workszop/rybex-rag/main/':'https://raw.githubusercontent.com/workszop/rybex/main/';
+const HELP_REPO_OF=k=>wizTrack(k)&&k!=='complaints'?'https://raw.githubusercontent.com/workszop/rybex-rag/main/':'https://raw.githubusercontent.com/workszop/rybex/main/';
 const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/constants.js','js/data.js','js/deliver.js','js/demos.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','worker/README.md','worker/src/index.js'];
-const HELP_FILES_OF=k=>wizTrack(k)?HELP_FILES:[...HELP_FILES.filter(f=>!/rag/.test(f)&&f!=='js/deploy.js'),'js/lab-'+({complaints:'complaints',forecast:'forecast',maint:'maint',vision:'vision'}[k]||'vision')+'.js','rooms/room-'+(k||'vision')+'.js',...(k==='vision'||!k?['js/vision-engine.js']:[])];
+const HELP_FILES_OF=k=>k==='complaints'?[...HELP_FILES.filter(f=>!/rag/.test(f)&&f!=='js/deploy.js'),'js/lab-complaints.js','js/cm-proces.js','js/cm-deploy.js','rooms/room-complaints.js']:wizTrack(k)?HELP_FILES:[...HELP_FILES.filter(f=>!/rag/.test(f)&&f!=='js/deploy.js'),'js/lab-'+({complaints:'complaints',forecast:'forecast',maint:'maint',vision:'vision'}[k]||'vision')+'.js','rooms/room-'+(k||'vision')+'.js',...(k==='vision'||!k?['js/vision-engine.js']:[])];
 const HELP_MAX_READ=7000,HELP_HISTORY=10;
 const HELP_GUIDE=`APLIKACJA „RAG Lab – Rybex” (warsztat: asystent wiedzy firmowej, RAG). Fikcyjny zakład konserw rybnych Rybex. Zespoły studentów budują asystenta, który odpowiada pracownikom na pytania o procedury, cytując źródła. Działa w przeglądarce, bez instalacji; praca zespołu zapisuje się w tej przeglądarce (localStorage), plik zespołu można pobrać i wczytać (pasek zespołu na górze).
 
@@ -51,20 +51,20 @@ CO MOŻE PÓJŚĆ ŹLE:
 - Przycisk odsłonięcia testu zablokowany – najpierw zapisać eksperyment na zestawie ćwiczeniowym.
 - Model wizji „nieaktualny” po zmianie ustawień – wytrenować go ponownie.
 - Strona w złym języku / dziwny stan – przełącznik PL/EN u góry; odświeżenie strony nie kasuje pracy.`;
-const HELP_SYS=()=>{const k=team().track,w=wizTrack(k);return`Jesteś „Pomocnikiem warsztatu” w aplikacji ${w?'RAG Lab':'AI Project Lab'} – Rybex. Pomagasz studentom, którzy utknęli: wyjaśniasz, jak działa aplikacja, co kliknąć dalej i dlaczego coś nie działa. Odpowiadaj ${S.lang==='en'?'po angielsku':'po polsku'}, krótko (do ~120 słów), konkretnie, zwracając się do zespołu w 2. osobie liczby mnogiej; podawaj nazwy przycisków i zakładek dokładnie tak, jak w aplikacji. Opieraj się na przewodniku poniżej i na stanie zespołu.
+const HELP_SYS=()=>{const k=team().track,w=wizTrack(k);return`Jesteś „Pomocnikiem warsztatu” w aplikacji ${w&&k!=='complaints'?'RAG Lab':'AI Project Lab'} – Rybex. Pomagasz studentom, którzy utknęli: wyjaśniasz, jak działa aplikacja, co kliknąć dalej i dlaczego coś nie działa. Odpowiadaj ${S.lang==='en'?'po angielsku':'po polsku'}, krótko (do ~120 słów), konkretnie, zwracając się do zespołu w 2. osobie liczby mnogiej; podawaj nazwy przycisków i zakładek dokładnie tak, jak w aplikacji. Opieraj się na przewodniku poniżej i na stanie zespołu.
 Zasady: nie podawaj odpowiedzi na pytania quizów, kolejności klocków w ćwiczeniu „Jak działa RAG”, poprawnych wpisów w „Zestawie do oceny” ani listy plików-pułapek – zamiast tego naprowadź (gdzie patrzeć, o czym pomyśleć). Nie wymyślaj funkcji, których nie ma w przewodniku ani w kodzie. Jeśli przewodnik nie wystarcza, możesz poprosić o fragment kodu aplikacji z publicznego repozytorium GitHub.
 Zwróć wyłącznie JSON: {"answer": "tekst dla studentów", "read": []}. Żeby przeczytać kod, zwróć {"answer": "", "read": [{"path": "js/deploy.js", "find": "słowo do odszukania"}]} (najwyżej 2 pliki; dozwolone ścieżki: ${HELP_FILES_OF(k).join(', ')}). Dostaniesz fragmenty i wtedy odpowiesz.
 
 PRZEWODNIK:
-${w?HELP_GUIDE:HELP_GUIDE_OTHER}`};
+${k==='complaints'?HELP_GUIDE_CM:w?HELP_GUIDE:HELP_GUIDE_OTHER}`};
 // Where the team stands, so the helper can answer "what now?" without asking.
 function helpContext(){const t=team(),L=t.lab.rag,ps=pathState(t),step=PATH_STEPS(t).find(s=>s.id===(ps.next||{}).id),n=expOf(t,'rag'),D=isObj(t.deploy)?t.deploy:{};
  return[`Strona: ${S.view}${S.sub[S.view]?'/'+S.sub[S.view]:''}${S.view==='lab'&&X.room&&X.room.handle?` (stacja: ${document.querySelector('.room-root')?.dataset.roomStation||'brak'})`:''}`,
   `Krok ścieżki: ${ps.doneCount} z ${ps.steps.length} zrobione; następny: ${ps.next?`${ps.next.label} – ${step&&step.hint||''}`:'wszystkie zrobione'}`,
   `Nieskończone kroki: ${ps.steps.filter(s=>!s.done).map(s=>s.id).join(', ')||'brak'}`,
   `Kod zajęć: ${AIS.state==='ready'?'połączony':AIS.state}; model: ${(AI_MODELS[S.ai.model]||{}).name||S.ai.model}`,
-  wizTrack(t.track)?`Laboratorium: dokumentów w bazie ${(L.docs||[]).length}, przeczytanych ${(L.read||[]).length}, fragment ${L.size} słów, k=${L.k}, próg ${L.min}, baza ${typeof ragBuilt==='function'&&ragBuilt(L)?'zbudowana':'niezbudowana'}, eksperymentów zapisanych ${n} z ${MIN_EXPERIMENTS}, wersja do wdrożenia ${L.pick?'wybrana':'niewybrana'}`:`Laboratorium (${t.track||'zadanie niewybrane'}): eksperymentów zapisanych ${t.track?expOf(t,t.track):0} z ${MIN_EXPERIMENTS}, krok 7: ${t.track?step7(t):'-'}`,
-  ...(wizTrack(t.track)?[`Wdrożenie: pytań w czacie ${D.asked||0}, test końcowy ${D.done?'zapisany':(D.rows||[]).length?'uruchomiony, niezapisany':'nieuruchomiony'}`]:[]),
+  t.track==='complaints'?cmHelpLine(t):wizTrack(t.track)?`Laboratorium: dokumentów w bazie ${(L.docs||[]).length}, przeczytanych ${(L.read||[]).length}, fragment ${L.size} słów, k=${L.k}, próg ${L.min}, baza ${typeof ragBuilt==='function'&&ragBuilt(L)?'zbudowana':'niezbudowana'}, eksperymentów zapisanych ${n} z ${MIN_EXPERIMENTS}, wersja do wdrożenia ${L.pick?'wybrana':'niewybrana'}`:`Laboratorium (${t.track||'zadanie niewybrane'}): eksperymentów zapisanych ${t.track?expOf(t,t.track):0} z ${MIN_EXPERIMENTS}, krok 7: ${t.track?step7(t):'-'}`,
+  ...(wizTrack(t.track)&&t.track!=='complaints'?[`Wdrożenie: pytań w czacie ${D.asked||0}, test końcowy ${D.done?'zapisany':(D.rows||[]).length?'uruchomiony, niezapisany':'nieuruchomiony'}`]:[]),
   `Kryterium sukcesu: ${t.goal.trim()?'wpisane':'brak'}`].join('\n')}
 const HELP_CACHE={};
 async function helpRead(req){const out=[];for(const r of(Array.isArray(req)?req:[]).slice(0,2)){const p=String(r&&r.path||'').replace(/^\/+/,'');if(!HELP_FILES_OF(team().track).includes(p)){out.push(`[${p}] – niedozwolona ścieżka`);continue}
@@ -92,7 +92,7 @@ function helpSync(){const b=$('#helpBot');if(!b)return;const ready=AIS.state==='
  helpMsgs()}
 function helpMsgs(){const box=$('#helpMsgs');if(!box)return;const M=X.help||(X.help=[]);
  const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
- box.innerHTML=(M.length?'':`<div class="help-m help-a">${fmt(T('Cześć! Jestem pomocnikiem warsztatu. Zapytajcie, jeśli nie wiecie, co zrobić dalej, coś nie działa albo chcecie zrozumieć, jak działa wasz asystent RAG.','Hi! I am the workshop helper. Ask if you do not know what to do next, something does not work, or you want to understand how your RAG assistant works.'))}</div>`)
+ box.innerHTML=(M.length?'':`<div class="help-m help-a">${fmt(team().track==='complaints'?T('Cześć! Jestem pomocnikiem warsztatu. Zapytajcie, jeśli nie wiecie, co zrobić dalej, coś nie działa albo chcecie zrozumieć, jak działa wasza analiza reklamacji.','Hi! I am the workshop helper. Ask if you do not know what to do next, something does not work, or you want to understand how your complaint analysis works.'):T('Cześć! Jestem pomocnikiem warsztatu. Zapytajcie, jeśli nie wiecie, co zrobić dalej, coś nie działa albo chcecie zrozumieć, jak działa wasz asystent RAG.','Hi! I am the workshop helper. Ask if you do not know what to do next, something does not work, or you want to understand how your RAG assistant works.'))}</div>`)
   +M.map(m=>`<div class="help-m ${m.who==='u'?'help-u':'help-a'}${m.wait?' is-wait':''}${m.err?' is-err':''}">${m.wait?esc(m.wait):fmt(m.text)}</div>`).join('');box.scrollTop=box.scrollHeight}
 async function helpAsk(q){q=String(q||'').trim();if(!q||X.helpBusy)return;if(AIS.state!=='ready'){helpSync();return}
  const M=X.help||(X.help=[]),pend={who:'a',wait:T('Myślę…','Thinking…')};const hist=M.filter(m=>!m.wait&&!m.err).slice(-HELP_HISTORY);M.push({who:'u',text:q},pend);$('#helpQ').value='';X.helpBusy=true;$('#helpSend').disabled=true;helpMsgs();

@@ -5,6 +5,7 @@
 // Boxes follow a wizard track's rework (WIZ_TRACKS). Before a task is chosen and on the other tracks only Start and
 // the brief (choose the task, write the criterion) have a box; their pages keep the earlier flow.
 function PAGE_TASKS(key,t=team()){const D=isObj(t.deploy)?t.deploy:{},L=t.lab.rag,q=k=>quizDone(t,k),seen=k=>!!t.seen[k];
+ if(t.track==='complaints'){const c=CM_TASKS(key,t);if(c!==undefined)return c}
  if(!wizTrack(t.track)&&key!=='home')return key==='brief'?[[!!t.track,T('Wybierzcie jedno zadanie z listy „Wybór zadania”.','Pick one task from the “Task selection” list.')],[!!(t.track&&t.goal.trim()),T('Przeczytajcie notatkę i wpiszcie niżej kryterium sukcesu – jednym zdaniem, z liczbą.','Read the memo and type the success criterion below – one sentence with a number.')]]:null;
  return({
   home:[[pastOnboarding(t),T('Wpiszcie nazwę zespołu i naciśnijcie „Zaczynamy”.','Type the team name and press “Let’s start”.')],[!!t.site.newsRead,T('Przeczytajcie na stronie firmy Rybex aktualność o zwrocie partii.','Read the Rybex news about the returned lot on the company site.')]],
