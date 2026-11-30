@@ -44,7 +44,8 @@ function chFacts(id){const t=team();
   return{pass:false,msg:T(`Ostatni zapisany model, który wykrywa wszystkie awarie: ${mtPlain(b.res.ev,b.res.fp)}. Potrzeba alarmu średnio najwyżej ${num(CH.mtDelay)} min po początku awarii i najwyżej ${CH.mtFp} min fałszywych alarmów.`,`The last saved model that detects every breakdown: ${mtPlain(b.res.ev,b.res.fp)}. Needed: an alarm on average at most ${num(CH.mtDelay)} min after the breakdown starts and at most ${CH.mtFp} false-alarm minutes.`)}}
  return{pass:false,msg:''}}
 // Draws the panel under the prototype and records a pass; once done it stays done. Called whenever a lab redraws its results.
-function renderChallenge(k){const el=$('#challengeSlot');if(!el||!Object.hasOwn(CHALLENGES(),k))return;const c=CHALLENGES()[k],t=team(),f=chFacts(c.id);
+// The forecast wizard lab always checks the same 6 hidden months, so its 9-month challenge cannot be set there: no panel.
+function renderChallenge(k){const el=$('#challengeSlot');if(!el||!Object.hasOwn(CHALLENGES(),k))return;if(k==='forecast'&&wizTrack(k)){el.innerHTML='';return}const c=CHALLENGES()[k],t=team(),f=chFacts(c.id);
  if(f.pass&&t.challenges[c.id]!=='done'){t.challenges[c.id]='done';save();renderProg();announce(T(`Wyzwanie zaliczone: ${c.title}.`,`Challenge passed: ${c.title}.`))}
  const done=Object.hasOwn(t.challenges,c.id)&&t.challenges[c.id]==='done';let box=$('.challenge',el);
  if(!box||box.dataset.id!==c.id){el.innerHTML=`<div class="challenge" data-id="${c.id}"><details><summary>${ic('flask-conical')}<span class="ch-k">${T('Wyzwanie: sprawdźcie granice systemu')}</span> <span class="ch-t">${c.title}</span><span class="edu-chip ch-chip"></span></summary><div class="ch-body"><p class="ch-task">${c.task}</p><p class="status"></p><p class="result"></p></div></details></div>`;icons(el);box=$('.challenge',el)}
