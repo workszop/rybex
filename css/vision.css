@@ -1,0 +1,43 @@
+/* css/vision.css - The vision track's own pieces: the training-pool gallery, the occlusion map, the process figure,
+   the labelling task, the line view of the go-live and the final-test rows. Colours come from css/tokens.css. */
+/* ─── Training pool (lab station 2) ─── */
+.vis-pool .thumb.is-out{opacity:.45;border-style:dashed}
+.vis-pool .thumb.is-seen span{font-weight:600}
+.vis-pool .thumb.is-seen::after{content:"";position:absolute}
+.vis-used .thumb{cursor:default;position:relative}
+.vis-trap{display:block;margin:2px;font-size:10px;text-align:center;white-space:normal}
+.vis-emb progress{height:8px;margin-top:8px;accent-color:var(--grape-600,#7A5AC2)}
+/* ─── Occlusion map over the photo ─── */
+.vis-occ-wrap{position:relative;width:100%;max-width:320px}
+.vis-occ-wrap img{width:100%;display:block;border-radius:var(--r-sm);border:1px solid var(--line-2)}
+.vis-occ{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--vo-w,4),1fr);grid-template-rows:repeat(var(--vo-h,5),1fr);border-radius:var(--r-sm);overflow:hidden;pointer-events:none}
+.vis-occ span{border:1px solid color-mix(in srgb,var(--paper) 40%,transparent)}
+/* ─── The correct process (Proces → Jak działa model wizyjny) ─── */
+.vp-fig{margin:0;border:1px solid var(--line-2);border-radius:var(--r-md);padding:14px;background:var(--surface)}
+.vp-flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px}
+.vp-box{flex:1 1 120px;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:8px 10px;background:var(--paper)}
+.vp-a .vp-box{border-left:4px solid var(--grape-600,#7A5AC2)}.vp-b .vp-box{border-left:4px solid var(--blue-600,#177AA8)}
+.vp-box small{color:var(--ink-3);font-size:var(--caption)}
+.vp-ar{align-self:center;font-weight:700;color:var(--ink-3)}
+/* ─── Labelling task (Proces → Koszt) ─── */
+.vl-img{display:block;width:100%;max-width:220px;border-radius:var(--r-sm);border:1px solid var(--line-2)}
+/* ─── The line view (Wdrożenie) ─── */
+.vd-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start;border:1px solid var(--line-2);border-radius:var(--r-md);padding:14px;background:var(--surface)}
+@media (max-width:768px){.vd-line{grid-template-columns:1fr}}
+.vd-cam{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px;align-items:start;min-height:120px}
+.vd-shot{position:relative}
+.vd-shot img{width:100%;display:block;border-radius:var(--r-sm);border:3px solid var(--ink);animation:vd-in .35s ease-out}
+@keyframes vd-in{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.vd-shot img{animation:none}}
+.vd-badge{position:absolute;left:6px;right:6px;bottom:6px;text-align:center;font-weight:700;border-radius:var(--r-sm);padding:4px 6px;font-size:var(--caption)}
+.vd-badge.is-ok{background:var(--green-600);color:var(--paper)}.vd-badge.is-bad{background:var(--red-600);color:var(--paper)}
+.vd-ok{color:var(--green-600)}.vd-no{color:var(--red-600)}
+.vd-belt{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.vd-can{position:relative;width:64px;border:3px solid var(--line-2);border-radius:var(--r-sm);overflow:hidden;background:var(--paper-2)}
+.vd-can img{display:block;width:100%;height:76px;object-fit:contain}
+.vd-can b{position:absolute;top:2px;right:2px;font-size:11px;background:var(--paper);border-radius:4px;padding:0 4px}
+.vd-can.is-ok{border-color:var(--line-2)}.vd-can.is-hit{border-color:var(--green-600)}.vd-can.is-fa{border-color:var(--yellow)}.vd-can.is-miss{border-color:var(--red-600)}
+.vd-up{cursor:pointer}
+.vd-prob-n{display:block}
+.vd-row-b{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start;margin-top:8px}
+.vd-row-b img{width:72px;display:block;border-radius:var(--r-sm);border:1px solid var(--line-2)}
