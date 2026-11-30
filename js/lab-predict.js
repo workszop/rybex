@@ -22,7 +22,7 @@ function pdlLive(k,key){if(S.view==='lab'&&S.sub.lab===k&&typeof X.pdlLive==='fu
 const PDL_LAB={forecast:'fc',maint:'mt'};
 const PDL_LOCK_MSG=()=>T('Test końcowy wdrożonej wersji jest już zrobiony – ustawień nie można zmienić.','The final test of the deployed version is done – the settings can no longer change.');
 // The go-live final test locks the picked version (as on the knowledge-assistant track).
-const pdlLocked=t=>{const D=t&&t.deploy;return!!(isObj(D)&&(D.done||(Array.isArray(D.rows)&&D.rows.length)))};
+const pdlLocked=t=>{const D=t&&t.deploy,P=isObj(D)&&isObj(D.pd)&&D.pd.track===t.track?D.pd:null;return!!(P&&(D.done||isObj(P.res)))};
 // Saved lab experiments of the trained-model shape (older entries of the earlier lab stay readable in the log, never pickable).
 const pdlNew=(k,c)=>k==='forecast'?'win'in c&&'hidden'in c:'hidden'in c&&isObj(c.f);
 const pdlRuns=(t,k)=>t.log.filter(l=>l.track===k&&isObj(l.cfg)&&isObj(l.res)&&!l.res.deploy&&!legacyRun(l)&&pdlNew(k,l.cfg));

@@ -7,6 +7,7 @@
 function PAGE_TASKS(key,t=team()){const D=isObj(t.deploy)?t.deploy:{},L=t.lab.rag,q=k=>quizDone(t,k),seen=k=>!!t.seen[k];
  if(!wizTrack(t.track)&&key!=='home')return key==='brief'?[[!!t.track,T('Wybierzcie jedno zadanie z listy „Wybór zadania”.','Pick one task from the “Task selection” list.')],[!!(t.track&&t.goal.trim()),T('Przeczytajcie notatkę i wpiszcie niżej kryterium sukcesu – jednym zdaniem, z liczbą.','Read the memo and type the success criterion below – one sentence with a number.')]]:null;
  const pdT=PD_DEMO_TASKS(key,t);if(pdT)return pdT;
+ const pdG=typeof PD_GOLIVE_TASKS==='function'?PD_GOLIVE_TASKS(key,t):null;if(pdG)return pdG;
  return({
   home:[[pastOnboarding(t),T('Wpiszcie nazwę zespołu i naciśnijcie „Zaczynamy”.','Type the team name and press “Let’s start”.')],[!!t.site.newsRead,T('Przeczytajcie na stronie firmy Rybex aktualność o zwrocie partii.','Read the Rybex news about the returned lot on the company site.')]],
   brief:[[!!t.goal.trim(),T('Przeczytajcie notatkę i wpiszcie niżej kryterium sukcesu waszego asystenta – jednym zdaniem, z liczbą (np. ile pytań na ile ma odpowiedzieć poprawnie).','Read the memo and type your assistant’s success criterion below – one sentence with a number (e.g. how many questions it must answer correctly).')]],

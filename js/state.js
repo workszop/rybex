@@ -72,6 +72,8 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
   checks:isObj(p.checks)?Object.fromEntries(Object.entries(p.checks).filter(([k,v])=>/^[a-z]{1,12}$/.test(k)&&['yes','no'].includes(v))):{},
   res:isObj(p.res)?{ok:clampInt(p.res.ok,0,99,0),n:clampInt(p.res.n,0,99,0),ref:clampInt(p.res.ref,0,99,0),nOos:clampInt(p.res.nOos,0,99,0),hit:clampInt(p.res.hit,0,99,0)}:null,
   log:isObj(p.log)&&isObj(p.log.cfg)&&isObj(p.log.res)?{cfg:p.log.cfg,res:p.log.res,ai:isObj(p.log.ai)?p.log.ai:null,agree:typeof p.log.agree==='number'?p.log.agree:null}:null}}
+ // Go-live of the forecast and machine-failure tracks (js/deploy-predict.js): their own part of the deploy object, kept as is.
+ if(d.deploy&&isObj(t.deploy.pd)){try{const s=JSON.stringify(t.deploy.pd);if(s.length<40000)d.deploy.pd=JSON.parse(s)}catch(e){}}
  d.lab.rag.testViews=clampInt(r.testViews,0,1e6,0);
  const goliveTest=isObj(t.deploy)&&(t.deploy.done===true||Array.isArray(t.deploy.rows)&&t.deploy.rows.length>0);d.lab.rag.revealed=!!r.revealed&&goliveTest;d.lab.rag.judge=!!r.judge;if(Array.isArray(r.msgs))d.lab.rag.msgs=r.msgs.map(cleanMsg).filter(Boolean);
  if(isObj(c.kw))CK.forEach(k=>{if(typeof c.kw[k]==='string')d.lab.compl.kw[k]=c.kw[k]});
