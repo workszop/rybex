@@ -3,7 +3,7 @@
 // ─── View: demos ───
 // A reworked track's own Proces (tabs, demo functions, lifecycle content, "do first" texts), registered by its file (js/vision-proces.js).
 const TRACK_PROCES={},trackProces=(k=team().track)=>Object.hasOwn(TRACK_PROCES,k)?TRACK_PROCES[k]:null;
-const DEMO_SUBS=()=>trackProces()?trackProces().subs():[['life',T('Cykl projektu')],['tok',T('Tokeny i koszt')],['rag',T('Jak działa RAG')],['split',wizTrack(team().track)?T('Zestaw do oceny','Evaluation set'):T('Podział danych')],['metr',T('Miary jakości')],['risk',T('Ryzyka')]];
+const DEMO_SUBS=(k=team().track)=>trackProces(k)?trackProces(k).subs():[['life',T('Cykl projektu')],['tok',T('Tokeny i koszt')],['rag',T('Jak działa RAG')],['split',wizTrack(k)?T('Zestaw do oceny','Evaluation set'):T('Podział danych')],['metr',T('Miary jakości')],['risk',T('Ryzyka')]];
 // Tab state: done (quiz passed, or four risk cards answered) or still to do for the team's task; other tabs carry no mark.
 function demoTabState(t,key){if(key==='risk')return riskCount(t)>=4?'done':'todo';if(quizDone(t,key))return'done';return[...(t.track?['life']:[]),...reqDemos(t.track)].includes(key)?'todo':''}
 function paintDemoTabs(){const t=team();$$('#demoTabs button').forEach(b=>{const st=demoTabState(t,b.dataset.s);if(b.dataset.state===st)return;b.dataset.state=st;const m=$('.tab-mark',b);if(m)m.remove();if(st){b.insertAdjacentHTML('beforeend',st==='done'?`<span class="tab-mark">${ic('check')}<span class="sr-only"> (${T('zaliczona')})</span></span>`:`<span class="tab-mark edu-chip tone-stone">${T('do zrobienia')}</span>`);icons(b)}})}

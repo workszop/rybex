@@ -17,8 +17,9 @@ function CHALLENGES(){return{
 const faCnt=n=>cnt(n,'falseAlarm');
 // {pass, msg}: the challenge state for what the team has now; msg says in plain words what is still missing.
 function chFacts(id){const t=team();
- if(id==='vision_borderline'){if(!VIS.initialized||VIS.loading||!visFeatOk())return{pass:false,wait:true,msg:T('Zdjęcia jeszcze się wczytują.')};
+ if(id==='vision_borderline'){
   if(VIS.status==='error')return{pass:false,na:true,msg:T('To wyzwanie wymaga zdjęć puszek, a tutaj się nie wczytały, więc nie da się go teraz zaliczyć. Dlaczego – wyjaśnia czerwona ramka o zdjęciach w laboratorium.','This challenge needs the can photos, and they did not load here, so it cannot be passed now. The red box about the photos in the lab says why.')};
+  if(!VIS.initialized||VIS.loading||!visFeatOk())return{pass:false,wait:true,msg:T('Zdjęcia jeszcze się wczytują.')};
   const L=lab().vision,M=!L.revealed&&typeof visModel==='function'?visModel(L):null;
   if(!M)return{pass:false,msg:L.revealed?T('Test końcowy wdrożonego modelu jest już zrobiony; wyzwanie sprawdzało wynik na zestawie ćwiczeniowym.','The deployed model’s final test is done; the challenge checked the practice-set result.'):T('Wytrenujcie model: wyzwanie sprawdza jego wynik na zestawie ćwiczeniowym, który jest na ekranie.')};
   const m=visEval(M,VIS.val,visThr(L)).m,n=m.tp+m.fn;
