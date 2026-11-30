@@ -8,7 +8,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), I18N_PORT = +process.env.I18N_PORT || 8836;
 let pass = 0, fail = 0;
 const ok = (id, cond, detail = '') => { if (cond) { pass++; console.log('  PASS', id); } else { fail++; console.log('  FAIL', id, detail); } };
 
@@ -33,14 +33,14 @@ ok('the dictionary is not trivially small', Object.keys(dict).length > 1000, Str
 // ---- runtime: Polish readers never fetch it, English readers do ----
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png' };
 const srv = http.createServer((q, s) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(s); });
-await new Promise(r => srv.listen(8836, '127.0.0.1', r));
+await new Promise(r => srv.listen(I18N_PORT, '127.0.0.1', r));
 const browser = await chromium.launch().catch(e => { srv.close(); throw e; });
 const APP = '/rybex-ai-workshop.html?rooms=0';
 async function open(init) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } }), p = await ctx.newPage(), reqs = [], errs = [];
   p.on('request', r => reqs.push(new URL(r.url()).pathname)); p.on('pageerror', e => errs.push(e.message));
   if (init) await p.addInitScript(init);
-  await p.goto('http://127.0.0.1:8836' + APP + '#/home');
+  await p.goto('http://127.0.0.1:' + I18N_PORT + APP + '#/home');
   await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'), null, { timeout: 15000 });
   return { p, ctx, reqs, errs };
 }
@@ -59,7 +59,7 @@ try {
     reqs.length = 0; await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'), null, { timeout: 15000 });
     ok('English reader on reload: the dictionary is fetched before the first render, the page is English', reqs.includes('/i18n/en.js') && (await p.textContent('#nav')).includes('Brief'));
     ok('no page errors (English start)', errs.length === 0, errs.join(' | ')); await ctx.close(); }
-  { const c2 = await browser.newContext(), q = await c2.newPage(); await q.goto('http://127.0.0.1:8836' + APP + '&i18n=all#/home'); await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
+  { const c2 = await browser.newContext(), q = await c2.newPage(); await q.goto('http://127.0.0.1:' + I18N_PORT + APP + '&i18n=all#/home'); await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     ok('?i18n=all loads the dictionary for everyone', await q.evaluate(() => !!window.I18N_EN && Object.keys(window.I18N_EN).length > 1000)); await c2.close(); }
 } finally { await browser.close(); srv.close(); }
 console.log(`\n${pass} passed, ${fail} failed`);

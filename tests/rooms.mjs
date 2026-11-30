@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
-const PORT = 8798, BASE = `http://127.0.0.1:${PORT}`;
+const PORT = +process.env.R_PORT || 8798, BASE = `http://127.0.0.1:${PORT}`;
 const FIX = (q = '', track = 'test') => `${BASE}/tests/rooms-fixture.html?track=${track}${q}`;
 const SHOTS = path.join(ROOT, 'scratch', 'rooms');
 const want = process.argv.slice(2);
@@ -340,7 +340,7 @@ try {
         // A wizard track (WIZ_TRACKS, the rybex-lab rework) walks the room as a wizard: its own section blocks on the stations,
         // every panel full window, later stations locked until the earlier ones are done.
         if (await p.evaluate(k => wizTrack(k), k)) {
-          const panes = { brief: '#aiSlot', data: '#ragSecDocs', method: '#ragSecBuild', experiment: '#ragExpView', results: '#ragPickView' };
+          const panes = { rag: { brief: '#aiSlot', data: '#ragSecDocs', method: '#ragSecBuild', experiment: '#ragExpView', results: '#ragPickView' }, complaints: { brief: '#aiSlot', data: '#cmSecData', method: '#cmSecBuild', experiment: '#cmExpView', results: '#cmPickView' } }[k];
           for (const [s, sel] of Object.entries(panes)) ok(`integration.wizard ${k}: the ${s} station holds ${sel}`, await inSlot(p, s, sel));
           const d = await dupIds(p);
           ok(`integration.wizard ${k}: no duplicate ids`, d.length === 0, d.join());
@@ -502,7 +502,8 @@ try {
       // the vision lab trains its own model and calls no language model (integration.vistrain below).
       await fetch(IMOCK + '/reset?delay=350');
       p = await app('#/lab/complaints');
-      await seedTeam(p, () => { S.ai.code = 'test-code'; });
+      // complaints is a wizard track: the stations before the experiment are done (connected, example pool, anonymisation, request preview)
+      await seedTeam(p, () => { S.ai.code = 'test-code'; AIS.state = 'ready'; const L = lab().compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.prev = true; });
       await roomReady(p, 'complaints'); await openSt(p, 'experiment');
       const a0 = aborted.length;
       await p.click('#cRun');
@@ -698,7 +699,8 @@ try {
       // integration.aistop: a run survives closing the panel, and the stop control on the reopened station ends it (complaints: the track with a model run).
       await fetch(IMOCK + '/reset?delay=400');
       p = await app('#/lab/complaints');
-      await seedTeam(p, () => { S.ai.code = 'test-code'; });
+      // complaints is a wizard track: the stations before the experiment are done (connected, example pool, anonymisation, request preview)
+      await seedTeam(p, () => { S.ai.code = 'test-code'; AIS.state = 'ready'; const L = lab().compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.prev = true; });
       await roomReady(p, 'complaints'); await openSt(p, 'experiment');
       const s0 = aborted.length;
       await p.click('#cRun');

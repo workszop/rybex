@@ -1,5 +1,5 @@
 // Probes for the guided simulation path. Starts the mock server itself.
-// Usage: cd tests && node guided.mjs [section...]   (sections: smoke state gloss recap story path quiz labstart vistrain note exit1 gate site world risk golive challenge badges example exit2 trainer a11y copy final fresh ragdata ragtypes persona simplify simplify2 labsteps nocompare oldfile)
+// Usage: cd tests && node guided.mjs [section...]   (sections: smoke state gloss recap story path quiz labstart vistrain note exit1 gate site world risk golive challenge badges example exit2 trainer a11y copy final fresh ragdata ragtypes persona simplify simplify2 labsteps nocompare cmflow oldfile)
 // PW_TIMEOUT=<ms> shortens Playwright's waits while iterating on one section.
 // UX regression suite (ux-audit/regression.mjs) – NODE_PATH is ignored by ESM imports, so link the deps once:
 //   ln -sfn ../tests/node_modules ux-audit/node_modules   (ux-audit/* is gitignored)
@@ -31,7 +31,7 @@ async function fresh(hash = '#/home', q = '', vp = { width: 1440, height: 900 },
   if (process.env.PW_TIMEOUT) { ctx.setDefaultTimeout(+process.env.PW_TIMEOUT); ctx.setDefaultNavigationTimeout(30000); }
   const p = await ctx.newPage(); p.errs = [];
   // qz(t, ...demoKeys): marks those demo quizzes as answered correctly (a demo counts as done only after its quiz).
-  await p.addInitScript(() => { window.qz = (t, ...ks) => ks.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES()[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' }; }); });
+  await p.addInitScript(() => { window.qz = (t, ...ks) => ks.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES(t.track)[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' }; if (k === 'life') t.disc = Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['life' + i, 'Odpowiedź zespołu z dyskusji.'])); }); });
   // Seeded model runs in the shapes the two language-model labs store: a result on screen without a batch of mock calls.
   await p.addInitScript(() => { const sum = n => ({ model: 'deepseek', calls: n, inTok: 1, outTok: 1, cost: 0, paid: 0, ms: 1, cached: 0 });
     window.mkComplRun = (id, set = 'dev', o = {}) => { const ids = Array.from({ length: set === 'test' ? 24 : set === 'dev16' ? 16 : 36 }, (_, i) => (set === 'test' ? 37 : set === 'dev16' ? 21 : 1) + i); return { id, ts: '', ver: 'v1', model: 'deepseek', shots: set === 'dev16' ? 5 : 0, set, n: ids.length, failed: 0, acc: .5, macro: .5, safety: .5, safetyFalse: 0, sum: sum(ids.length), ids, preds: ids.map(() => ({ c: 'other', h: false, r: '', bad: false })), ...o }; };
@@ -179,7 +179,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('goal field labelled', await p.$eval('label[for=goal]', e => e.textContent.includes('Kryterium sukcesu jednym zdaniem')));
     await p.fill('#goal', 'Błąd prognozy niższy niż średnia historyczna');
     ok('goal saved', await p.evaluate(() => team().goal.startsWith('Błąd prognozy')));
-    ok('reqDemos per track', await p.evaluate(() => JSON.stringify([reqDemos('forecast'), reqDemos('complaints'), reqDemos('rag')])) === '[["split","metr"],["split","metr","tok"],["split","metr","tok","rag"]]');
+    ok('reqDemos per track', await p.evaluate(() => JSON.stringify([reqDemos('forecast'), reqDemos('complaints'), reqDemos('rag')])) === '[["split","metr"],["split","metr","tok","rag"],["split","metr","tok","rag"]]');
     const st = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'maint'; t.goal = 'g'; t.seen.data = true; return pathState(t); });
     ok('pathState picks the first open step', st.next.id === 'cycle' && st.steps.length === 9, JSON.stringify(st.next));
     ok('PATH_STEPS order and minutes', await p.evaluate(() => PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,report' && PATH_STEPS().every(s => s.label && s.min > 0)));
@@ -536,7 +536,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('exit1 no page errors (7, 8)', !p.errs.length, p.errs.join('|'));
       await p.close(); }
   }
-  if (run('gate')) { for (const [k, sel, key] of [['vision', '#visRv', 'vision'], ['rag', '#ragRv', 'rag'], ['complaints', '#rv', 'compl']]) { const p = await fresh('#/lab/' + k);
+  // complaints (a wizard track) has no reveal in the lab: its final test runs on the deployed version (Wyniki, the cmflow section).
+  if (run('gate')) { for (const [k, sel, key] of [['vision', '#visRv', 'vision'], ['rag', '#ragRv', 'rag']]) { const p = await fresh('#/lab/' + k);
       if (k === 'vision') await p.waitForFunction(() => document.body.dataset.visionStatus === 'ready', null, { timeout: 15000 });
       ok(`gate ${k}: reveal blocked until an experiment is saved`, await p.$eval(sel, e => e.dataset.blocked) === 'experiment' && await p.evaluate(k => revealGate(k), k) === 'experiment');
       // Vision: with no trained model there is nothing to score on the test, so the click asks for the training first; the gate message comes once a model is trained.
@@ -690,7 +691,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await seed(m, () => { team().track = 'vision'; }); await m.evaluate(() => window.scrollTo(0, 2500)); await m.waitForTimeout(150);
       ok(`case bar sticky chrome at ${vp.width}`, await m.evaluate(() => { const c = document.querySelector('#caseBar').getBoundingClientRect(), j = document.querySelector('#labJump').getBoundingClientRect(), b = document.querySelector('#pathBar').getBoundingClientRect(), h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h')); return c.height > 0 && c.top >= b.bottom - 1 && j.top >= c.bottom - 1 && Math.abs(h - c.bottom) <= 1; }));
       ok(`case bar no horizontal scroll at ${vp.width}`, await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await m.evaluate(() => go('lab', 'complaints')); await m.waitForSelector('#inbox');
+      await m.evaluate(() => go('lab', 'complaints')); await m.waitForSelector('#inbox', { state: 'attached' }); await m.evaluate(() => { document.querySelector('#cmInboxBox').open = true; });
       ok(`persona quote fits at ${vp.width}`, await m.evaluate(() => [...document.querySelectorAll('figure.persona')].every(f => f.scrollWidth <= f.clientWidth + 1 && f.getBoundingClientRect().right <= innerWidth)) && await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       for (const pg of ['contact', 'intranet']) { await m.evaluate(pg => go('rybex', pg), pg); ok(`site ${pg} no horizontal scroll at ${vp.width}`, await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
       await m.close(); } }
@@ -726,8 +727,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('no quiz under the risk tab', !(await p.$('.quiz')));
     ok('risk step available, targets the risk tab, done at four answers', await p.evaluate(() => { const t = defaultTeam(), prev = S.teams[S.team]; S.teams[S.team] = t; const s = PATH_STEPS().find(x => x.id === 'risk'); S.teams[S.team] = prev; const a = pathState(t).steps.find(x => x.id === 'risk'); t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' };
       t.risks = { privacy: 0, bias: 1, aiact: 2 }; const b = riskDone(t); t.risks.injection = 0; const c = riskDone(t); return s.go.join('/') === 'demos/risk' && !b && c && pathState(t).steps.find(x => x.id === 'risk').done; }));
-    ok('Next on the risk page names the action', await p.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'forecast', note: '', testViews: 0 }));
-      S.teams[S.team] = t; save(); go('demos', 'risk'); const b = document.querySelector('#pathNext'), pl = b.textContent.trim(), m = b.dataset.mode; S.lang = 'en'; render(); const en = document.querySelector('#pathNext').textContent.trim(); S.lang = 'pl'; render();
+    ok('Next on the risk page names the action', await p.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; S.teams[S.team] = t; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'forecast', note: '', testViews: 0 }));
+      save(); go('demos', 'risk'); const b = document.querySelector('#pathNext'), pl = b.textContent.trim(), m = b.dataset.mode; S.lang = 'en'; render(); const en = document.querySelector('#pathNext').textContent.trim(); S.lang = 'pl'; render();
       return document.querySelector('#pathBar').dataset.next === 'risk' && m === 'here' && pl === 'Odpowiedzcie na pytania o ryzyka' && en === 'Answer the questions about the risks'; }));
     await p.click('#pathNext'); await p.waitForTimeout(50);
     ok('Next on the risk page focuses the first unanswered option', await p.evaluate(() => document.activeElement.matches('#riskDemo [data-r] [data-o]') && !Object.hasOwn(team().risks, document.activeElement.closest('[data-r]').dataset.r)));
@@ -1043,23 +1044,22 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('no page errors (example)', !p.errs.length, p.errs.join(' | '));
     await p.close(); }
   if (run('exit2')) {
-    // A complaints team past the demos with n saved practice-set experiments (model runs); the test not yet seen.
-    // The lab holds a practice-set run ('rd', on screen) and a final-test run ('rt') to select once the test is revealed.
-    const prepC = (opt = {}) => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'complaints', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr', 'tok');
-      t.log = []; for (let i = 1; i <= (opt.n ?? 3); i++) t.log.push({ id: 'ce' + i, ts: '', track: 'complaints', cfg: { mode: 'llm', model: 'deepseek', ver: 'v1', shots: 0, set: 'dev', prompt: 'p' + i }, res: { acc: .3 + i / 100, macro: .3, safety: 1, safetyFalse: 0, test: null, primary: { m: 'x', v: .3 + i / 100, hi: true, test: false } }, note: 'n' + i, testViews: 0 });
-      const L = t.lab.compl; L.revealed = false; L.testViews = 0; L.runs = opt.runs === false ? [] : [mkComplRun('rd', 'dev'), mkComplRun('rt', 'test', { acc: .6 })]; L.rsel = opt.runs === false ? '' : 'rd'; };
+    // A complaints team (a wizard track) past the demos with n saved practice-set experiments; the example pool and the
+    // anonymisation done; a practice-set run on screen made on the current settings ('rd'), unless runs: false.
+    const prepC = (opt = {}) => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'complaints', goal: 'g' }); t.seen.data = true; t.dataOk = true; t.risks = { privacy: 1, hallucination: 1, aiact: 1, bias: 1 }; qz(t, 'life', 'split', 'metr', 'tok', 'rag');
+      const L = t.lab.compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.prev = true; L.k = 0; L.draft = COMPL_PROMPT();
+      t.log = []; for (let i = 1; i <= (opt.n ?? 3); i++) t.log.push({ id: 'ce' + i, ts: '', track: 'complaints', cfg: { ...cmCfgNow(L), k: i - 1, shots: i - 1 }, res: { acc: .3 + i / 100, macro: .3, safety: 1, safetyFalse: 0, ok: 5 + i, n: 16, hit: 4, hzN: 4, test: null, primary: { m: 'x', v: .3 + i / 100, hi: true, test: false } }, note: 'n' + i, testViews: 0 });
+      L.revealed = false; L.testViews = 0; L.runs = opt.runs === false ? [] : [{ ...mkComplRun('rd', 'dev16'), sig: cmSig(L) }]; L.rsel = opt.runs === false ? '' : 'rd'; };
     const selRun = (p, id) => p.evaluate(id => { lab().compl.rsel = id; save(); render(); }, id);
     const addRun = (p, id, acc) => p.evaluate(([id, acc]) => { const L = lab().compl; L.runs.push(mkComplRun(id, 'test', { acc })); L.rsel = id; save(); render(); }, [id, acc]);
-    // 1: step 7 asks for the test reveal once three experiments are saved.
+    // 1: on the wizard track step 7 asks for the version to deploy once three experiments are saved.
     { const p = await fresh('#/lab/complaints');
       await p.evaluate(`(${prepC})(); save(); render();`);
       const r = await p.evaluate(() => ({ next: $('#pathBar').dataset.next, txt: $('#pathNext').textContent.trim(), hint: $('.pb-hint').textContent, mode: $('#pathNext').dataset.mode }));
-      ok('exit2 iterate after three experiments names the reveal', r.next === 'iterate' && r.mode === 'here' && r.txt === 'Odsłońcie test końcowy' && r.hint.includes('odsłońcie test końcowy jeden raz i zapiszcie wynik'), JSON.stringify(r));
-      await p.click('#pathNext'); await p.waitForTimeout(50);
-      ok('exit2 the reveal action focuses the reveal button', await p.evaluate(() => document.activeElement.matches('[data-reveal=complaints]')));
-      ok('exit2 English reveal action', await p.evaluate(() => { S.lang = 'en'; render(); const s = [$('#pathNext').textContent.trim(), $('.pb-hint').textContent]; S.lang = 'pl'; render(); return s[0] === 'Reveal the final test' && /reveal the final test once and save the result/.test(s[1]); }));
-      await p.click('[data-reveal=complaints]');
-      ok('exit2 one reveal and the saved test result complete the step', await p.evaluate(() => lab().compl.testViews === 1 && !pathState(team()).steps.find(s => s.id === 'iterate').done) && await (async () => { await selRun(p, 'rt'); await p.click('#sv'); return p.evaluate(() => pathState(team()).steps.find(s => s.id === 'iterate').done && $('#pathBar').dataset.next !== 'iterate'); })());
+      ok('exit2 iterate after three experiments names the version pick', r.next === 'iterate' && r.mode === 'here' && r.txt === 'Wybierzcie wersję do wdrożenia' && r.hint.includes('wybierzcie w kroku 5 laboratorium wersję, którą wdrażacie'), JSON.stringify(r));
+      ok('exit2 English version-pick action', await p.evaluate(() => { S.lang = 'en'; render(); const s = [$('#pathNext').textContent.trim(), $('.pb-hint').textContent]; S.lang = 'pl'; render(); return s[0] === 'Pick the version to deploy' && /pick in lab step 5 the version you deploy/.test(s[1]); }));
+      await p.locator('#cmPickView [data-cm-pick]').last().click();
+      ok('exit2 the pick completes step 7; the final test is not in the lab', await p.evaluate(() => pathState(team()).steps.find(s => s.id === 'iterate').done && !document.querySelector('[data-reveal=complaints]')));
       // Step 6 on its own page: with a run on screen Next saves it; without one it leads to the run button (a paid run is never pressed).
       await p.evaluate(`(()=>{ (${prepC})({ n: 0 }); save(); render(); })()`);
       ok('exit2 step 6 with a run on screen: the action is the save', await p.$eval('#pathBar', e => e.dataset.next) === 'build' && await p.$eval('#pathNext', e => e.textContent.trim()) === 'Zapiszcie wynik w dzienniku');
@@ -1074,40 +1074,12 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.click('#pathNext'); await p.waitForTimeout(50);
       ok('exit2 the run action only focuses the run button', await p.evaluate(() => document.activeElement.id === 'cRun' && !AIS.run && lab().compl.runs.length === 0));
       await p.close(); }
-    // 3: the gate message says what is missing, also inline next to the button.
-    { const p = await fresh('#/lab/complaints');
-      const st = () => p.evaluate(() => ({ r: $('#toast').dataset.reason, t: $('#toast').textContent, g: ($('#gateMsg') || {}).textContent || '', live: ($('#gateMsg') || { getAttribute: () => '' }).getAttribute('aria-live'), d: ($('#rv').getAttribute('aria-describedby') || '').split(' ').includes('gateMsg') }));
-      await p.click('#rv'); const a = await st();
-      ok('exit2 gate: no saved experiment -> the full sentence, inline and in the toast', a.r === 'experiment' && a.g === await p.evaluate(() => GATE_MSG()) && a.t.includes(a.g) && a.live === 'polite' && a.d && !/odniesieni|uzasadni/.test(a.g), JSON.stringify(a));
-      ok('exit2 no page errors (3)', !p.errs.length, p.errs.join('|'));
-      await p.close(); }
-    // 4: the revealed result is not lost; views and passed challenges in the report.
-    { const p = await fresh('#/lab/complaints');
-      await p.evaluate(`(${prepC})(); save(); render();`);
-      ok('exit2 no save hint before the reveal', await p.evaluate(() => { const h = $('#testSaveHint'); return !h || h.hidden; }));
-      ok('exit2 no challenge line when none passed', await p.evaluate(() => !/Zaliczone wyzwania/.test(reportMD() + reportHTML())));
-      await p.click('#rv');
-      await selRun(p, 'rt');
-      ok('exit2 revealed: the save hint sits by the save bar', await p.evaluate(() => { const h = $('#testSaveHint'); return !!h && !h.hidden && h.textContent.includes('Zapiszcie ten wynik w dzienniku – wtedy trafi do raportu jako ocena końcowa.'); }));
-      ok('exit2 revealed: the note is not required for this save', await p.$eval('#expNote', e => e.dataset.noteRequired === 'false'));
-      const md = await p.evaluate(() => reportMD());
-      ok('exit2 revealed, unsaved: the report says so plainly', md.includes('Zespół odsłonił test końcowy, ale nie zapisał jego wyniku.') && !md.includes('nie był jeszcze oceniony'), (md.match(/Najlepszy wynik.*\n.*\n/) || [''])[0]);
-      ok('exit2 report states the number of test views', md.includes('- **Test końcowy:** odsłonięty 1×') && (await p.evaluate(() => reportHTML())).includes('<dt>Test końcowy</dt><dd>odsłonięty 1×'), (md.match(/Test końcowy[^\n]*/) || [''])[0]);
-      await p.click('#sv'); await p.waitForTimeout(50);
-      const af = await p.evaluate(() => { const l = team().log[team().log.length - 1]; return { n: team().log.length, saved: testSaved(l), md: reportMD() }; });
-      ok('exit2 saved while revealed, without a note: stored and marked', af.n === 4 && af.saved, JSON.stringify({ n: af.n, saved: af.saved }));
-      ok('exit2 after the save the unsaved sentence is gone', !af.md.includes('nie zapisał wyniku końcowego'));
-      await p.evaluate(() => { team().challenges.compl_mixed = 'done'; save(); });
-      ok('exit2 a passed challenge is in both reports', await p.evaluate(() => reportMD().includes('Zaliczone wyzwania: Zgłoszenia mieszane') && reportHTML().includes('Zaliczone wyzwania: Zgłoszenia mieszane')));
-      await p.evaluate(() => { const t = team(); t.log.pop(); save(); go('deliver'); });
-      ok('exit2 report view summary: views and the unsaved sentence', await p.evaluate(() => { const s = $('#delivSummary').textContent; return s.includes('Test końcowy') && s.includes('odsłonięty 1×') && s.includes('Zespół odsłonił test końcowy, ale nie zapisał jego wyniku.'); }));
-      ok('exit2 no page errors (4)', !p.errs.length, p.errs.join('|'));
-      await p.close(); }
+    // 3 and 4 (the reveal gate and the revealed test in the lab) are on vision and rag; complaints runs its final test in Wyniki (cmflow).
     // 5: back to the workshop returns where the participant came from.
     { const p = await fresh('#/lab/complaints');
       await p.evaluate(`(()=>{ (${prepC})(); lab().compl.testViews = 1; team().log.push({ id: 'ct', ts: '', track: 'complaints', note: '', testViews: 1, res: { test: .6, primary: { m: 'x', v: .6, test: true } } }); save(); render(); })()`);
-      ok('exit2 the next step is not the lab', await p.evaluate(() => pathState(team()).next.id) === 'risk');
-      await p.click('#inboxForm'); await p.waitForSelector('#backToWs');
+      ok('exit2 the next step is not the lab', await p.evaluate(() => { lab().compl.pick = 'ce3'; save(); render(); return pathState(team()).next.id; }) === 'risk');
+      await p.evaluate(() => { document.querySelector('#cmInboxBox').open = true; }); await p.click('#inboxForm'); await p.waitForSelector('#backToWs');
       await p.click('#backToWs'); ok('exit2 lab -> contact -> back: the lab', await p.evaluate(() => location.hash) === '#/lab/complaints');
       await p.evaluate(() => { S.teams[S.team] = defaultTeam(); team().onboardedAt = 'x'; save(); go('home'); });
       await p.click('#pathNext'); ok('exit2 the path leads to the news', await p.evaluate(() => location.hash) === '#/rybex/news');
@@ -1159,7 +1131,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await u.close(); }
     // 10 + 11 + 12.
     { const p = await fresh('#/lab/complaints');
-      ok('exit2 demos badge follows the track', await p.evaluate(() => { const t = defaultTeam(); t.track = 'complaints'; qz(t, 'life', 'split', 'metr'); const a = earnedBadges(t).includes('quizzes'); qz(t, 'tok'); const b = earnedBadges(t).includes('quizzes'); const u = defaultTeam(); qz(u, 'life', 'split', 'metr', 'tok'); return !a && b && !earnedBadges(u).includes('quizzes'); }));
+      ok('exit2 demos badge follows the track', await p.evaluate(() => { const t = defaultTeam(); t.track = 'complaints'; qz(t, 'life', 'split', 'metr'); const a = earnedBadges(t).includes('quizzes'); qz(t, 'tok', 'rag'); const b = earnedBadges(t).includes('quizzes'); const u = defaultTeam(); qz(u, 'life', 'split', 'metr', 'tok'); return !a && b && !earnedBadges(u).includes('quizzes'); }));
       ok('exit2 challenge heading for every track', await p.evaluate(() => Object.keys(CHALLENGES()).every(k => { S.teams[S.team].track = k; go('lab', k); const b = $('#challengeSlot .challenge'); return !!b && b.querySelector('.ch-k').textContent.trim() === 'Wyzwanie: sprawdźcie granice systemu' && b.querySelector('.ch-t').textContent === CHALLENGES()[k].title && !/zepsuj/i.test(b.textContent); })));
       ok('exit2 English challenge heading', await p.evaluate(() => { S.lang = 'en'; render(); const s = $('#challengeSlot .ch-k').textContent.trim(); S.lang = 'pl'; render(); return s === "Challenge: find the system's limits"; }));
       await p.evaluate(() => { S.teams[S.team] = defaultTeam(); save(); go('rybex', 'intranet'); });
@@ -1169,25 +1141,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('exit2 no page errors (10-12)', !p.errs.length, p.errs.join('|'));
       await p.close(); }
     // Review round 1.
-    // 1: the note is waived only for the first final-result save (test revealed, enough experiments, no such entry yet).
-    { const p = await fresh('#/lab/complaints');
-      const nExp = () => p.evaluate(() => expOf(team(), 'complaints'));
-      await p.evaluate(`(()=>{ (${prepC})({ n: 1 }); save(); render(); })()`);
-      await p.click('#rv');
-      ok('exit2r reveal right after the first saved experiment (gate satisfied, no trainer)', await p.evaluate(() => !S.trainer && lab().compl.revealed && expOf(team(), 'complaints') === 1));
-      await selRun(p, 'rt'); await p.click('#sv');
-      await addRun(p, 'rt2', .7); await p.fill('#expNote', ''); await p.click('#sv');
-      ok('exit2r revealed early: the third save without a note is held', await nExp() === 2 && await p.$eval('#expNote', e => e.dataset.noteRequired === 'true' && e.getAttribute('aria-invalid') === 'true'));
-      await p.close(); }
-    { const p = await fresh('#/lab/complaints');
-      const nExp = () => p.evaluate(() => expOf(team(), 'complaints'));
-      await p.evaluate(`(()=>{ (${prepC})(); save(); render(); })()`);
-      await p.click('#rv'); await selRun(p, 'rt'); await p.fill('#expNote', ''); await p.click('#sv');
-      ok('exit2r three experiments, reveal, save without a note: the final result is saved', await nExp() === 4 && await p.evaluate(() => testSaved(team().log[team().log.length - 1])));
-      await addRun(p, 'rt2', .7); await p.fill('#expNote', ''); await p.click('#sv');
-      ok('exit2r a second save while still revealed without a note is held', await nExp() === 4 && await p.$eval('#expNote', e => e.dataset.noteRequired === 'true'));
-      ok('exit2r no page errors (note waiver)', !p.errs.length, p.errs.join('|'));
-      await p.close(); }
+    // 1: the note waiver on the first final-result save lives on the tracks that still reveal their test in the lab (vision, rag).
     // 2: the human-check warning follows the track.
     { const p = await fresh('#/arch');
       await seed(p, () => { const t = team(); t.track = 'complaints'; t.arch.sel = {}; t.arch.decisions = { stopAuthority: 'system' }; });
@@ -1202,7 +1156,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // 3: leaving the example does not overwrite where the site was entered from.
     { const p = await fresh('#/lab/complaints');
       await p.evaluate(`(()=>{ (${prepC})(); lab().compl.testViews = 1; save(); render(); })()`);
-      await p.click('#inboxForm'); await p.waitForSelector('#backToWs');
+      await p.evaluate(() => { document.querySelector('#cmInboxBox').open = true; }); await p.click('#inboxForm'); await p.waitForSelector('#backToWs');
       await p.evaluate(() => enterExample()); await p.click('#exampleExit');
       ok('exit2r back on the site after the example', await p.evaluate(() => location.hash) === '#/rybex/contact');
       await p.click('#backToWs'); ok('exit2r back still returns to the lab, not the report', await p.evaluate(() => location.hash) === '#/lab/complaints');
@@ -1217,18 +1171,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('exit2r2 no non-vision Polish hitl text talks about the line', await p.evaluate(() => { const t = team(), out = []; for (const k of ['complaints', 'rag', 'forecast', 'maint']) for (const a of ['system', 'operator']) { t.track = k; t.arch.decisions.stopAuthority = a; out.push(GO_LIVE_WARN_TXT(t, 'hitl')); } t.arch.decisions = {}; return out.every(x => !/lini/i.test(x)) && out.some(x => /zostaje przyjęty/.test(x)); }));
       await p.close(); }
     // The waiver needs a save that carries a test result: a tuning-set model run saved while revealed follows the normal rule.
-    { const p = await fresh('#/lab/complaints');
-      await p.evaluate(`(()=>{ (${prepC})(); const L = lab().compl, ids = Array.from({ length: 16 }, (_, i) => 21 + i), tids = Array.from({ length: 24 }, (_, i) => 37 + i);
-        L.revealed = true; L.testViews = 1;
-        L.runs = [{ id: 'r1', ts: '', ver: 'v1', model: 'm', shots: 5, set: 'dev16', n: 16, acc: .3, macro: .3, safety: 1, safetyFalse: 0, sum: aiSummary([]), ids, preds: ids.map(() => ({ c: 'other', h: false, r: '' })) },
-          { id: 'r2', ts: '', ver: 'v1', model: 'm', shots: 5, set: 'test', n: 24, acc: .4, macro: .4, safety: 1, safetyFalse: 0, sum: aiSummary([]), ids: tids, preds: tids.map(() => ({ c: 'other', h: false, r: '' })) }];
-        L.rsel = 'r1'; save(); render(); })()`);
-      await p.fill('#expNote', ''); await p.click('#sv');
-      ok('exit2r2 revealed, dev run selected, no note: held', await p.evaluate(() => expOf(team(), 'complaints')) === 3 && await p.$eval('#expNote', e => e.getAttribute('aria-invalid') === 'true'));
-      await p.evaluate(() => { lab().compl.rsel = 'r2'; save(); render(); }); await p.fill('#expNote', ''); await p.click('#sv');
-      ok('exit2r2 revealed, test run selected, no note: saved as the final result', await p.evaluate(() => expOf(team(), 'complaints') === 4 && testSaved(team().log[team().log.length - 1])));
-      ok('exit2r2 no page errors (model waiver)', !p.errs.length, p.errs.join('|'));
-      await p.close(); }
+    // The note waiver on a final-test save in the lab: vision and rag (complaints saves its final test at Wyniki, with the verdict and the note).
     // Packshots: no photo set on the site, alt, size, lazy, fallback, file://.
     { const p = await fresh('#/rybex/home');
       await p.evaluate(() => go('rybex', 'products'));
@@ -1352,7 +1295,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
         // Our own converted boxes keep their accent colour on the whole contour. The simulated Rybex website
         // (.rybex-frame / .sp-frame) is a mock company site and is exempt — its boxes are not probed here.
         go('lab', 'complaints'); const r = [tone('figure.persona', '--yellow'), tone('.recap', '--ink')];
-        go('demos', 'risk'); r.push(tone('#riskDemo [data-state=good] .fb', '--green-600'), tone('#riskDemo [data-state=other] .fb', '--yellow')); go('demos', 'life'); r.push(tone('.quiz [data-state=right] .qz-fb, .quiz [data-state=wrong] .qz-fb', document.querySelector('.quiz [data-state=right]') ? '--green-600' : '--red-600'));
+        go('demos', 'risk'); r.push(tone('#riskDemo [data-state=good] .fb', '--green-600'), tone('#riskDemo [data-state=other] .fb', '--yellow')); if (wizTrack(team().track)) { team().track = 'forecast'; go('demos', 'life'); answerQuiz('life', QUIZZES().life[0].id, 0); } else go('demos', 'life'); r.push(tone('.quiz [data-state=right] .qz-fb, .quiz [data-state=wrong] .qz-fb', document.querySelector('.quiz [data-state=right]') ? '--green-600' : '--red-600'));
         return r.every(x => x === true) || r.filter(x => x !== true).join(); }); ok('a11y converted boxes keep their accent colour on the whole contour', tr === true, String(tr));
       ok('a11y no page errors (contours)', !p.errs.length, p.errs.join('|')); await p.close(); }
     // 2. Sticky chrome: header, path bar, case bar and the lab jump bar sit flush.
@@ -1393,13 +1336,13 @@ ok('story site preview is a still picture with one working button', await p.$eva
     { const p = await fresh('#/home', '', { width: 1280, height: 800 }); const name = sel => p.evaluate(sel => { const e = document.querySelector(sel); if (!e) return 'missing'; const lb = e.labels && e.labels[0] ? e.labels[0].textContent : e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') || '').split(' ').map(i => document.getElementById(i)?.textContent || '').join(' '); return lb.trim(); }, sel); const miss = [];
       const chk = async (...sels) => { for (const s of sels) { const n = await name(s); if (!n || n === 'missing') miss.push(s + ':' + n); } };
       await chk('#onboardName'); await p.evaluate(() => go('brief')); await chk('#goal'); await p.evaluate(() => go('rybex', 'contact')); await chk('#rcProduct', '#rcCat', '#rcText');
-      await seed(p, () => { team().track = 'complaints'; }); await p.evaluate(() => go('lab', 'complaints')); await chk('#expNote', '#cPrompt', '#cVer');
+      await seed(p, () => { team().track = 'complaints'; }); await p.evaluate(() => go('lab', 'complaints')); await chk('#expNote', '#cPrompt', '#cmK');
       await p.evaluate(() => { go('lab', 'vision'); }); await chk('#visThr', '#visN', '#visRounds', '#visLook', '#expNote');
       await p.evaluate(() => go('demos', 'risk')); const rg = await p.$$eval('#riskDemo .rk-opts', e => e.length > 0 && e.every(g => g.getAttribute('role') === 'group' && (document.getElementById(g.getAttribute('aria-labelledby'))?.textContent || '').trim().length > 3));
       await p.evaluate(() => go('arch')); const gg = await p.$$eval('#goLive .gl-opts', e => e.length === 4 && e.every(g => g.getAttribute('role') === 'group' && (g.getAttribute('aria-label') || '').length > 3));
       ok('a11y form fields on the new screens are labelled', !miss.length, miss.join(' | ')); ok('a11y risk and go-live options are labelled groups', rg && gg, JSON.stringify([rg, gg]));
       // 4c. Quiz, risk and go-live feedback are polite live regions.
-      await p.evaluate(() => go('demos', 'split')); const q = await p.$$eval('.quiz .qz-fb', e => e.length > 0 && e.every(x => x.getAttribute('aria-live') === 'polite'));
+      await p.evaluate(() => { team().seen['demo.split'] = true; go('demos', 'split'); }); const q = await p.$$eval('.quiz .qz-fb', e => e.length > 0 && e.every(x => x.getAttribute('aria-live') === 'polite'));
       await p.evaluate(() => go('demos', 'risk')); const r = await p.$$eval('#riskDemo .fb', e => e.length === 5 && e.every(x => x.getAttribute('aria-live') === 'polite'));
       await p.evaluate(() => go('arch')); const g = await p.$$eval('#goLive .fb', e => e.length === 4 && e.every(x => x.getAttribute('aria-live') === 'polite'));
       ok('a11y quiz, risk and go-live feedback are aria-live polite', q && r && g, JSON.stringify([q, r, g]));
@@ -1459,7 +1402,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
         document.activeElement.blur(); return { n, bad }; };
       const NEW = '#pathBar button, #caseBar a, #teamBar button, #teamBar select, #teamBar input, #toast button, .quiz button, #riskDemo button, #riskDemo a, #goLive button, .challenge summary, .challenge button, #badges button, .rybex-frame a, .rybex-frame button, .rybex-frame input, .rybex-frame select, .rybex-frame textarea, #exampleBar button, #onboard button, #onboard input, #inbox button, #fcTrain, #mtTrain, #sv, #labLog button, #expNote, #goal, #langSeg button, #nav button';
       const p = await fresh('#/home', '', { width: 1280, height: 800 }); const bad = []; let n = 0; const chk = async tag => { await p.keyboard.press('Tab'); const r = await p.evaluate(ring, NEW); n += r.n; r.bad.forEach(b => bad.push(tag + ': ' + b)); };
-      await chk('home'); await seed(p, () => { team().onboardedAt = 'x'; team().track = 'complaints'; });
+      await chk('home'); await seed(p, () => { team().onboardedAt = 'x'; team().track = 'complaints'; team().seen['demo.split'] = true; });
       await p.evaluate(() => go('demos', 'split')); await p.click('.quiz [data-o="1"]'); await chk('quiz');
       await p.evaluate(() => go('demos', 'risk')); await p.click('#riskDemo [data-r="bias"] [data-o="1"]'); await chk('risk');
       await p.evaluate(() => go('arch')); await p.click('#goLive [data-d=runWhere] [data-o]'); await chk('go-live');
@@ -1532,7 +1475,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const r = await p.evaluate(() => { const t = team(), a = step7(t), lbl = NEXT_HERE('iterate'); t.lab.rag.pick = 'e2'; return { a, lbl, b: step7(t) }; });
       ok('final 1 rag: after three experiments step 7 asks for the version pick', r.a === 'pick' && r.lbl === 'Wybierzcie wersję do wdrożenia', JSON.stringify(r));
       await p.close(); });
-    await B(async () => { for (const [k, rv] of [['complaints', '#rv'], ['vision', '#visRv']]) {
+    // Complaints (a wizard track) no longer reveals its final test in the lab; vision still does.
+    await B(async () => { for (const [k, rv] of [['vision', '#visRv']]) {
       const p = await fresh('#/lab/' + k); await at7(p, k); if (k === 'vision') await visTrainNow(p);
       await tap(p, rv); let s = await st7(p);
       ok(`final 1 ${k}: reveal without saving keeps step 7 open`, s.next === 'iterate' && !s.done, JSON.stringify(s));
@@ -1547,16 +1491,9 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok(`final 1 ${k}: save while revealed completes step 7, next is risk`, s.done && s.next === 'risk', JSON.stringify(s));
       ok(`final 1 ${k}: no page errors`, !p.errs.length, p.errs.join('|')); await p.close();
     } });
-    await B(async () => { const p = await fresh('#/lab/complaints'); await at7(p, 'complaints');
-      await tap(p, '#rv'); await tap(p, '#rv'); let s = await st7(p);
-      ok('final 1 reveal then hide: re-reveal hint and action', s.next === 'iterate' && s.lbl === 'Odsłońcie test ponownie i zapiszcie wynik' && /nie zapisaliście wyniku testu/.test(s.hint) && /kolejne oglądanie testu/.test(s.hint), JSON.stringify(s));
-      await tap(p, '#pathNext'); ok('final 1 reveal then hide: Next focuses the reveal button', await p.evaluate(() => document.activeElement.id) === 'rv');
-      await p.evaluate(() => { go('lab', 'complaints'); const L = lab().compl; L.runs.push(mkComplRun('d1', 'dev')); L.rsel = 'd1'; save(); render(); }); await p.fill('#expNote', 'Nowe polecenie.', { timeout: 3000 }).catch(() => {}); await tap(p, '#sv'); s = await st7(p);
-      ok('final 1 a tuning save after a hidden view does not complete step 7', s.next === 'iterate' && !s.done, JSON.stringify(s));
-      await p.close(); });
-    await B(async () => { const p = await fresh('#/lab/complaints');
-      await p.evaluate(() => { const e = (id, x, tv) => ({ id, ts: '2026-11-10T10:00:00.000Z', track: 'complaints', cfg: { x }, res: { dev: .5, primary: { m: 'x', v: .5, base: .4, hi: true } }, note: 'n', testViews: tv });
-        S.teams[S.team] = normTeam({ name: 'Stary', onboardedAt: 'x', track: 'complaints', goal: 'g', seen: { data: true }, site: { newsRead: true }, lab: { compl: { testViews: 1, revealed: false } }, log: [{ ...e('b', 0, 0), cfg: { base: true }, base: true }, e('e1', 1, 0), e('e2', 2, 0), e('e3', 3, 1)] }); save(); render(); });
+    await B(async () => { const p = await fresh('#/home');
+      await p.evaluate(() => { const e = (id, x, tv) => ({ id, ts: '2026-11-10T10:00:00.000Z', track: 'vision', cfg: { x }, res: { val: { r: .5 }, primary: { m: 'x', v: .5, base: .4, hi: true } }, note: 'n', testViews: tv });
+        S.teams[S.team] = normTeam({ name: 'Stary', onboardedAt: 'x', track: 'vision', goal: 'g', seen: { data: true }, site: { newsRead: true }, lab: { vision: { testViews: 1, revealed: false } }, log: [{ ...e('b', 0, 0), base: false }, e('c', 1, 0), e('d', 2, 0), e('e', 3, 1)] }); save(); render(); });
       ok('final 1 old team file: entry saved after a view keeps step 7 done', await p.evaluate(() => pathState(team()).steps.find(s => s.id === 'iterate').done));
       await p.evaluate(() => { team().log.forEach(l => l.testViews = 0); });
       ok('final 1 old team file without such an entry: step 7 open', await p.evaluate(() => !pathState(team()).steps.find(s => s.id === 'iterate').done));
@@ -1582,7 +1519,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('final 2 report rows stay plain text', await p.evaluate(() => !JSON.stringify(goLiveReport()).includes('gloss') && !JSON.stringify(riskReport()).includes('gloss')));
       await p.evaluate(() => go('demos', 'split'));
       ok('final 2 split demo links the leakage term', !!(await p.$('#demo .gloss[data-term=leakage]')) && await nest() === 0);
-      await tap(p, '#demo .gloss[data-term=leakage]'); ok('final 2 clicking the term does not tick the leakage box', await p.evaluate(() => !document.querySelector('#lk').checked));
+      await tap(p, '#demo .gloss[data-term=leakage]'); ok('final 2 clicking the term does not tick the leakage box', await p.evaluate(() => !document.querySelector('#lk, #cbLk').checked));
       ok('final 2 no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // 3. The start page follows the path.
     await B(async () => { const p = await fresh('#/home');
@@ -1690,14 +1627,6 @@ ok('story site preview is a still picture with one working button', await p.$eva
         await new Promise(r => setTimeout(r, 50)); flushBadges(); return { team: S.team, toast: toastEl.textContent, q: badgeQ.length }; });
       ok('final 11 badge queue is cleared on a team switch', r.team === 2 && !r.toast.includes('ODZNAKA-ZESPOŁU-1') && r.q === 0, JSON.stringify(r));
       await p.close(); });
-    await B(async () => { const p = await fresh('#/lab/complaints');
-      await at7(p, 'complaints');
-      await p.evaluate(() => { const L = lab().compl, ids = Array.from({ length: 16 }, (_, i) => 21 + i), tids = Array.from({ length: 24 }, (_, i) => 37 + i), run = (id, set, ii) => ({ id, ts: '', ver: 'v1', model: 'deepseek', shots: 0, set, n: ii.length, failed: 0, acc: .5, macro: .5, safety: .5, safetyFalse: 0, sum: { model: 'deepseek', calls: ii.length, inTok: 1, outTok: 1, cost: 0, paid: 0, ms: 1, cached: 0 }, ids: ii, preds: ii.map(() => ({ c: 'other', h: false, r: '', bad: false })) });
-        L.revealed = true; L.testViews = 1; L.runs = [run('rd', 'dev16', ids), run('rt', 'test', tids)]; L.rsel = 'rt'; save(); render(); });
-      const req = () => p.$eval('#expNoteReq', e => e.textContent);
-      const a = await req(); await tap(p, '[data-run=rd]'); const b = await req(); await tap(p, '[data-run=rt]'); const c = await req();
-      ok('final 11 note marker follows the selected run while the test is revealed', a === '' && b === '(wymagane)' && c === '', JSON.stringify([a, b, c]));
-      ok('final 11 no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // 12. One label for the reveal control.
     await B(async () => { const p = await fresh('#/lab/vision'); await at7(p, 'vision');
       ok('final 12 vision reveal control', (await p.$eval('#visRv', e => e.textContent.trim())) === 'Odsłońcie test końcowy');
@@ -1713,11 +1642,11 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.evaluate(() => localStorage.setItem(STORE_KEY, JSON.stringify({ team: 1, teams: { 1: { name: '', track: null, log: [] } } })));
       await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
       ok('final r1 a stored version-2 slot without such an entry gets the marker', await p.evaluate(() => team().seen.testSave === true));
-      await at7(p, 'complaints'); await tap(p, '#rv'); await tap(p, '#rv');
-      await p.evaluate(() => { const L = lab().compl; L.runs.push(mkComplRun('d1', 'dev')); L.rsel = 'd1'; save(); render(); }); await p.fill('#expNote', 'Nowe polecenie.'); await tap(p, '#sv');
-      ok('final r1 that slot played as a new team: reveal, hide and a tuning save leave step 7 open', await p.evaluate(() => expCount('complaints') === 4 && !pathState(team()).steps.find(s => s.id === 'iterate').done));
-      const v = await p.evaluate(() => { const e = (id, tv) => ({ id, ts: '2026-11-10T10:00:00.000Z', track: 'complaints', cfg: { x: id }, res: { dev: .5, primary: { m: 'x', v: .5, base: .4, hi: true } }, note: 'n', testViews: tv });
-        const base = { onboardedAt: 'x', track: 'complaints', goal: 'g', site: { newsRead: true }, lab: { compl: { testViews: 1 } } };
+      await p.evaluate(() => go('lab', 'vision')); await visReady(p); await at7(p, 'vision'); await visTrainNow(p); await tap(p, '#visRv'); await tap(p, '#visRv');
+      await p.fill('#expNote', 'Nowe ustawienia.'); await tap(p, '#sv');
+      ok('final r1 that slot played as a new team: reveal, hide and a tuning save leave step 7 open', await p.evaluate(() => expCount('vision') === 4 && !pathState(team()).steps.find(s => s.id === 'iterate').done));
+      const v = await p.evaluate(() => { const e = (id, tv) => ({ id, ts: '2026-11-10T10:00:00.000Z', track: 'vision', cfg: { x: id }, res: { dev: .5, primary: { m: 'x', v: .5, base: .4, hi: true } }, note: 'n', testViews: tv });
+        const base = { onboardedAt: 'x', track: 'vision', goal: 'g', site: { newsRead: true }, lab: { vision: { testViews: 1 } } };
         const a = normTeam({ ...base, log: [e('a', 0), e('b', 0), e('c', 1)] }), b = normTeam({ ...base, log: [e('a', 0), e('b', 0), e('c', 0)] });
         const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['k' + i, true])), c = normTeam({ ...base, seen: { ...many, testSave: true }, log: [e('c', 1)] });
         return { a: !a.seen.testSave && pathState(a).steps.find(s => s.id === 'iterate').done, b: b.seen.testSave === true, c: c.seen.testSave === true }; });
@@ -1726,16 +1655,6 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('final r1 the seen key cap never drops the marker', v.c, JSON.stringify(v));
       await p.close(); });
     // R2. Model views: a revealed test with a tuning run selected asks to run the model on the test set first.
-    await B(async () => { const p = await fresh('#/lab/complaints'); await at7(p, 'complaints');
-      await p.evaluate(() => { S.ai.code = 'test-code'; const L = lab().compl, ids = Array.from({ length: 16 }, (_, i) => 21 + i), tids = Array.from({ length: 24 }, (_, i) => 37 + i), run = (id, set, ii) => ({ id, ts: '', ver: 'v1', model: 'deepseek', shots: 0, set, n: ii.length, failed: 0, acc: .5, macro: .5, safety: .5, safetyFalse: 0, sum: { model: 'deepseek', calls: ii.length, inTok: 1, outTok: 1, cost: 0, paid: 0, ms: 1, cached: 0 }, ids: ii, preds: ii.map(() => ({ c: 'other', h: false, r: '', bad: false })) });
-        L.revealed = true; L.testViews = 1; L.runs = [run('rd', 'dev16', ids)]; L.rsel = 'rd'; L.__run = run; save(); render(); });
-      let s = await st7(p);
-      ok('final r2 complaints model view, dev run selected: bar asks to run the model on the test set', s.next === 'iterate' && s.lbl === 'Uruchomcie model na teście końcowym' && s.hint.includes('uruchomcie model na teście końcowym, a potem zapiszcie wynik'), JSON.stringify(s));
-      await tap(p, '#pathNext'); ok('final r2 complaints: Next focuses the run button', await p.evaluate(() => document.activeElement.id) === 'cRun');
-      await p.evaluate(() => { const L = lab().compl; L.runs.push(L.__run('rt', 'test', Array.from({ length: 24 }, (_, i) => 37 + i))); delete L.__run; L.rsel = 'rt'; save(); render(); });
-      s = await st7(p); ok('final r2 complaints: with the test run selected the bar asks to save', s.lbl === 'Zapiszcie wynik testu', JSON.stringify(s));
-      await tap(p, '#sv'); s = await st7(p); ok('final r2 complaints: saving the test run completes step 7', s.done && s.next === 'risk', JSON.stringify(s));
-      ok('final r2 complaints no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // Vision, test revealed but no model trained on the current settings (a restored older state): the bar asks for the training, Next starts it, then the test result waits to be saved.
     await B(async () => { const p = await fresh('#/lab/vision'); await visReady(p); await at7(p, 'vision');
       await p.evaluate(() => { const L = lab().vision; L.revealed = true; L.testViews = 1; L.fit = null; save(); render(); });
@@ -1770,16 +1689,6 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('final r5 after a reload the answer is still labelled as recorded', await p.evaluate(() => /nagrana odpowiedź/.test(document.querySelector('#proto').textContent) && !/z pamięci podręcznej/.test(document.querySelector('#proto').textContent)));
       await p.close(); });
     // R6. The bar follows model runs and run picks without a full redraw (mock Worker, class code test-code).
-    await B(async () => { const p = await fresh('#/lab/complaints'); await at7(p, 'complaints');
-      await p.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; const L = lab().compl, ids = Array.from({ length: 16 }, (_, i) => 21 + i);
-        L.revealed = true; L.testViews = 1; L.runs = [{ id: 'rd', ts: '', ver: 'v1', model: 'deepseek', shots: 0, set: 'dev16', n: 16, failed: 0, acc: .5, macro: .5, safety: .5, safetyFalse: 0, sum: { model: 'deepseek', calls: 16, inTok: 1, outTok: 1, cost: 0, paid: 0, ms: 1, cached: 0 }, ids, preds: ids.map(() => ({ c: 'other', h: false, r: '', bad: false })) }]; L.rsel = 'rd'; save(); render(); });
-      const lbl = () => p.$eval('#pathNext .pb-lbl', e => e.textContent);
-      const a = await lbl(); await tap(p, '#cRun');
-      await p.waitForFunction(() => lab().compl.runs.length === 2 && document.querySelector('#cRes').dataset.aiRun !== 'running' && !AIS.run, null, { timeout: 30000 });
-      const b = await lbl(), tid = await p.evaluate(() => lab().compl.runs[1].id);
-      await tap(p, '#main [data-run=rd]'); const c = await lbl(); await tap(p, `#main [data-run="${tid}"]`); const d = await lbl();
-      ok('final r6 complaints: the bar follows the test run, the dev pick and the test pick', a === 'Uruchomcie model na teście końcowym' && b === 'Zapiszcie wynik testu' && c === 'Uruchomcie model na teście końcowym' && d === 'Zapiszcie wynik testu', JSON.stringify([a, b, c, d]));
-      ok('final r6 complaints no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // Vision has no run history: the bar follows the training, the reveal and the hide.
     await B(async () => { const p = await fresh('#/lab/vision'); await visReady(p); await at7(p, 'vision');
       const lbl = () => p.$eval('#pathNext .pb-lbl', e => e.textContent);
@@ -1790,15 +1699,13 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('final r6 vision no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // R7. A bar redraw keeps keyboard focus where it was (mock Worker run ending under the participant's focus).
     await B(async () => { const p = await fresh('#/lab/complaints'); await at7(p, 'complaints');
-      await p.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; const L = lab().compl, ids = Array.from({ length: 16 }, (_, i) => 21 + i);
-        L.revealed = true; L.testViews = 1; L.runs = [{ id: 'rd', ts: '', ver: 'v1', model: 'deepseek', shots: 0, set: 'dev16', n: 16, failed: 0, acc: .5, macro: .5, safety: .5, safetyFalse: 0, sum: { model: 'deepseek', calls: 16, inTok: 1, outTok: 1, cost: 0, paid: 0, ms: 1, cached: 0 }, ids, preds: ids.map(() => ({ c: 'other', h: false, r: '', bad: false })) }]; L.rsel = 'rd'; save(); render(); });
+      await p.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; const L = lab().compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; save(); render(); });
       const runEnds = n => p.waitForFunction(n => lab().compl.runs.length === n && !AIS.run && document.querySelector('#cRes').dataset.aiRun !== 'running', n, { timeout: 30000 });
-      await p.focus('#pathNext'); await p.evaluate(() => document.querySelector('#cRun').click()); await runEnds(2);
+      await p.focus('#pathNext'); await p.evaluate(() => document.querySelector('#cRun').click()); await runEnds(1);
       const a = await p.evaluate(() => ({ id: document.activeElement.id, lbl: document.querySelector('#pathNext .pb-lbl').textContent }));
-      ok('final r7 focus on Next during a run stays on Next when the run ends', a.id === 'pathNext' && a.lbl === 'Zapiszcie wynik testu', JSON.stringify(a));
-      await tap(p, '#main [data-run=rd]'); await p.focus('#expNote'); await p.evaluate(() => document.querySelector('#cRun').click()); await runEnds(3);
+      ok('final r7 focus on Next during a run stays on Next when the run ends', a.id === 'pathNext' && a.lbl === 'Wybierzcie wersję do wdrożenia', JSON.stringify(a));
+      await p.focus('#expNote'); await p.evaluate(() => { lab().compl.k = 2; save(); document.querySelector('#cRun').click(); }); await runEnds(2);
       ok('final r7 focus on the note during a run stays on the note', await p.evaluate(() => document.activeElement.id) === 'expNote');
-      await tap(p, '#pathNext'); ok('final r7 Next in the save state saves the test result in one click', await p.evaluate(() => expCount('complaints') === 4 && pathState(team()).steps.find(s => s.id === 'iterate').done), await p.evaluate(() => document.activeElement.id + ' ' + expCount('complaints')));
       ok('final r7 no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
   }
   // ─── Fresh review (code review + usability audit of the finished branch) ───
@@ -1838,7 +1745,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // 5. Example preview: no model run can start; the example error is final.
     { const p = await fresh('#/home'); await p.click('#showExample');
       await p.evaluate(() => { go('lab', 'complaints'); render(); });
-      ok('fresh example preview disables the learning curve', await p.$eval('#cCurve', e => e.disabled) && await p.evaluate(() => AI_FATAL.has('example')));
+      ok('fresh example preview disables the model run', await p.$eval('#cRun', e => e.disabled) && await p.evaluate(() => AI_FATAL.has('example')));
       ok('fresh example case bar names the example task', /Zadanie przykładu/.test(await p.$eval('#caseBar', e => e.textContent)));
       await p.close(); }
     // 6. The onboarding card survives a language switch after the name was typed; starting unnamed says where to name the team.
@@ -2143,28 +2050,29 @@ ok('story site preview is a still picture with one working button', await p.$eva
   // ─── Simplify round 2 (two lay participants, complaints and knowledge-assistant tracks, 2026-11-15) ───
   if (run('simplify2')) {
     // 1. One vocabulary: "zestaw ćwiczeniowy" and "test końcowy" in the lab, the saved experiments and the glossary.
+    // Complaints is a wizard track: the practice set is complaints 21–36, the final test runs on the deployed version (Wyniki).
     const c = await fresh('#/lab/complaints');
-    await seed(c, () => { const t = team(); t.track = 'complaints'; t.goal = 'Nic o zepsutej puszce nie ginie.'; });
+    await seed(c, () => { const t = team(); t.track = 'complaints'; t.goal = 'Nic o zepsutej puszce nie ginie.'; t.cmFolders = ['cs09', 'cs10', 'qual']; const L = t.lab.compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; });
     await c.evaluate(() => go('lab', 'complaints'));
-    await seed(c, () => { const L = lab().compl; L.runs = [mkComplRun('s1', 'dev', { acc: .75, safety: 5 / 9 })]; L.rsel = 's1'; });
-    const v1 = await c.evaluate(() => ({ t: $('#main').textContent, set: $('#cSetName').textContent, rv: $('#rv').textContent.trim(), gl: GLOSS().dev.d, gt: GLOSS()['test-set'].d }));
-    ok('simplify2 vocab complaints lab: practice set and final test only', v1.set.startsWith('zestaw ćwiczeniowy') && v1.rv === 'Odsłońcie test końcowy' && !/deweloper|strojeni|kontroln|\(dev\)/.test(v1.t) && /zestawie ćwiczeniowym/.test(v1.t), v1.t.match(/.{0,40}(deweloper|strojeni|kontroln|\(dev\)).{0,40}/)?.[0]);
+    await seed(c, () => { const L = lab().compl; L.runs = [{ ...mkComplRun('s1', 'dev16', { acc: .75, safety: .5 }), sig: cmSig(L) }]; L.rsel = 's1'; });
+    const v1 = await c.evaluate(() => ({ t: $('#main').textContent, gl: GLOSS().dev.d, gt: GLOSS()['test-set'].d }));
+    ok('simplify2 vocab complaints lab: practice set only, no reveal in the lab', !/deweloper|strojeni|kontroln|\(dev\)/.test(v1.t) && /zestawie ćwiczeniowym/.test(v1.t) && !(await c.$('#rv')), v1.t.match(/.{0,40}(deweloper|strojeni|kontroln).{0,40}/));
     ok('simplify2 vocab glossary explains both parts once', /^Zestaw ćwiczeniowy/.test(v1.gl) && /^Test końcowy/.test(v1.gt));
     // 6. Complaints in her language: Polish columns, no "etykieta" for categories, no keyword fields.
     const c6 = await c.evaluate(() => ({ h: [...$$('#cList th')].map(x => x.textContent), kw: !!document.querySelector('[id^=kw_], #kwSafety, #cStemHint, #cOtherHint, #cMethod, #cStats'), lbl: CAT.label[0], g: $('#cGuide summary').textContent }));
-    ok('simplify2 complaints lab columns and category names; the keyword rules are gone', c6.h.join('|') === '#|Treść (PL)|Prawdziwa kategoria|Odpowiedź modelu' && !c6.kw && c6.lbl === 'Etykieta i oznaczenia' && !/etykiet/i.test(c6.g), JSON.stringify(c6));
-    ok('simplify2 model prompt still sends the category ids', await c.evaluate(async () => /damage \(uszkodzenie puszki\), label \(etykieta lub kod partii\)/.test(lab().compl.draft || '') || /damage \(uszkodzenie puszki\)/.test(await (await fetch('js/lab-complaints.js')).text())));
-    // 2. Plain result: a model run with 5 of 9 dangerous complaints shows them beside the categories, in the list and in the report.
+    ok('simplify2 complaints lab columns and category names; the keyword rules are gone', c6.h.join('|') === '#|Treść po anonimizacji|Prawdziwa kategoria|Odpowiedź modelu' && !c6.kw && c6.lbl === 'Etykieta i oznaczenia' && !/etykiet/i.test(c6.g), JSON.stringify(c6));
+    ok('simplify2 model prompt still sends the category ids', await c.evaluate(() => /damage \(uszkodzenie puszki\), label \(etykieta lub kod partii\)/.test(lab().compl.draft || '')));
+    // 2. Plain result: a model run with 2 of 4 dangerous complaints shows them beside the categories, in the list and in the report.
     await c.click('#sv');
     const c2 = await c.evaluate(() => ({ list: $('#labLog').textContent, fin: $('#labFinal').hidden, best: reportFacts().bestTxt }));
-    ok('simplify2 complaints list of saved experiments shows dangerous complaints beside categories', /zestaw ćwiczeniowy: kategorie 27 z 36 · groźne 5 z 9/.test(c2.list) && /prompt v1, 0 przykładów/.test(c2.list), c2.list);
-    ok('simplify2 complaints result in plain counts before the test, on its own', c2.fin && /^Zestaw ćwiczeniowy: kategorie 27 z 36 · groźne 5 z 9\. Test końcowy nie był jeszcze odsłonięty/.test(c2.best) && !/odniesieni|pobi|Dopiero teraz/.test(c2.best), c2.best);
-    // Final test: the lab line and the report say it in counts.
-    await c.click('#rv'); await c.evaluate(() => { const L = lab().compl; L.runs.push(mkComplRun('s2', 'test', { acc: 17 / 24, safety: 1 })); L.rsel = 's2'; save(); render(); });
-    await c.fill('#expNote', 'Model łapie wszystkie groźne zgłoszenia.'); await c.click('#sv');
-    const c3 = await c.evaluate(() => ({ fin: $('#labFinal').hidden ? '' : $('#labFinal').textContent, final: $('#labFinal').dataset.final, best: reportFacts().bestTxt, rep: reportHTML(), md: reportMD(), mark: !!$('#labLog li[data-final=true] .edu-chip') }));
-    ok('simplify2 complaints after the test: the final result is shown in the lab, in counts', c3.final === 'true' && /Test końcowy zrobiony\./.test(c3.fin) && /Test końcowy: kategorie 17 z 24 · groźne 6 z 6\./.test(c3.fin) && /Do raportu idzie ten wynik\./.test(c3.fin) && c3.mark && !/odniesieni|Dopiero teraz/.test(c3.fin), c3.fin);
-    ok('simplify2 report headline in counts, criterion without instruction', /^Test końcowy: kategorie 17 z 24 · groźne 6 z 6/.test(c3.best) && /<dt>Kryterium sukcesu<\/dt><dd>Nic o zepsutej puszce nie ginie\.<\/dd><dt>Wynik końcowy<\/dt>/.test(c3.rep) && /\*\*Kryterium sukcesu:\*\* Nic o zepsutej puszce nie ginie\.\n- \*\*Wynik końcowy:\*\* Test końcowy: kategorie 17 z 24/.test(c3.md) && !/porównajcie z wynikiem/.test(c3.rep + c3.md), JSON.stringify({ crit: (c3.rep.match(/Kryterium sukcesu[^<]{0,70}/) || [''])[0], best: c3.best }));
+    ok('simplify2 complaints list of saved experiments shows dangerous complaints beside categories', /zestaw ćwiczeniowy: kategorie 12 z 16 · groźne 2 z 4/.test(c2.list) && /przykłady w poleceniu: 0/.test(c2.list), c2.list);
+    ok('simplify2 complaints result in plain counts before the test, on its own', c2.fin && /^Zestaw ćwiczeniowy: kategorie 12 z 16 · groźne 2 z 4\./.test(c2.best) && !/odniesieni|pobi|Dopiero teraz/.test(c2.best), c2.best);
+    // Final test (saved at Wyniki as cmTestBind does): the lab line and the report say it in counts.
+    await c.evaluate(() => { const t = team(), L = t.lab.compl, pk = cmLabRuns(t)[0]; L.pick = pk.id; L.revealed = true; L.testViews = 1;
+      t.log.push({ id: 'cf', ts: '', track: 'complaints', cfg: { ...pk.cfg, set: 'test' }, res: { acc: 17 / 24, macro: .7, safety: 1, safetyFalse: 0, ok: 17, n: 24, hit: 6, hzN: 6, test: 17 / 24, deploy: true, primary: { m: 'trafność kategorii (test końcowy)', v: 17 / 24, hi: true, test: true } }, note: 'Model łapie wszystkie groźne zgłoszenia.', testViews: 1 }); save(); render(); });
+    const c3 = await c.evaluate(() => ({ fin: $('#labFinal').hidden ? '' : $('#labFinal').textContent, final: $('#labFinal').dataset.final, best: reportFacts().bestTxt, rep: reportHTML(), md: reportMD() }));
+    ok('simplify2 complaints after the test: the final result is shown in the lab, in counts', c3.final === 'true' && /Test końcowy zrobiony\./.test(c3.fin) && /Test końcowy: kategorie 17 z 24 · groźne 6 z 6\./.test(c3.fin), c3.fin);
+    ok('simplify2 report headline in counts, criterion without instruction', /^Test końcowy: kategorie 17 z 24 · groźne 6 z 6/.test(c3.best) && /<dt>Kryterium sukcesu<\/dt><dd>Nic o zepsutej puszce nie ginie\.<\/dd>/.test(c3.rep), c3.best);
     ok('simplify2 report: no baseline, method choice or justification anywhere', !/odniesieni|baseline|Wybór metody|Uzasadnienie wyboru/i.test(c3.rep + c3.md));
     // 7b. A diagram built from the complaints components (no template any more) has the language model; no warning about a diagram that contradicts a chosen method.
     await c.evaluate(() => { team().arch.sel = Object.fromEntries(PRESET.complaints.map(k => [k, true])); save(); go('arch'); });
@@ -2365,6 +2273,102 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('nocompare: the removed functions are gone', await p.evaluate(() => ['renderCompare', 'renderBaseBanner', 'baseRun', 'showBase', 'hasBaseline', 'BASE_DEF', 'BASE_NAME', 'unchangedRun', 'chosenMode', 'revealSwitch'].filter(n => typeof window[n] !== 'undefined' || (() => { try { return typeof (0, eval)(n) !== 'undefined'; } catch (e) { return false; } })())).then(a => a.join()) === '');
     ok('nocompare no page errors', !p.errs.length, p.errs.join('|')); await p.close(); }
   // A version-3 team file from before the guided labs: baseline entries, a method decision, labs left on the rules view.
+  // ─── Complaints as a wizard track (rybex-lab): a fresh team walks the whole path through the mock Worker ───
+  // Data audit of the company drive, the Proces demos (lock, verdicts), the lab (example pool read before use, traps,
+  // anonymisation, request preview, three experiments, version pick), Wdrożenie (the inbox) and the final test in Wyniki.
+  if (run('cmflow')) { const p = await fresh('#/home');
+    const quiz = async k => { const qs = await p.evaluate(k => QUIZZES()[k].map(x => [x.id, x.answer]), k); for (const [id, a] of qs) await p.click(`#quiz [data-q="${id}"] [data-o="${a}"]`); };
+    const range = (sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+    await seed(p, () => { const t = team(); t.name = 'Reklamacje'; t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'complaints'; t.goal = 'System trafia 14 z 16 kategorii i nie przeocza zagrożeń.'; });
+    ok('cmflow complaints is a wizard track with the Wdrożenie menu entry', await p.evaluate(() => wizTrack('complaints') && navList().some(n => n[0] === 'golive')));
+    // Data: the company drive; the check counts without naming the right folders.
+    await p.evaluate(() => go('data'));
+    ok('cmflow data: the complaints drive with exports, CRM, newsletter, HR and backups, no type labels', await p.evaluate(() => document.querySelectorAll('#cmTree [data-cm-folder]').length === CM_FOLDERS.length && /crm_klienci_2026/.test(document.querySelector('#cmTree').textContent) && !document.querySelector('#cmTree .task-chip')));
+    await p.check('[data-cm-folder="crm"]'); await p.check('[data-cm-folder="cs09"]'); await p.click('#dataCheck');
+    ok('cmflow data: a wrong choice is not accepted and the indicators say why', await p.evaluate(() => !team().dataOk && /1\/3/.test(document.querySelector('#dataFb').textContent)));
+    await p.uncheck('[data-cm-folder="crm"]'); await p.check('[data-cm-folder="cs10"]'); await p.check('[data-cm-folder="qual"]'); await p.click('#dataCheck');
+    ok('cmflow data: both exports and the guide, nothing else -> done', await p.evaluate(() => team().dataOk && pathState(team()).steps.find(s => s.id === 'data').done));
+    await p.click('[data-cmf="p:sep"]'); ok('cmflow data: an export shows the raw tickets with the customers\' personal data', /@poczta\.pl|tel\. \d/.test(await p.$eval('#viewer', e => e.textContent)));
+    // Proces: complaints demos, questions locked until the demo is done.
+    await p.evaluate(() => go('demos', 'tok'));
+    ok('cmflow tok: questions locked until the three tasks are done', !!(await p.$('#quiz .quiz-locked')) && !!(await p.$('#cmTt')));
+    await p.fill('#cmTt', 'Puszka śmierdzi, proszę o zwrot.'); await range('#cmTk', 6); await p.fill('#cmDay', '150');
+    ok('cmflow tok: cost = tickets a day × days, examples cost on every ticket', /150 zgłoszeń dziennie × 30 dni = 4[\s ]?500 wywołań/.test(await p.$eval('#cmCallsWhy', e => e.textContent)) && /6 × przykład/.test(await p.$eval('#cmTkSplit', e => e.textContent)), await p.$eval('#cmCallsWhy', e => e.textContent));
+    await quiz('tok');
+    await p.evaluate(() => go('demos', 'rag'));
+    ok('cmflow puzzle: the process blocks, three that do not belong, no RAG leftovers', await p.$$eval('#cpPool .rp-b', e => e.length) === 9 && !/Jak działa RAG|baza wiedzy asystenta/.test(await p.$eval('#demo', e => e.textContent)));
+    await p.click('#cpCheck'); ok('cmflow puzzle: reveal only after two checks', await p.$eval('#cpReveal', e => e.hidden));
+    await p.click('#cpCheck'); await p.click('#cpReveal');
+    ok('cmflow puzzle: the correct process and the figure', await p.evaluate(() => !!document.querySelector('#cpFig img[src$="reklamacje_przy_zgloszeniu.png"]') && team().seen['demo.cmPuzzle']));
+    await quiz('rag');
+    await p.evaluate(() => go('demos', 'split'));
+    await p.check('#cbEntry [data-c="damage"]'); await p.click('#cbCheck');
+    ok('cmflow split: transit damage as "damaged can" is a defect of the entry', /transporcie/.test(await p.$eval('#cbFb', e => e.textContent)));
+    await p.check('#cbEntry [data-c="delivery"]'); await p.click('#cbCheck'); await p.click('#cbNext');
+    await p.check('#cbEntry [data-c="smell"]'); await p.click('#cbCheck');
+    ok('cmflow split: a smell without the hazard flag is a defect', /PROCES-04/.test(await p.$eval('#cbFb', e => e.textContent)));
+    await p.check('#cbEntry [data-h]'); await p.click('#cbCheck'); await p.click('#cbNext');
+    await p.check('#cbEntry [data-c="drop"]'); await p.click('#cbCheck');
+    ok('cmflow split: dropping the out-of-scope message is a defect', /nie reklamacja/.test(await p.$eval('#cbFb', e => e.textContent)));
+    await p.check('#cbEntry [data-c="other"]'); await p.click('#cbCheck');
+    await p.check('#cbLk'); ok('cmflow split: duplicates in both parts -> red, inflated', await p.$eval('#cbOut', e => e.dataset.verdict) === 'red' && /zawyżony/.test(await p.$eval('#cbOut', e => e.textContent)));
+    await p.uncheck('#cbLk'); await range('#cbTp', 55); ok('cmflow split: too big a test -> red', await p.$eval('#cbOut', e => e.dataset.verdict) === 'red');
+    await p.check('#cbSt'); await range('#cbTp', 30); ok('cmflow split: stratified 30% -> green', await p.$eval('#cbOut', e => e.dataset.verdict) === 'green');
+    await quiz('split');
+    await p.evaluate(() => go('demos', 'metr'));
+    ok('cmflow metrics: the starting setting is not green (a missed hazard is the costly error)', await p.$eval('#cmMOut', e => e.dataset.verdict) !== 'green' && !!(await p.$('#quiz .quiz-locked')));
+    await range('#cmMk', 20); ok('cmflow metrics: too many examples -> red (cost up, accuracy down)', await p.$eval('#cmMOut', e => e.dataset.verdict) === 'red');
+    await range('#cmMk', 8); await range('#cmMt', .45); ok('cmflow metrics: k=8 and a low alert threshold -> green', await p.$eval('#cmMOut', e => e.dataset.verdict) === 'green');
+    await quiz('metr');
+    await seed(p, () => { const t = team(); ['privacy', 'hallucination', 'aiact', 'bias'].forEach(id => { t.risks[id] = 1; }); });
+    await p.evaluate(() => { go('demos', 'life'); });
+    for (let i = 0; i < 6; i++) { await p.evaluate(i => { X.life = i; dLife(); }, i); const a = await p.evaluate(i => QUIZZES().life[i].answer, i); await p.click(`#lifeQ [data-lo="${a}"]`); await p.fill('#lifeDisc', 'Odpowiedź zespołu z dyskusji, dłuższa niż dziesięć znaków.'); }
+    ok('cmflow lifecycle: complaints stages and questions, all done', await p.evaluate(() => demoDone(team(), 'life') && /reklamac/i.test(lifeStages()[1][3]) && /skrzyn/i.test(LIFE_DISC()[0])));
+    ok('cmflow Proces done (demos + risk cards)', await p.evaluate(() => pathState(team()).steps.find(s => s.id === 'demos').done));
+    // Lab (page view): read before use, traps, anonymisation, preview, three experiments, pick.
+    await p.evaluate(() => { S.ai.code = 'test-code'; save(); go('lab', 'complaints'); }); await p.click('#aiConnect'); await p.waitForFunction(() => AIS.state === 'ready');
+    const good = await p.evaluate(() => CM_POOL.filter(x => !x.trap).slice(0, 7).map(x => x.id)), trap = await p.evaluate(() => CM_POOL.find(x => x.trap === 'spam').id);
+    ok('cmflow lab: a ticket can be added only after it was read', await p.$eval(`[data-cm-pool="${trap}"]`, e => e.disabled));
+    await p.click(`[data-cm-read="${trap}"]`); await p.check(`[data-cm-pool="${trap}"]`);
+    ok('cmflow lab: a trap in the pool is tagged "spam – zgłoszenie spoza zakresu"', /zgłoszenie spoza zakresu/.test(await p.$eval(`[data-cm-row="${trap}"]`, e => e.textContent)));
+    await p.uncheck(`[data-cm-pool="${trap}"]`);
+    for (const id of good) { await p.click(`[data-cm-read="${id}"]`); await p.check(`[data-cm-pool="${id}"]`); }
+    for (const k of ['name', 'phone', 'mail', 'addr']) await p.check(`[data-cm-anon="${k}"]`);
+    await p.click('#cmPrevBtn');
+    ok('cmflow lab: the preview shows the instruction, the anonymised ticket and the cost', await p.evaluate(() => { const o = document.querySelector('#cmPrev'); return +o.dataset.tokens > 100 && /\[OSOBA\]/.test(o.textContent) && /1000/.test(o.textContent); }));
+    const runSave = async note => { await p.click('#cRun'); await p.waitForFunction(() => !AIS.run && cmRanNow(lab().compl), null, { timeout: 20000 }); await p.fill('#expNote', note); await p.click('#sv'); };
+    await runSave('Punkt odniesienia.'); await range('#cmK', 5); await runSave('Pięć przykładów.');
+    await p.evaluate(() => { const L = lab().compl; L.draft += '\n' + COMPL_HINT_LINE({ hazard: true }); save(); X.labRedraw(); }); await runSave('Pełna lista objawów.');
+    ok('cmflow lab: three experiments saved in the wizard shape (k, pool, anonymisation)', await p.evaluate(() => cmLabRuns(team()).length === 3 && cmLabRuns(team()).every(l => l.cfg.set === 'dev16' && l.cfg.anon === 'name,phone,mail,addr')));
+    ok('cmflow lab: step 5 lists the experiments; no version picked yet', await p.$$eval('#cmPickView [data-cm-pick]', e => e.length) === 3 && await p.evaluate(() => step7(team()) === 'pick'));
+    await p.evaluate(() => { lab().compl.k = 0; save(); }); await p.locator('#cmPickView [data-cm-pick]').last().click();
+    ok('cmflow lab: picking copies the version\'s settings back', await p.evaluate(() => cmPickOk(team()) && lab().compl.k === 5 && !cmDrift() && step7(team()) === 'done'));
+    // Architecture, then Wdrożenie: the inbox sorted by the picked version with real (mock) calls.
+    await seed(p, () => { const t = team(); PRESET.complaints.forEach(k => t.arch.sel[k] = true); t.arch.infra = 'cloud'; Object.assign(t.arch.decisions, { runWhere: 'cloud', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }); });
+    await p.evaluate(() => go('golive'));
+    ok('cmflow golive: a real-model note, the inbox waiting, the memo problems', await p.evaluate(() => /prawdziwy model/.test(document.querySelector('.dp-real').textContent) && document.querySelectorAll('#cmBox [data-cm-item]').length === CM_NEW().length + team().inbox.length && document.querySelectorAll('#cmProbs [data-prob]').length === 4));
+    await p.click('#cmSort'); await p.waitForFunction(() => !X.cmBusy && cmDep().sorted > 0, null, { timeout: 20000 });
+    ok('cmflow golive: urgent tickets first, every ticket with a category and a draft', await p.evaluate(() => { const it = [...document.querySelectorAll('#cmBox [data-cm-item]')]; return it.length && it[0].classList.contains('is-urgent') && it.every(x => x.dataset.cat); }));
+    await p.fill('#cmOwn', 'Puszka makreli syknęła i dziwnie pachniała, a dostawa była spóźniona!'); await p.click('#cmOwnSend'); await p.waitForFunction(() => !X.cmBusy && cmDep().own === 1, null, { timeout: 20000 });
+    ok('cmflow golive: the team\'s own ticket is classified (anonymised, urgent)', /PROCES-04/.test(await p.$eval('#cmOwnLast', e => e.textContent)));
+    await p.fill('#cmOwn', 'Etykieta odklejona, nie widać daty ważności.'); await p.click('#cmOwnSend'); await p.waitForFunction(() => !X.cmBusy && cmDep().own === 2, null, { timeout: 20000 });
+    ok('cmflow golive: the final test stays closed until the memo problems are rated', await p.evaluate(() => !cmDeployDone()));
+    for (const k of ['hazard', 'sort', 'lot', 'reply']) await p.click(`#cmProbs [data-prob="${k}"] [data-pv="yes"]`);
+    ok('cmflow golive: done, the way on is the final test', await p.evaluate(() => cmDeployDone() && pathState(team()).steps.find(s => s.id === 'deploy').done && !!document.querySelector('#cmToReport')));
+    // Wyniki: the final test case by case, blue frame, saved with the verdict.
+    await p.evaluate(() => go('deliver')); await p.click('#cmTestRun'); await p.waitForFunction(() => !X.cmBusy && !!document.querySelector('#cmTestSave'), null, { timeout: 30000 });
+    ok('cmflow final test: 24 cases, each with the reference, the answer and why', await p.evaluate(() => { const r = [...document.querySelectorAll('#dpTest .dp-row')]; return r.length === 24 && r.every(x => x.dataset.why && x.querySelector('.dp-why').textContent.length > 20); }));
+    ok('cmflow final test: a blue frame, not red; the lab is locked from now on', await p.evaluate(() => document.querySelector('#dpTest .card-head .badge, #dpTest .card-head [class*=tone-]') && !document.querySelector('#dpTest > .card .card-head [class*=tone-red]') && lab().compl.revealed && lab().compl.testViews === 1));
+    await p.click('#cmTestSave'); ok('cmflow final test: the verdict is required', /kryterium/.test(await p.$eval('#cmNoteE', e => e.textContent)));
+    await p.check('[name=cmMeets][value=no]'); await p.fill('#cmNote', 'Najpierw poprawki w poleceniu.'); await p.click('#cmTestSave');
+    ok('cmflow final test: saved as the final result of the track', await p.evaluate(() => { const l = team().log.at(-1); return l.res.deploy && l.res.test === l.res.acc && testSaved(l) && finalSaved(team(), 'complaints') && cmDep().done; }));
+    await p.click('#expH');
+    ok('cmflow: the whole path is done', await p.evaluate(() => pathState(team()).next === null && pathState(team()).doneCount === pathState(team()).steps.length), await p.evaluate(() => JSON.stringify(pathState(team()).steps)));
+    ok('cmflow: the report holds the final test and the lifecycle answers', await p.evaluate(() => /test końcowy|Test końcowy/.test(reportMD()) && /Odpowiedź zespołu z dyskusji/.test(reportMD())));
+    await p.click('#langSeg button[data-l=en]'); await p.evaluate(() => go('golive')); await p.waitForTimeout(300);
+    ok('cmflow English: the go-live and the final test in English', /real model/.test(await p.$eval('#main', e => e.textContent)) && await p.evaluate(() => { go('deliver'); return /Final test: 24 tickets/.test(document.querySelector('#main').textContent); }));
+    ok('cmflow no page errors', !p.errs.length, p.errs.join(' | '));
+    await p.close(); }
   if (run('oldfile')) { const p = await fresh('#/home');
     const e = (id, track, cfg, res, o = {}) => ({ id, ts: '2026-11-10T10:00:00.000Z', track, cfg, res, note: '', testViews: 0, ...o });
     const OLD = { app: 'rybex-ai-workshop', version: 3, team: 4, data: { name: 'Stary zespół', track: 'vision', goal: 'Wykrywamy 9 na 10 wad.', onboardedAt: '2026-11-10T09:00:00.000Z', site: { newsRead: true }, seen: { data: true, 'baseRun.vision': true, testSave: true },

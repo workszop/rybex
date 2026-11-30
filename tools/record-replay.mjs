@@ -63,11 +63,13 @@ try {
     await p.evaluate(() => { lab().rag.revealed = true; save(); render(); }); await run('#ragRun', model + ' rag test');
     await p.evaluate(() => { lab().rag.revealed = false; save(); });
     await lab('complaints');
-    await p.evaluate(() => { const L = lab().compl; L.shots = 0; L.revealed = false; L.active = 'v1'; L.draft = null; save(); render(); });
-    await run('#cRun', model + ' compl dev');
-    await run('#cCurve', model + ' compl curve');
-    await p.evaluate(() => { lab().compl.revealed = true; save(); render(); }); await run('#cRun', model + ' compl test');
-    await p.evaluate(() => { lab().compl.revealed = false; save(); });
+    // The complaints wizard: the good tickets of both exports in the example pool, anonymisation done, the default instruction;
+    // the practice set with 0 and 5 examples, then the final test as the go-live runs it (the picked version's settings).
+    await p.evaluate(() => { const t = team(), L = lab().compl; t.cmFolders = ['cs09', 'cs10', 'qual']; L.pool = CM_POOL.filter(x => !x.trap).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.k = 0; L.revealed = false; L.draft = null; save(); render(); });
+    await run('#cRun', model + ' compl dev k=0');
+    await p.evaluate(() => { lab().compl.k = 5; save(); render(); }); await run('#cRun', model + ' compl dev k=5');
+    await p.evaluate(() => cmRunLLM({ rows: CM_TEST(), setName: 'test', L: lab().compl }).then(() => 0, () => 0)); console.log('done', model + ' compl test');
+    await p.evaluate(() => { lab().compl.k = 0; save(); });
   }
   const json = await p.evaluate(() => aiRecordedJSON());
   fs.writeFileSync(OUT, json);
