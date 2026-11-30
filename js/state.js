@@ -4,7 +4,7 @@
 // Complaints and the knowledge assistant are built with the language model only (method/gen stay in the state as 'llm' for the code that reads them).
 // The knowledge assistant (rag) starts with an empty base and no file read: the team reads and picks the documents itself.
 // vision.fit / fc.fit / mt.fit: the settings signature of the last training (visSig, fcSig, mtSig), null = not trained yet.
-const defaultLab=()=>({vision:{testViews:0,revealed:false,n:VIS_DEF.n,rounds:VIS_DEF.rounds,bright:1,detail:1,thr:VIS_DEF.thr,fit:null},rag:{docs:[],read:[],size:40,overlap:0,k:3,min:.3,ins:null,fit:null,msgs:[],testViews:0,revealed:false,gen:'llm',judge:false,mrun:null},compl:{kw:{...KW},safety:SAFETY_KW,testViews:0,revealed:false,sel:0,method:'llm',prompts:[],active:'v1',draft:null,shots:0,runs:[],rsel:'',curve:null},fc:{p:0,h:6,trend:1,season:1,fit:null},mt:{thr:4,win:1,f:{temp_c:1,vibration_mm_s:1,pressure_bar:0},fit:null}});
+const defaultLab=()=>({vision:{testViews:0,revealed:false,n:VIS_DEF.n,rounds:VIS_DEF.rounds,hidden:0,thr:VIS_DEF.thr,fit:null,excl:[],opened:[],poolOk:false,pick:null},rag:{docs:[],read:[],size:40,overlap:0,k:3,min:.3,ins:null,fit:null,msgs:[],testViews:0,revealed:false,gen:'llm',judge:false,mrun:null},compl:{kw:{...KW},safety:SAFETY_KW,testViews:0,revealed:false,sel:0,method:'llm',prompts:[],active:'v1',draft:null,shots:0,runs:[],rsel:'',curve:null},fc:{p:0,h:6,trend:1,season:1,fit:null},mt:{thr:4,win:1,f:{temp_c:1,vibration_mm_s:1,pressure_bar:0},fit:null}});
 const defaultTeam=()=>({name:'',track:null,checks:{},notes:{},arch:{sel:{},infra:'',decisions:{}},log:[],lab:defaultLab(),goal:'',onboardedAt:'',seen:{testSave:true},site:{newsRead:false,contactSent:false,intranetOpened:false},inbox:[],quizzes:{},challenges:{},risks:{},badges:[],disc:{},dataFolders:[],dataOk:false});
 let S={lang:'pl',team:1,view:'home',sub:{demos:'life',lab:'vision',rybex:'home'},teams:{},ai:{code:'',model:'deepseek'},trainer:false,example:false,rooms:true};
 const AIS={state:'nocode',err:'',checked:false,calls:0,inTok:0,outTok:0,cost:0,teamSpend:null,limits:null,rec:new Map(),replay:undefined,run:null,timeoutMs:AI_TIMEOUT_MS};
@@ -12,8 +12,8 @@ const AIS={state:'nocode',err:'',checked:false,calls:0,inTok:0,outTok:0,cost:0,t
 // for texts with ${} parts or a Polish text that needs more than one English one. Until the dictionary has arrived an English reader sees the Polish text.
 const T=(pl,en)=>S.lang==='pl'?pl:en!==undefined?en:(window.I18N_EN&&window.I18N_EN[pl])||pl,langIx=()=>S.lang==='pl'?0:1;
 // Published 320×400 WebP copies (≈3 MB: per photo the lowest WebP quality that keeps its label-shift bucket and its dent and code features within 1 ‰ and 0.25 of the JPEG's, measured with the app's own extractor; the JPEGs are in git history); the full-size PNG renders are not shipped.
-const VISION_ASSET_DIR='assets/vision-generated/web/',VISION_SPLITS=['train','val','test'],VISION_SPLIT_COUNTS={train:90,val:60,test:60},VISION_ASSET_TOTAL=210;
-const VIS={featureSource:'synthetic',initialized:false,loading:false,queued:false,readyPromise:null,status:'idle',error:'',fallbackReason:'',manifestVersion:null,manifestRejected:0,photoCount:0,fallbackCount:VISION_ASSET_TOTAL,expectedPhotoCount:VISION_ASSET_TOTAL,datasetKey:'synthetic-baseline-v1',photoHashes:[]};
+const VISION_ASSET_DIR='assets/vision-generated/web/',VISION_SPLITS=['train','val','test'],VISION_SPLIT_COUNTS={train:90,val:60,test:60},VISION_TRAPS=8,VISION_ASSET_TOTAL=218;
+const VIS={featureSource:'none',initialized:false,loading:false,readyPromise:null,status:'idle',error:'',fallbackReason:'',manifestVersion:null,photoCount:0,expectedPhotoCount:VISION_ASSET_TOTAL,datasetKey:'',featKey:'',train:[],val:[],test:[],embed:{state:'idle',done:0,total:0,ms:0,error:''}};
 const TOK_SAMPLE={pl:`Puszka szprota w oleju, partia ${LOT} została wstrzymana.`,en:`A can of sprats in oil, batch ${LOT}, has been put on hold.`};
 const X={life:0,tokTxt:TOK_SAMPLE.pl,tokIn:'1',tokOut:'1',tokCtx:'460',tokAns:'200',tokCalls:'10080',tokK:3,tokFrag:'40',tokUsers:'80',tokPerDay:'6',tokDays:'21',tokDocW:'200000',tokRebuild:'2',tokRepeat:'30',ragStep:-1,testPct:20,leak:false,shuf:1,thr:.3,prev:15,frag:40,ragTimer:null};
 let FSEL='project_description.md',toastTimer=null,liveTimer=null,saveFailed=false;
@@ -56,14 +56,16 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
  // Step 7 needs a saved test result; only a log that already holds an entry saved after a test view keeps the older allowance.
  if(!d.seen.testSave&&!d.log.some(l=>l.testViews>0))d.seen.testSave=true;
  const L=isObj(t.lab)?t.lab:{},v=isObj(L.vision)?L.vision:{},r=isObj(L.rag)?L.rag:{},c=isObj(L.compl)?L.compl:{},f=isObj(L.fc)?L.fc:{},m=isObj(L.mt)?L.mt:{};
- // Vision: the training settings. Files from before the trained model (prompts, mruns, vshots, th) keep only the test views: the model starts untrained on the default settings.
- const fit=x=>typeof x==='string'&&x.length<=80?x:null;
- d.lab.vision.testViews=clampInt(v.testViews,0,1e6,0);d.lab.vision.revealed=!!v.revealed;if(VIS_NS.includes(v.n))d.lab.vision.n=v.n;if(VIS_ROUNDS.includes(v.rounds))d.lab.vision.rounds=v.rounds;d.lab.vision.detail=v.detail===0?0:1;d.lab.vision.bright=v.bright===0&&d.lab.vision.detail?0:1;d.lab.vision.thr=Math.round(clampNum(v.thr,.1,.9,VIS_DEF.thr)*10)/10;d.lab.vision.fit=fit(v.fit);
+ // Vision: the training settings (photos, rounds, extra layer), the threshold, the photos set aside and opened, the pool check and the
+ // version picked in lab step 5. Files from before the TF.js model (bright/detail, prompts) keep only the test views and the settings that still exist.
+ const fit=x=>typeof x==='string'&&x.length<=80?x:null,ids=a=>Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'&&/^train_\d{3}$/.test(x)))].slice(0,120):[];
+ {const V=d.lab.vision;V.testViews=clampInt(v.testViews,0,1e6,0);V.revealed=!!v.revealed;if(VIS_NS.includes(v.n))V.n=v.n;if(VIS_ROUNDS.includes(v.rounds))V.rounds=v.rounds;if(VIS_HIDDEN.includes(v.hidden))V.hidden=v.hidden;V.thr=Math.round(clampNum(v.thr,.1,.9,VIS_DEF.thr)*10)/10;
+  V.fit='hidden'in v?fit(v.fit):null;V.excl=ids(v.excl);V.opened=ids(v.opened);V.poolOk=v.poolOk===true;V.pick=typeof v.pick==='string'&&v.pick.length<=40?v.pick:null}
  // Knowledge assistant: the settings of the base (documents, fragment size, overlap) and of the answer (k, threshold, instruction); `fit` is the signature of the last build, the vectors are never in the file.
  // Files from before the vector search ({k,chunk,min,...}, no `size`) keep the chat and the test views; search settings and the old run start from the defaults (the similarity scale changed).
  if('size'in r){const ids=DOCS.map(x=>x.id);if(Array.isArray(r.docs))d.lab.rag.docs=ids.filter(id=>r.docs.includes(id));if(Array.isArray(r.read))d.lab.rag.read=ids.filter(id=>r.read.includes(id));d.lab.rag.size=Math.round(clampNum(r.size,20,300,40)/10)*10;d.lab.rag.overlap=clampInt(r.overlap,0,30,0);d.lab.rag.k=clampInt(r.k,1,6,3);d.lab.rag.min=Math.round(clampNum(r.min,0,.8,.3)*100)/100;d.lab.rag.ins=typeof r.ins==='string'&&r.ins.trim()?r.ins.trim().slice(0,2000):null;d.lab.rag.fit=fit(r.fit);d.lab.rag.mrun=cleanRagRun(r.mrun)}
  // Data page: the company folders the team marked as useful for the assistant, and whether the check passed.
- if(Array.isArray(t.dataFolders))d.dataFolders=DATA_FOLDERS.map(g=>g.id).filter(id=>t.dataFolders.includes(id));d.dataOk=t.dataOk===true;
+ if(Array.isArray(t.dataFolders))d.dataFolders=[...DATA_FOLDERS,...VIS_FOLDERS].map(g=>g.id).filter(id=>t.dataFolders.includes(id));d.dataOk=t.dataOk===true;
  // The version chosen in lab step 5 for the go-live (a log entry id).
  if(typeof r.pick==='string'&&r.pick.length<=40)d.lab.rag.pick=r.pick;
  // Go-live: questions asked in the chat, the final-test rows (compact) and the team's verdict and conclusion.
@@ -72,6 +74,11 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
   checks:isObj(p.checks)?Object.fromEntries(Object.entries(p.checks).filter(([k,v])=>/^[a-z]{1,12}$/.test(k)&&['yes','no'].includes(v))):{},
   res:isObj(p.res)?{ok:clampInt(p.res.ok,0,99,0),n:clampInt(p.res.n,0,99,0),ref:clampInt(p.res.ref,0,99,0),nOos:clampInt(p.res.nOos,0,99,0),hit:clampInt(p.res.hit,0,99,0)}:null,
   log:isObj(p.log)&&isObj(p.log.cfg)&&isObj(p.log.res)?{cfg:p.log.cfg,res:p.log.res,ai:isObj(p.log.ai)?p.log.ai:null,agree:typeof p.log.agree==='number'?p.log.agree:null}:null}}
+ // Vision go-live: cans watched on the line, the memo problems rated, the final test (one row per test photo) and the verdict.
+ if(isObj(t.vdeploy)){const p=t.vdeploy,str=(x,n)=>typeof x==='string'?x.slice(0,n):'';d.vdeploy={watched:clampInt(p.watched,0,1e5,0),done:p.done===true,meets:['yes','no'].includes(p.meets)?p.meets:'',note:str(p.note,1500),ts:str(p.ts,40),
+  checks:isObj(p.checks)?Object.fromEntries(Object.entries(p.checks).filter(([k,x])=>/^[a-z]{1,12}$/.test(k)&&['yes','no'].includes(x))):{},
+  rows:Array.isArray(p.rows)?p.rows.slice(0,60).filter(isObj).map(x=>({id:str(x.id,20),type:['ok','dent','label','code'].includes(x.type)?x.type:'ok',d:['ok','dent','label','code'].includes(x.d)?x.d:'ok',c:clampNum(x.c,0,1,0),why:str(x.why,20)})):[],
+  res:isObj(p.res)?{tp:clampInt(p.res.tp,0,99,0),fp:clampInt(p.res.fp,0,99,0),fn:clampInt(p.res.fn,0,99,0),tn:clampInt(p.res.tn,0,99,0),typeOk:clampInt(p.res.typeOk,0,99,0),n:clampInt(p.res.n,0,99,0)}:null}}
  d.lab.rag.testViews=clampInt(r.testViews,0,1e6,0);
  const goliveTest=isObj(t.deploy)&&(t.deploy.done===true||Array.isArray(t.deploy.rows)&&t.deploy.rows.length>0);d.lab.rag.revealed=!!r.revealed&&goliveTest;d.lab.rag.judge=!!r.judge;if(Array.isArray(r.msgs))d.lab.rag.msgs=r.msgs.map(cleanMsg).filter(Boolean);
  if(isObj(c.kw))CK.forEach(k=>{if(typeof c.kw[k]==='string')d.lab.compl.kw[k]=c.kw[k]});

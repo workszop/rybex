@@ -16,7 +16,5 @@ project_description.md
 project_summary.md
 ux-audit/*
 !ux-audit/regression.mjs
-# full-size vision renders and reference images stay local; the app ships assets/vision-realistic/web/
+# full-size vision renders and reference images stay local; the app ships assets/vision-generated/web/
 assets/*.png
-assets/vision-realistic/*.png
-assets/vision-realistic/manifest.json

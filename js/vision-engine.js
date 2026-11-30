@@ -1,122 +1,118 @@
-// js/vision-engine.js - Vision engine: loading the can photographs and their status, and the model the team trains on them.
+// js/vision-engine.js - Vision engine: the can photographs from the line camera, their MobileNet description and the model the team trains.
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
-// ─── Vision engine ───
+// The photos come only from assets/vision-generated/web/ (manifest.json + WebP files over HTTP, photos.js on file://).
+// When they cannot load, the vision lab shows an error: there are no drawn stand-in cans.
+// The model is real: js/vision-tf.js (MobileNet from TensorFlow.js describes every photo with 256 numbers, the team trains
+// its own last layer on those numbers). Needs js/tf-core.js and js/vision-tf.js loaded before this file.
+// ─── Constants ───
+const VIS_CLASSES=['ok','dent','label','code'];
+// The two camera exports of line 2 on the company drive; the training pool is split between them in file order.
+const VIS_CAM=['cam2a','cam2b'];
+// ─── Photo set ───
 const visionItems=()=>[...VIS.train,...VIS.val,...VIS.test];
-const visionPhotoStatus=()=>{
- if(VIS.loading)return T('Ładowanie fotografii…');
- if(VIS.photoCount===VIS.expectedPhotoCount)return T(`Obrazy wygenerowane: ${VIS.photoCount}/${VIS.expectedPhotoCount}. Klasy wad pochodzą z poleceń generowania i nie zostały zweryfikowane; wyniki oceny mogą być niewiarygodne.`,`Generated images: ${VIS.photoCount}/${VIS.expectedPhotoCount}. Defect classes come from generation prompts and have not been verified; evaluation results may be unreliable.`);
- if(VIS.photoCount)return T(`Fotografie: ${VIS.photoCount}/${VIS.expectedPhotoCount}; w miejsce pozostałych aplikacja wstawia obrazy syntetyczne.`,`Photographic images: ${VIS.photoCount}/${VIS.expectedPhotoCount}; the rest use the synthetic fallback.`);
- if(VIS.fallbackReason==='file')return T('Tryb file://: brak pliku assets/vision-generated/web/photos.js, więc używane są rysowane puszki. Zbudujcie go poleceniem node tools/vision-bundle.mjs albo uruchomcie aplikację przez HTTP.');
- return T('Fotografie są niedostępne; aplikacja używa obrazów syntetycznych.');
-};
-const visionManifestWarning=()=>VIS.manifestRejected?T(`Odrzucone wpisy manifestu: ${VIS.manifestRejected}. Etykiety muszą zgadzać się z oryginalnym zbiorem, więc za odrzucone pozycje aplikacja wstawia obrazy syntetyczne.`,`${VIS.manifestRejected} manifest rows were rejected: labels must match the original dataset, so the app puts synthetic images in place of the rejected rows.`):'';
-const visionStatusInner=()=>`<b>${visionPhotoStatus()}</b>${visionManifestWarning()?`<br><span>${visionManifestWarning()}</span>`:''}`;
-const visionAssetStatusHtml=()=>`<div id="visionAssetStatus" class="callout tone-yellow edu-block">${visionStatusInner()}</div>`;
+// The training pool the team may use: photos from the camera folders it marked on the Data page, minus the ones it set aside.
+const visPoolAll=(t=team())=>VIS.train.filter(it=>(t.dataFolders||[]).includes(it.folder));
+const visPool=(L=lab().vision,t=team())=>{const ex=new Set(L.excl||[]);return visPoolAll(t).filter(it=>!ex.has(it.id))};
+const visionPhotoStatus=()=>VIS.status==='error'?T('Nie udało się wczytać zdjęć puszek, więc model nie ma na czym się uczyć.','The can photos could not be loaded, so the model has nothing to learn from.')+' '+(VIS.fallbackReason==='file'?T('Strona jest otwarta z dysku (file://), a brakuje pliku assets/vision-generated/web/photos.js. Zbudujcie go poleceniem node tools/vision-bundle.mjs albo otwórzcie aplikację przez HTTP.','The page is opened from disk (file://) and assets/vision-generated/web/photos.js is missing. Build it with node tools/vision-bundle.mjs or open the app over HTTP.'):T(`Szczegóły: ${VIS.error||'brak pliku'}. Odświeżcie stronę; jeśli to nie pomoże, powiedzcie prowadzącemu.`,`Details: ${VIS.error||'missing file'}. Reload the page; if that does not help, tell the trainer.`))
+ :VIS.loading||VIS.status!=='ready'?T(`Wczytywanie zdjęć z kamery: ${VIS.photoCount}/${VIS.expectedPhotoCount}…`,`Loading the camera photos: ${VIS.photoCount}/${VIS.expectedPhotoCount}…`)
+ :T(`Zdjęcia z kamery linii 2: ${VIS.photoCount}. Etykiety nadali operatorzy przy linii; typy wad pochodzą z opisu przy generowaniu obrazów i nie zostały sprawdzone przez dział jakości.`,`Line 2 camera photos: ${VIS.photoCount}. The labels were given by the line operators; the defect types come from the image-generation prompts and were not checked by the quality department.`);
+const visionStatusInner=()=>`<b>${visionPhotoStatus()}</b>`;
+const visionAssetStatusHtml=()=>`<div id="visionAssetStatus" class="callout ${VIS.status==='error'?'tone-red':'tone-stone'} edu-block" role="status">${visionStatusInner()}</div>`;
 // Loading state as data attributes (read by the tests and the recording tool) plus the visible status box.
 function publishVisionContract(){
- Object.assign(document.body.dataset,{visionStatus:VIS.status,visionPhotos:VIS.photoCount,visionExpected:VIS.expectedPhotoCount,visionFallback:VIS.fallbackCount,visionManifestRejected:VIS.manifestRejected,visionDataset:VIS.datasetKey});
+ Object.assign(document.body.dataset,{visionStatus:VIS.status,visionPhotos:VIS.photoCount,visionExpected:VIS.expectedPhotoCount,visionDataset:VIS.datasetKey,visionEmbed:VIS.embed.state});
  document.documentElement.dataset.visionFeatures=VIS.featureSource;
- const el=$('#visionAssetStatus');if(el)el.innerHTML=visionStatusInner();
-}
+ const el=$('#visionAssetStatus');if(el){el.innerHTML=visionStatusInner();el.classList.toggle('tone-red',VIS.status==='error');el.classList.toggle('tone-stone',VIS.status!=='error')}}
 // Redraws a lab part while keeping what is being typed in the note field: its text, caret and focus.
 function keepNote(draw){const e=$('#expNote'),v=e&&[e.value,e.selectionStart,e.selectionEnd,document.activeElement===e];draw();const n=$('#expNote');if(!v||!n)return;n.value=v[0];if(v[3]){n.focus({preventScroll:true});n.setSelectionRange(v[1],v[2])}}
-function visionRefresh(){publishVisionContract();if(VIS.loading||X.visBusy)return;if(S.view==='data'&&FSEL==='can_images/ (210)'){vData();icons(mainEl)}else if(S.view==='lab'&&S.sub.lab==='vision'&&$('#proto')){const fa=document.activeElement,had=!!fa&&fa!==document.body,fid=had?fa.id:null;keepNote(labVision);icons($('#proto'));if(X.room&&X.room.track==='vision'){renderDataViewer(TRACK_FILE.vision,X.room.data);icons(X.room.data);X.room.handle.setData(roomData('vision'))}
-  // The photos arrived and the lab was redrawn: keep the keyboard focus where it was, never on BODY; the note keeps its text and caret.
+// The photos (or their descriptions) arrived: redraw what shows them, keeping the keyboard focus where it was.
+function visionRefresh(){publishVisionContract();if(VIS.loading)return;
+ if(S.view==='golive'&&typeof X.vdRedraw==='function'){X.vdRedraw();return}
+ if(S.view==='data'&&typeof vData==='function'&&(FSEL==='can_images/ (210)'||String(FSEL).startsWith('img:'))){vData();icons(mainEl);return}
+ if(S.view==='lab'&&S.sub.lab==='vision'&&($('#proto')||$('#visTrain'))){const fa=document.activeElement,had=!!fa&&fa!==document.body,fid=had?fa.id:null;if(typeof X.labRedraw==='function')keepNote(X.labRedraw);
+  if(X.room&&X.room.track==='vision'){X.room.handle.setData(roomData('vision'));X.room.handle.refresh()}
   if(had&&(!document.activeElement||document.activeElement===document.body))(fid&&document.getElementById(fid)||mainEl).focus({preventScroll:true})}}
 function dataUrlFromBlob(blob){return new Promise((resolve,reject)=>{const rd=new FileReader();rd.onerror=()=>reject(rd.error||new Error('file_read'));rd.onload=()=>resolve(String(rd.result));rd.readAsDataURL(blob)})}
-// Draw an image at the 320×400 working size and return it as a data URL of the given type.
-function scaledVisionDataUrl(url,type,q){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=320;c.height=400;c.getContext('2d').drawImage(im,0,0,320,400);resolve(c.toDataURL(type,q))}catch(e){reject(e)}};im.onerror=()=>reject(new Error('image_decode'));im.src=url})}
-// The photo set counts as complete ('photo') only when every can loaded as a photograph; the borderline challenge needs that.
-function applyPhotoSource(){const all=visionItems();VIS.featureSource=all.length>0&&all.every(i=>i.source==='photo')?'photo':'synthetic'}
-function finishVisionAssets(){
- VIS.loading=false;VIS.status='ready';VIS.fallbackCount=Math.max(0,VIS.expectedPhotoCount-VIS.photoCount);
- applyPhotoSource();
- VIS.photoHashes=visionItems().filter(i=>i.source==='photo').map(i=>`${i.id}:${i.photoHash||hashStr(i.url)}`).sort();
- VIS.datasetKey=VIS.photoCount?`vision-photo-v2:${hashStr(VIS.photoHashes.join('|'))}`:'synthetic-baseline-v1';
- publishVisionContract();visionRefresh();
-}
-// file:// pages cannot fetch local files or read local images into a canvas, so there the photos come from
-// photos.js (built by tools/vision-bundle.mjs) as data: URLs, the same bytes the WebP files give over HTTP.
+// file:// pages cannot fetch local files, so there the photos come from photos.js (built by tools/vision-bundle.mjs)
+// as data: URLs, the same bytes the WebP files give over HTTP.
 function visionBundle(){const ok=b=>isObj(b)&&isObj(b.manifest)&&isObj(b.images)?b:null;if(ok(window.RYBEX_VISION_BUNDLE))return Promise.resolve(window.RYBEX_VISION_BUNDLE);return new Promise(res=>{const s=document.createElement('script');s.src=VISION_ASSET_DIR+'photos.js';s.onload=()=>res(ok(window.RYBEX_VISION_BUNDLE));s.onerror=()=>res(null);document.head.appendChild(s)})}
-async function visionPhotoData(file,url,bundle){if(bundle){const d=bundle.images[file];return typeof d==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(d)?d:null}const r=await fetch(url);if(!r.ok)return null;const blob=await r.blob();return dataUrlFromBlob(/\.jpe?g$/i.test(file)?new Blob([blob],{type:'image/jpeg'}):blob)}
+async function visionPhotoData(file,url,bundle){if(bundle){const d=bundle.images[file];return typeof d==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(d)?d:null}const r=await fetch(url);if(!r.ok)return null;return dataUrlFromBlob(await r.blob())}
+// One manifest row → one photo item. trap: blur, dup (a copy of a practice-set photo), mislabel (truth = the real type),
+// line (another product from line 3); every trap is in the training pool, nowhere else.
+function visItem(e){const type=e.type,trap=['blur','dup','mislabel','line'].includes(e.trap)?e.trap:'';return{id:e.id,split:e.split,type,bad:type!=='ok',file:e.file,url:'',source:'',trap,
+ truth:trap==='mislabel'&&VIS_CLASSES.includes(e.truth)?e.truth:type,dupOf:trap==='dup'?String(e.dupOf||''):''}}
 async function loadVisionAssets(){
- if(VIS.loading===false&&VIS.status!=='loading')return;
  const bundle=location.protocol==='file:'?await visionBundle():null;
- if(location.protocol==='file:'&&!bundle){VIS.fallbackReason='file';finishVisionAssets();return}
- try{
+ try{if(location.protocol==='file:'&&!bundle){VIS.fallbackReason='file';throw new Error('photos.js')}
   let manifest;if(bundle)manifest=bundle.manifest;else{const mr=await fetch(VISION_ASSET_DIR+'manifest.json',{cache:'no-cache'});if(!mr.ok)throw new Error(`manifest_http_${mr.status}`);manifest=await mr.json()}
   if(!isObj(manifest)||manifest.version!==1||!Array.isArray(manifest.images))throw new Error('manifest_shape');VIS.manifestVersion=manifest.version;
-  const index=new Map();VIS.manifestRejected=0;manifest.images.forEach(e=>{if(!isObj(e)||!VISION_SPLITS.includes(e.split)||typeof e.id!=='string'||!['ok','dent','label','code'].includes(e.type))return;const it=VIS[e.split]&&VIS[e.split].find(x=>x.id===e.id);if(!it)return;if(it.type!==e.type){VIS.manifestRejected++;return}const file=/^[A-Za-z0-9_-]+\.(png|jpe?g|webp)$/i.test(String(e.file||''))?String(e.file):`${it.id}.jpg`;index.set(it.id,{it,file})});
-  const manifestIds=[...index.keys()].sort();if(manifestIds.length){VIS.datasetKey=`vision-photo-v2:manifest-${hashStr(manifestIds.join('|'))}`;publishVisionContract();if(S.view==='lab'&&S.sub.lab==='vision'&&!X.visBusy){keepNote(labVision);icons($('#proto'))}}
- const entries=[...index.values()];let cursor=0;const worker=async()=>{while(cursor<entries.length){const {it,file}=entries[cursor++],url=VISION_ASSET_DIR+file;try{const fullData=await visionPhotoData(file,url,bundle);if(!fullData)continue;const jpg=/\.(jpe?g|webp)$/i.test(file),data=jpg?fullData:await scaledVisionDataUrl(fullData,'image/png');it.originalUrl=new URL(url,document.baseURI).href;it.url=data;it.source='photo';it.photoHash=hashStr(fullData);
- VIS.photoCount++;VIS.fallbackCount=Math.max(0,VIS.expectedPhotoCount-VIS.photoCount);publishVisionContract()}catch(e){/* Keep the original synthetic item for this missing photo. */}}};await Promise.all(Array.from({length:Math.min(6,Math.max(1,entries.length))},worker));
- }catch(e){VIS.error=e&&e.message||'manifest';VIS.fallbackReason=location.protocol==='file:'?'file':'manifest'}
- finishVisionAssets();
-}
-// Runs on the first visit to the vision lab or the image folder, not at startup: other pages need neither
-// the 210 drawn fallback cans nor the photo download (about 5 MB).
-function visInit(){if(VIS.initialized){publishVisionContract();return}const mk=(s0,n)=>{const r=rng(s0),a=[],nb=Math.round(n*.1),types=[...Array(nb).fill('dent'),...Array(nb).fill('label'),...Array(nb).fill('code'),...Array(n-3*nb).fill('ok')];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[types[i],types[j]]=[types[j],types[i]]}for(let i=0;i<n;i++){const t=types[i],c=document.createElement('canvas');c.width=160;c.height=200;const f=drawCan(c,s0*1000+i,t);a.push({type:t,bad:t!=='ok',f,url:c.toDataURL(),seed:s0*1000+i,source:'synthetic',originalUrl:''})}return a};
- VIS.train=mk(7,90);VIS.val=mk(9,60);VIS.test=mk(8,60);
- VIS.train.forEach((x,i)=>x.id='train_'+String(i+1).padStart(3,'0'));VIS.val.forEach((x,i)=>x.id='val_'+String(i+1).padStart(3,'0'));VIS.test.forEach((x,i)=>x.id='test_'+String(i+1).padStart(3,'0'));
- VIS.initialized=true;VIS.loading=true;VIS.status='loading';VIS.expectedPhotoCount=VISION_SPLITS.reduce((n,s)=>n+VIS[s].length,0);VIS.fallbackCount=VIS.expectedPhotoCount;publishVisionContract();VIS.readyPromise=loadVisionAssets();}
-const visKey=()=>`<span><i class="tp"></i>TP – ${T('wada wykryta')}</span><span><i class="fn"></i>FN – ${T('wada przeoczona')}</span><span><i class="fp"></i>FP – ${T('fałszywy alarm')}</span><span><i></i>TN – ${T('poprawnie OK')}</span>`;
-// ─── Vision model (shared verbatim with the app) ───
-// Input: the photo averaged over 4×4 pixel blocks and rounded (80×100, RGB). The can is cut out of the photo, laid on a grid of
-// VG_W×VG_H cells, and each cell gives two numbers: its brightness (against the whole can) and its detail (how much brightness changes between neighbouring points).
-const VP_W=80,VP_H=100,VG_W=8,VG_H=10,VG_N=VG_W*VG_H,VIS_CLASSES=['ok','dent','label','code'],VIS_LR=.05;
-function visCanBox(px){const n=VP_W*VP_H,L=new Float32Array(n),D=new Uint8Array(n),cs=[[],[],[]];
- for(const[x0,y0]of[[0,0],[VP_W-6,0],[0,6],[VP_W-6,6]])for(let y=y0;y<y0+6;y++)for(let x=x0;x<x0+6;x++)for(let c=0;c<3;c++)cs[c].push(px[(y*VP_W+x)*3+c]);
- const bg=cs.map(a=>a.sort((p,q)=>p-q)[a.length>>1]);
- for(let i=0;i<n;i++){const r=px[i*3],g=px[i*3+1],b=px[i*3+2];L[i]=.299*r+.587*g+.114*b;D[i]=Math.abs(r-bg[0])+Math.abs(g-bg[1])+Math.abs(b-bg[2])>60?1:0}
- const col=x=>{let k=0;for(let y=25;y<75;y++)k+=D[y*VP_W+x];return k/50};let x0=0,x1=VP_W-1;while(x0<VP_W/2-4&&col(x0)<.6)x0++;while(x1>VP_W/2+4&&col(x1)<.6)x1--;
- const xa=Math.round(x0+(x1-x0)*.25),xb=Math.round(x0+(x1-x0)*.75),row=y=>{let k=0;for(let x=xa;x<=xb;x++)k+=D[y*VP_W+x];return k/(xb-xa+1)};let y0=0,y1=VP_H-1;while(y0<VP_H/2-4&&row(y0)<.5)y0++;while(y1>VP_H/2+4&&row(y1)<.5)y1--;
- return{x0,x1:x1+1,y0,y1:y1+1,L}}
-// {b,e}: brightness and detail per grid cell, rounded to 3 and 2 decimals so tiny decoding differences between browsers disappear.
-function visFeat(px){const B=visCanBox(px),L=B.L,w=B.x1-B.x0,h=B.y1-B.y0,b=new Float64Array(VG_N),e=new Float64Array(VG_N),c=new Float64Array(VG_N);
- for(let y=B.y0;y<B.y1;y++)for(let x=B.x0;x<B.x1;x++){const k=Math.min(VG_H-1,Math.floor((y-B.y0)*VG_H/h))*VG_W+Math.min(VG_W-1,Math.floor((x-B.x0)*VG_W/w)),i=y*VP_W+x;
-  b[k]+=L[i];e[k]+=(x<VP_W-1?Math.abs(L[i+1]-L[i]):0)+(y<VP_H-1?Math.abs(L[i+VP_W]-L[i]):0);c[k]++}
- let m=0;for(let k=0;k<VG_N;k++){b[k]/=c[k]||1;e[k]/=c[k]||1;m+=b[k]/VG_N}let s=0;for(let k=0;k<VG_N;k++)s+=(b[k]-m)**2;s=Math.sqrt(s/VG_N)||1;
- return{b:Array.from(b,v=>Math.round((v-m)/s*1000)/1000),e:Array.from(e,v=>Math.round(v*100)/100),box:[B.x0,B.y0,B.x1,B.y1]}}
-const visVec=(f,cfg)=>[...(cfg.bright?f.b:[]),...(cfg.detail?f.e:[])];
-// Softmax regression: one weight per input number and class, all zero before training. One round = one step of gradient descent over all chosen photos.
-// trainF/evalF: arrays of {f:{b,e},y:class index}. step(k) runs k rounds; curve[r]=[share of wrong answers on the training photos, on the practice set] after round r+1.
-function visTrainer(cfg,trainF,evalF,thr=.5){const X0=trainF.map(t=>visVec(t.f,cfg)),D=X0[0].length,K=4,n=X0.length,mu=new Float64Array(D),sd=new Float64Array(D);
- X0.forEach(x=>{for(let d=0;d<D;d++)mu[d]+=x[d]/n});X0.forEach(x=>{for(let d=0;d<D;d++)sd[d]+=(x[d]-mu[d])**2/n});for(let d=0;d<D;d++)sd[d]=Math.sqrt(sd[d])+.05;
- const z=x=>x.map((v,d)=>(v-mu[d])/sd[d]),X=X0.map(z),Y=trainF.map(t=>t.y),XE=evalF.map(t=>z(visVec(t.f,cfg))),YE=evalF.map(t=>t.y),W=new Float64Array(K*D),B=new Float64Array(K);
- const prob=x=>{const s=[];let mx=-1e9;for(let k=0;k<K;k++){let a=B[k];for(let d=0;d<D;d++)a+=W[k*D+d]*x[d];s.push(a);if(a>mx)mx=a}let t=0;for(let k=0;k<K;k++){s[k]=Math.exp(s[k]-mx);t+=s[k]}return s.map(v=>v/t)};
- const wrong=(Xs,Ys)=>{let w=0;Xs.forEach((x,i)=>{if(visAnswer(prob(x),thr)!==Ys[i])w++});return Xs.length?w/Xs.length:0};
- const M={cfg,n,D,W,B,mu,sd,round:0,curve:[],prob:f=>prob(z(visVec(f,cfg))),
-  step(k){for(let it=0;it<k&&M.round<cfg.rounds;it++){const gW=new Float64Array(K*D),gB=new Float64Array(K);
-    for(let i=0;i<n;i++){const x=X[i],p=prob(x);for(let c=0;c<K;c++){const g=(p[c]-(c===Y[i]?1:0))/n;gB[c]+=g;for(let d=0;d<D;d++)gW[c*D+d]+=g*x[d]}}
-    for(let j=0;j<W.length;j++)W[j]-=VIS_LR*gW[j];for(let c=0;c<K;c++)B[c]-=VIS_LR*gB[c];M.round++;M.curve.push([wrong(X,Y),wrong(XE,YE)])}return M.round>=cfg.rounds}};
- return M}
+  const rows=manifest.images.filter(e=>isObj(e)&&VISION_SPLITS.includes(e.split)&&typeof e.id==='string'&&VIS_CLASSES.includes(e.type)&&/^[A-Za-z0-9_-]+\.(png|jpe?g|webp)$/i.test(String(e.file||'')));
+  VISION_SPLITS.forEach(s=>{VIS[s]=rows.filter(e=>e.split===s).map(visItem)});
+  const clean=VIS.train.filter(i=>!i.trap).length;if(clean!==VISION_SPLIT_COUNTS.train||VIS.val.length!==VISION_SPLIT_COUNTS.val||VIS.test.length!==VISION_SPLIT_COUNTS.test)throw new Error('manifest_counts');
+  // The pool is split between the two camera exports in file order (first half: October, second: November).
+  const half=Math.ceil(VIS.train.length/2);VIS.train.forEach((it,i)=>{it.folder=VIS_CAM[i<half?0:1];it.n=i+1});
+  VIS.expectedPhotoCount=visionItems().length;VIS.datasetKey=`vision-photo-v3:${hashStr(visionItems().map(i=>i.id+':'+i.type+':'+i.trap).join('|'))}`;publishVisionContract();
+  const todo=visionItems();let cursor=0;const worker=async()=>{while(cursor<todo.length){const it=todo[cursor++],url=VISION_ASSET_DIR+it.file,d=await visionPhotoData(it.file,url,bundle);if(!d)throw new Error('photo_'+it.file);it.url=d;it.source='photo';VIS.photoCount++;publishVisionContract()}};
+  await Promise.all(Array.from({length:6},worker));
+  VIS.status='ready';VIS.featureSource='photo'}
+ catch(e){VIS.status='error';VIS.error=e&&e.message||'manifest';VIS.featureSource='none';if(location.protocol==='file:'&&!bundle)VIS.fallbackReason='file'}
+ VIS.loading=false;publishVisionContract();visionRefresh()}
+// Runs on the first visit to the vision lab, the vision data or the Proces demos that show photos, not at startup:
+// other pages need neither the photo download (about 4 MB) nor TensorFlow.js.
+function visInit(){if(VIS.initialized){publishVisionContract();return VIS.readyPromise}VIS.initialized=true;VIS.loading=true;VIS.status='loading';VIS.photoCount=0;publishVisionContract();return VIS.readyPromise=loadVisionAssets()}
+const visKey=()=>`<span><i class="tp"></i>TP – ${T('wada wykryta','defect caught')}</span><span><i class="fn"></i>FN – ${T('wada przeoczona','defect missed')}</span><span><i class="fp"></i>FP – ${T('fałszywy alarm','false alarm')}</span><span><i></i>TN – ${T('poprawnie OK','correctly OK')}</span>`;
+// ─── MobileNet descriptions (it.emb), once per photo set ───
+// Every photo goes once through MobileNet (WebGL when it starts, else CPU); progress in VIS.embed for the station panels.
+let visEmbP=null;
+const visFeatOk=()=>VIS.status==='ready'&&VIS.featKey===VIS.datasetKey;
+function visFeatures(){if(visFeatOk())return Promise.resolve();if(visEmbP)return visEmbP;
+ return visEmbP=(async()=>{await visInit();if(VIS.status!=='ready')throw new Error('photos');const key=VIS.datasetKey,all=visionItems();
+  VIS.embed={state:'loading',done:0,total:all.length,ms:0,error:''};publishVisionContract();visEmbPaint();const t0=performance.now();
+  await vtfLoad();VIS.embed.state='embedding';visEmbPaint();
+  const out=await vtfEmbedAll(all.map(i=>i.url),(d,n)=>{VIS.embed.done=d;VIS.embed.total=n;visEmbPaint()});
+  all.forEach((it,i)=>{it.emb=out[i]});VIS.featKey=key;VIS.embed.state='ready';VIS.embed.ms=Math.round(performance.now()-t0);publishVisionContract();visEmbPaint();visionRefresh()})()
+  .catch(e=>{VIS.embed.state='error';VIS.embed.error=e&&e.message||'tf';publishVisionContract();visEmbPaint();throw e}).finally(()=>{visEmbP=null})}
+// The engine line ("Silnik"): what is loading now. Drawn into every #visEmb on screen.
+const visEmbText=()=>{const E=VIS.embed;return VIS.status==='error'?visionPhotoStatus():VIS.status!=='ready'?T(`Wczytywanie zdjęć z kamery: ${VIS.photoCount}/${VIS.expectedPhotoCount}…`,`Loading the camera photos: ${VIS.photoCount}/${VIS.expectedPhotoCount}…`)
+ :E.state==='loading'?T('Wczytywanie TensorFlow.js i sieci MobileNet (ok. 1,8 MB, raz na sesję)…','Loading TensorFlow.js and the MobileNet network (about 1.8 MB, once a session)…')
+ :E.state==='embedding'?T(`MobileNet opisuje zdjęcia: ${E.done}/${E.total}…`,`MobileNet describes the photos: ${E.done}/${E.total}…`)
+ :E.state==='error'?T(`Nie udało się uruchomić TensorFlow.js (${E.error}). Odświeżcie stronę; jeśli to nie pomoże, użyjcie innej przeglądarki (Chrome, Edge, Firefox).`,`TensorFlow.js could not start (${E.error}). Reload the page; if that does not help, use another browser (Chrome, Edge, Firefox).`)
+ :E.state==='ready'?T(`Silnik gotowy: ${E.total} zdjęć opisanych przez MobileNet (${num(E.ms/1000,1)} s, ${TFC.gpu==='webgl'?'karta graficzna':'procesor'}).`,`Engine ready: ${E.total} photos described by MobileNet (${num(E.ms/1000,1)} s, ${TFC.gpu==='webgl'?'graphics card':'processor'}).`)
+ :T('Silnik uruchomi się przy wejściu do laboratorium.','The engine starts when you enter the lab.')};
+function visEmbPaint(){const E=VIS.embed,p=E.total?Math.round(E.done/E.total*100):0;$$('.vis-emb').forEach(el=>{el.dataset.state=E.state;const b=el.querySelector('.vis-emb-t');if(b)b.textContent=visEmbText();const bar=el.querySelector('progress');if(bar){bar.value=E.state==='ready'?100:p;bar.hidden=E.state==='ready'||E.state==='error'||VIS.status==='error'}})}
+const visEmbHtml=()=>`<div class="vis-emb" role="status" aria-live="polite" data-state="${VIS.embed.state}"><p class="vis-emb-t" style="margin:0">${esc(visEmbText())}</p><progress max="100" value="0" style="width:100%"></progress></div>`;
+// ─── The team's model ───
+// The training choices: how many labelled photos, how many rounds, and an optional extra layer (32 units) on top of MobileNet.
+const visCfg=L=>({n:VIS_NS.includes(L.n)?L.n:VIS_DEF.n,rounds:VIS_ROUNDS.includes(L.rounds)?L.rounds:VIS_DEF.rounds,hidden:VIS_HIDDEN.includes(L.hidden)?L.hidden:0});
+const visThr=L=>typeof L.thr==='number'&&L.thr>=.1&&L.thr<=.9?Math.round(L.thr*10)/10:VIS_DEF.thr;
 // The model's answer: a defect when its confidence that the can is defective (1 − confidence of OK) reaches the threshold; then the most likely defect type.
 function visAnswer(p,thr){if(1-p[0]<thr)return 0;let d=1;for(let k=2;k<4;k++)if(p[k]>p[d])d=k;return d}
-// The training photos the model gets: the first of every class in file order, 7 good cans for every 3 defective ones (one of each defect type), as in the whole set.
+// The training photos the model gets: the first of every class in pool order, 7 good cans for every 3 defective ones (one of each defect type), as on the line.
 function visPick(items,n){const k=Math.round(n/10),by=t=>items.filter(i=>i.type===t);return[...by('ok').slice(0,n-3*k),...by('dent').slice(0,k),...by('label').slice(0,k),...by('code').slice(0,k)]}
-// ─── Vision model in the app: pixels, features, the trained model of the team ───
-// The photo at 320×400, averaged over 4×4 blocks and rounded: the same numbers in every browser that decodes the file the same way, and nearly the same elsewhere.
-function visPixels(url){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=VP_W*4;c.height=VP_H*4;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,VP_W*4,VP_H*4);
-  const d=x.getImageData(0,0,VP_W*4,VP_H*4).data,s=new Uint16Array(VP_W*VP_H*3);for(let y=0;y<VP_H*4;y++)for(let xx=0;xx<VP_W*4;xx++){const k=((y>>2)*VP_W+(xx>>2))*3,j=(y*VP_W*4+xx)*4;s[k]+=d[j];s[k+1]+=d[j+1];s[k+2]+=d[j+2]}
-  res(Uint8Array.from(s,v=>Math.round(v/16)))}catch(e){rej(e)}};im.onerror=()=>rej(new Error('image_decode'));im.src=url})}
-// Every photo's grid numbers (it.vf), computed once per loaded photo set; a trained model is kept only for the set it was trained on.
-let visFeatP=null;
-const visFeatOk=()=>VIS.initialized&&!VIS.loading&&VIS.featKey===VIS.datasetKey;
-function visFeatures(){if(visFeatOk())return Promise.resolve();if(visFeatP)return visFeatP;const key=VIS.datasetKey,blank=()=>({b:Array(VG_N).fill(0),e:Array(VG_N).fill(0),box:[0,0,VP_W,VP_H]});
- return visFeatP=(async()=>{const todo=visionItems().filter(it=>!it.vf||it.vfU!==it.url);let c=0;const w=async()=>{while(c<todo.length){const it=todo[c++],u=it.url;try{it.vf=visFeat(await visPixels(u))}catch(e){it.vf=blank()}it.vfU=u}};
-  await Promise.all(Array.from({length:6},w));VIS.featKey=key;X.visModel=null})().finally(()=>{visFeatP=null})}
-// The build settings of the vision lab, read defensively (older team files have none): how many training photos, how many rounds, what the model gets from every grid cell.
-const visCfg=L=>{const b=L.bright!==0?1:0,d=L.detail!==0?1:0;return{n:VIS_NS.includes(L.n)?L.n:VIS_DEF.n,rounds:VIS_ROUNDS.includes(L.rounds)?L.rounds:VIS_DEF.rounds,bright:b||!d?1:0,detail:d}};
-const visThr=L=>typeof L.thr==='number'&&L.thr>=.1&&L.thr<=.9?Math.round(L.thr*10)/10:VIS_DEF.thr;
-// The training covers the photos, the rounds and the inputs; the sensitivity only tunes the trained model.
-const visSig=L=>{const c=visCfg(L);return[c.n,c.rounds,c.bright,c.detail].join('|')};
-const visTrained=(L=lab().vision)=>!!(L.fit||null)&&L.fit===visSig(L);
-const visData=(items)=>items.map(it=>({f:it.vf,y:VIS_CLASSES.indexOf(it.type)}));
-const visNewTrainer=L=>{const c=visCfg(L);return visTrainer(c,visData(visPick(VIS.train,c.n)),visData(VIS.val))};
-// The team's trained model. The weights are never stored: the same settings and photos always give the same weights, so after a reload the model is trained again here, silently.
-function visModel(L=lab().vision){if(!visTrained(L)||!visFeatOk())return null;const sig=L.fit+'@'+VIS.datasetKey;if(X.visModel&&X.visModel.sig===sig)return X.visModel.M;const M=visNewTrainer(L);M.step(M.cfg.rounds);X.visModel={sig,M};return M}
+// Can the pool give n photos in that mix? (Unmarking a camera folder or setting photos aside leaves fewer.)
+const visNOk=(n,pool)=>{const k=Math.round(n/10),c=t=>pool.filter(i=>i.type===t).length;return c('ok')>=n-3*k&&['dent','label','code'].every(t=>c(t)>=k)};
+const visPickNow=(L=lab().vision,t=team())=>visPick(visPool(L,t),visCfg(L).n);
+// The training covers the photos (which ones, how many), the rounds and the layer; the threshold only tunes the trained model.
+const visSig=(L=lab().vision,t=team())=>{const c=visCfg(L);return[c.n,c.rounds,c.hidden,hashStr(visPickNow(L,t).map(i=>i.id).join(','))].join('|')};
+const visTrained=(L=lab().vision)=>!!L.fit&&L.fit===visSig(L);
+const visData=items=>items.map(it=>({e:it.emb,y:VIS_CLASSES.indexOf(it.type)}));
+const visNewTrainer=L=>{const c=visCfg(L);return vtfTrainer(c,visData(visPickNow(L)),visData(VIS.val))};
+// Keep one trained model in memory; the tensors of the one it replaces are freed.
+function visKeep(sig,M){const o=X.visModel;if(o&&o.M!==M)try{o.M.dispose()}catch(e){}X.visModel=M?{sig,M}:null}
+// The team's trained model. The weights are never stored: the same settings and photos give the same weights, so after a
+// reload (or a version pick) the model trains again here, silently, a few rounds per frame; null until then.
+function visModel(L=lab().vision){if(!visTrained(L)||!visFeatOk())return null;const sig=L.fit+'@'+VIS.datasetKey;if(X.visModel&&X.visModel.sig===sig)return X.visModel.M;visRetrain(L,sig);return null}
+function visRetrain(L,sig){if(X.visRe===sig||X.visBusy)return;X.visRe=sig;const M=visNewTrainer(L),step=()=>{if(X.visRe!==sig){M.dispose();return}const fin=M.step(Math.max(5,Math.ceil(M.cfg.rounds/8)));if(!fin){setTimeout(step,0);return}
+  X.visRe=null;if(visTrained(lab().vision)&&lab().vision.fit+'@'+VIS.datasetKey===sig){visKeep(sig,M);visionRefresh()}else M.dispose()};setTimeout(step,0)}
 // The model's answers on one data part: m = counts and measures, types = [type, flagged as a defect, all of that type, type named correctly], preds = [{d: answer, p: confidence per class}].
-function visEval(M,set,thr){let tp=0,fp=0,fn=0,tn=0,ok=0;const preds=set.map(it=>{const p=M.prob(it.vf),a=visAnswer(p,thr),bad=a>0;if(bad&&it.bad)tp++;else if(bad)fp++;else if(it.bad)fn++;else tn++;if(VIS_CLASSES[a]===it.type)ok++;return{d:VIS_CLASSES[a],p}}),m=prf(tp,fp,fn,tn);
+function visEval(M,set,thr){let tp=0,fp=0,fn=0,tn=0,ok=0;const P=M.probAll(set.map(it=>it.emb)),preds=set.map((it,i)=>{const p=P[i],a=visAnswer(p,thr),bad=a>0;if(bad&&it.bad)tp++;else if(bad)fp++;else if(it.bad)fn++;else tn++;if(VIS_CLASSES[a]===it.type)ok++;return{d:VIS_CLASSES[a],p}}),m=prf(tp,fp,fn,tn);
  return{m:{tp,fp,fn,tn,p:f0(m.p),r:f0(m.r),f1:f0(m.f1),acc:m.acc},typeOk:ok,n:set.length,preds,types:['dent','label','code'].map(t=>{const ix=set.map((it,i)=>it.type===t?i:-1).filter(i=>i>=0);return[t,ix.filter(i=>preds[i].d!=='ok').length,ix.length,ix.filter(i=>preds[i].d===t).length]})}}
-// How strongly each grid cell pulls the model towards one defect type: the distance between that type's weights and the weights of "OK", summed over the inputs in use. Three maps, scaled together to 0..1.
-function visHeat(M){const C=M.D/VG_N,maps=[1,2,3].map(k=>Array.from({length:VG_N},(_,c)=>{let s=0;for(let ch=0;ch<C;ch++)s+=Math.abs(M.W[k*M.D+ch*VG_N+c]-M.W[ch*VG_N+c]);return s})),mx=Math.max(1e-9,...maps.flat());return maps.map(m=>m.map(v=>v/mx))}
+// ─── Where the model looks: an occlusion map for one photo ───
+// The photo is cut into a 4 × 5 grid; each cell in turn is painted grey and the masked photo goes through MobileNet and the
+// team's layer again. The drop in the model's confidence of a defect says how much that cell mattered (20 photos in one batch).
+const VO_W=4,VO_H=5;
+async function visOcclusion(M,it){const t0=performance.now(),ext=await vtfLoad(),im=await vtfImage(it.url),S2=VTF_SIZE,cw=S2/VO_W,ch=S2/VO_H,cs=[];
+ for(let y=0;y<VO_H;y++)for(let x=0;x<VO_W;x++){const c=vtfCanvas(im),g=c.getContext('2d');g.fillStyle='rgb(128,128,128)';g.fillRect(x*cw,y*ch,cw+1,ch+1);cs.push(c)}
+ await tfUse(TFC.gpu);let d;try{const tt=tf.tidy(()=>ext.predict(tf.stack(cs.map(c=>tf.browser.fromPixels(c).toFloat().div(127.5).sub(1)))).reshape([cs.length,VTF_DIM]));d=await tt.data();tt.dispose()}finally{await tfUse('cpu')}
+ const es=cs.map((_,k)=>Float32Array.from(d.subarray(k*VTF_DIM,(k+1)*VTF_DIM),v=>Math.round(v*1e4)/1e4)),base=1-M.prob(it.emb)[0],P=M.probAll(es),drop=P.map(p=>base-(1-p[0]));
+ return{drop,base,ms:Math.round(performance.now()-t0)}}
