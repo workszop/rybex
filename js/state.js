@@ -4,7 +4,7 @@
 // Complaints and the knowledge assistant are built with the language model only (method/gen stay in the state as 'llm' for the code that reads them).
 // The knowledge assistant (rag) starts with an empty base and no file read: the team reads and picks the documents itself.
 // vision.fit / fc.fit / mt.fit: the settings signature of the last training (visSig, fcSig, mtSig), null = not trained yet.
-const defaultLab=()=>({vision:{testViews:0,revealed:false,n:VIS_DEF.n,rounds:VIS_DEF.rounds,bright:1,detail:1,thr:VIS_DEF.thr,fit:null},rag:{docs:[],read:[],size:40,overlap:0,k:3,min:.3,ins:null,fit:null,msgs:[],testViews:0,revealed:false,gen:'llm',judge:false,mrun:null},compl:{kw:{...KW},safety:SAFETY_KW,testViews:0,revealed:false,sel:0,method:'llm',prompts:[],active:'v1',draft:null,shots:0,runs:[],rsel:'',curve:null},fc:{p:0,h:6,trend:1,season:1,fit:null},mt:{thr:4,win:1,f:{temp_c:1,vibration_mm_s:1,pressure_bar:0},fit:null}});
+const defaultLab=()=>({vision:{testViews:0,revealed:false,n:VIS_DEF.n,rounds:VIS_DEF.rounds,bright:1,detail:1,thr:VIS_DEF.thr,fit:null},rag:{docs:[],read:[],size:40,overlap:0,k:3,min:.3,ins:null,fit:null,msgs:[],testViews:0,revealed:false,gen:'llm',judge:false,mrun:null},compl:{kw:{...KW},safety:SAFETY_KW,testViews:0,revealed:false,sel:0,method:'llm',prompts:[],active:'v1',draft:null,shots:0,runs:[],rsel:'',curve:null},fc:{p:0,h:6,trend:1,season:1,fit:null,data:{files:[],read:[],clean:{}}},mt:{thr:4,win:1,f:{temp_c:1,vibration_mm_s:1,pressure_bar:0},fit:null,data:{files:[],read:[],clean:{}}}});
 const defaultTeam=()=>({name:'',track:null,checks:{},notes:{},arch:{sel:{},infra:'',decisions:{}},log:[],lab:defaultLab(),goal:'',onboardedAt:'',seen:{testSave:true},site:{newsRead:false,contactSent:false,intranetOpened:false},inbox:[],quizzes:{},challenges:{},risks:{},badges:[],disc:{},dataFolders:[],dataOk:false});
 let S={lang:'pl',team:1,view:'home',sub:{demos:'life',lab:'vision',rybex:'home'},teams:{},ai:{code:'',model:'deepseek'},trainer:false,example:false,rooms:true};
 const AIS={state:'nocode',err:'',checked:false,calls:0,inTok:0,outTok:0,cost:0,teamSpend:null,limits:null,rec:new Map(),replay:undefined,run:null,timeoutMs:AI_TIMEOUT_MS};
@@ -63,7 +63,7 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
  // Files from before the vector search ({k,chunk,min,...}, no `size`) keep the chat and the test views; search settings and the old run start from the defaults (the similarity scale changed).
  if('size'in r){const ids=DOCS.map(x=>x.id);if(Array.isArray(r.docs))d.lab.rag.docs=ids.filter(id=>r.docs.includes(id));if(Array.isArray(r.read))d.lab.rag.read=ids.filter(id=>r.read.includes(id));d.lab.rag.size=Math.round(clampNum(r.size,20,300,40)/10)*10;d.lab.rag.overlap=clampInt(r.overlap,0,30,0);d.lab.rag.k=clampInt(r.k,1,6,3);d.lab.rag.min=Math.round(clampNum(r.min,0,.8,.3)*100)/100;d.lab.rag.ins=typeof r.ins==='string'&&r.ins.trim()?r.ins.trim().slice(0,2000):null;d.lab.rag.fit=fit(r.fit);d.lab.rag.mrun=cleanRagRun(r.mrun)}
  // Data page: the company folders the team marked as useful for the assistant, and whether the check passed.
- if(Array.isArray(t.dataFolders))d.dataFolders=DATA_FOLDERS.map(g=>g.id).filter(id=>t.dataFolders.includes(id));d.dataOk=t.dataOk===true;
+ if(Array.isArray(t.dataFolders))d.dataFolders=[...DATA_FOLDERS,...(typeof PD_FOLDERS_ALL==='function'?PD_FOLDERS_ALL():[])].map(g=>g.id).filter(id=>t.dataFolders.includes(id));d.dataOk=t.dataOk===true;
  // The version chosen in lab step 5 for the go-live (a log entry id).
  if(typeof r.pick==='string'&&r.pick.length<=40)d.lab.rag.pick=r.pick;
  // Go-live: questions asked in the chat, the final-test rows (compact) and the team's verdict and conclusion.
@@ -80,6 +80,8 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
  // Files from before the guided training have no trend/season/fit: both parts on, model not trained yet.
  d.lab.fc.p=[0,1,2,3].includes(f.p)?f.p:0;d.lab.fc.h=clampInt(f.h,3,9,6);d.lab.fc.trend=f.trend===0?0:1;d.lab.fc.season=f.season===0?0:1;d.lab.fc.fit=fit(f.fit);
  d.lab.mt.thr=clampNum(m.thr,1.5,10,4);d.lab.mt.win=clampInt(m.win,1,8,1);if(isObj(m.f)&&Object.keys(d.lab.mt.f).some(k=>m.f[k]))for(const k in d.lab.mt.f)if(k in m.f)d.lab.mt.f[k]=m.f[k]?1:0;d.lab.mt.fit=fit(m.fit);
+ // Lab station 2 (forecast, machine failures): the export files added and read, and one cleaning choice per trap kind (js/data-predict.js).
+ for(const[k,o]of[['fc',f],['mt',m]]){const s=isObj(o.data)?o.data:{},names=x=>Array.isArray(x)?[...new Set(x.filter(n=>typeof n==='string'&&Object.hasOwn(PD_RAW,n)))]:[];d.lab[k].data={files:names(s.files),read:names(s.read),clean:isObj(s.clean)?Object.fromEntries(Object.entries(s.clean).filter(([a,b])=>/^[a-z]{1,12}$/.test(a)&&typeof b==='string'&&/^[a-z]{1,12}$/.test(b))):{}}}
  return d}
 function readStore(){const raw=localStorage.getItem(STORE_KEY);return raw?JSON.parse(raw):null}
 function normTeams(o){const r={};if(isObj(o))for(const k in o)r[k]=normTeam(o[k]);return r}
