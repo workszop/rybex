@@ -14,6 +14,14 @@
       "file": "train_002.webp"
     },
     {
+      "id": "train_094",
+      "split": "train",
+      "type": "code",
+      "file": "train_094.webp",
+      "trap": "dup",
+      "dupOf": "val_031"
+    },
+    {
       "id": "train_003",
       "split": "train",
       "type": "ok",
@@ -24,6 +32,14 @@
       "split": "train",
       "type": "ok",
       "file": "train_004.webp"
+    },
+    {
+      "id": "train_091",
+      "split": "train",
+      "type": "ok",
+      "file": "train_091.webp",
+      "trap": "line",
+      "line": 3
     },
     {
       "id": "train_005",
@@ -50,6 +66,14 @@
       "file": "train_008.webp"
     },
     {
+      "id": "train_095",
+      "split": "train",
+      "type": "ok",
+      "file": "train_095.webp",
+      "trap": "mislabel",
+      "truth": "dent"
+    },
+    {
       "id": "train_009",
       "split": "train",
       "type": "ok",
@@ -60,6 +84,13 @@
       "split": "train",
       "type": "dent",
       "file": "train_010.webp"
+    },
+    {
+      "id": "train_092",
+      "split": "train",
+      "type": "dent",
+      "file": "train_092.webp",
+      "trap": "blur"
     },
     {
       "id": "train_011",
@@ -108,6 +139,13 @@
       "split": "train",
       "type": "ok",
       "file": "train_018.webp"
+    },
+    {
+      "id": "train_096",
+      "split": "train",
+      "type": "ok",
+      "file": "train_096.webp",
+      "trap": "blur"
     },
     {
       "id": "train_019",
@@ -170,6 +208,14 @@
       "file": "train_028.webp"
     },
     {
+      "id": "train_093",
+      "split": "train",
+      "type": "label",
+      "file": "train_093.webp",
+      "trap": "mislabel",
+      "truth": "ok"
+    },
+    {
       "id": "train_029",
       "split": "train",
       "type": "code",
@@ -204,6 +250,14 @@
       "split": "train",
       "type": "dent",
       "file": "train_034.webp"
+    },
+    {
+      "id": "train_097",
+      "split": "train",
+      "type": "dent",
+      "file": "train_097.webp",
+      "trap": "dup",
+      "dupOf": "val_015"
     },
     {
       "id": "train_035",
@@ -252,6 +306,14 @@
       "split": "train",
       "type": "ok",
       "file": "train_042.webp"
+    },
+    {
+      "id": "train_098",
+      "split": "train",
+      "type": "ok",
+      "file": "train_098.webp",
+      "trap": "line",
+      "line": 3
     },
     {
       "id": "train_043",

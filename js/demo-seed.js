@@ -51,6 +51,9 @@ function demoSeed(){const p=new URLSearchParams(location.search),force=p.get('de
  const cmMine=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_CM),cmSlot=cmMine||(!cmMine||force?slots.find(k=>pristine(k)&&k!==(mine||slots.find(pristine))):null);
  if(typeof DEMO_TEAM_CM==='function'&&cmSlot&&(force||!cmMine)){const c=normTeam(DEMO_TEAM_CM());c.badges=earnedBadges(c);S.teams[cmSlot]=c}
  if(mine&&!force){save();return}const slot=mine||slots.find(pristine);if(!slot)return;
- const t=normTeam(DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;save();
+ const t=normTeam(DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;
+ // The vision demo team (js/vision-pages.js) goes into the next empty slot, found by its own name on ?demo=1.
+ {const mv=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_VIS),sv=mv||slots.find(k=>k!==slot&&pristine(k));if(sv&&typeof DEMO_TEAM_VIS==='function'){const v=normTeam(DEMO_TEAM_VIS());v.badges=earnedBadges(v);S.teams[sv]=v}}
+ save();
  // ?demo=1 works once: without the parameter a reload keeps what the presenter changed.
  if(force){p.delete('demo');history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:'')+location.hash)}}

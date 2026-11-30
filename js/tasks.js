@@ -4,7 +4,7 @@
 // paintTaskBoxes() redraws every box on screen; renderProg and renderPathBar call it after each change.
 // Boxes follow a wizard track's rework (WIZ_TRACKS). Before a task is chosen and on the other tracks only Start and
 // the brief (choose the task, write the criterion) have a box; their pages keep the earlier flow.
-function PAGE_TASKS(key,t=team()){const D=isObj(t.deploy)?t.deploy:{},L=t.lab.rag,q=k=>quizDone(t,k),seen=k=>!!t.seen[k];
+function PAGE_TASKS(key,t=team()){if(t.track==='vision'&&typeof VIS_TASKS==='function'&&key!=='home')return VIS_TASKS(key,t);const D=isObj(t.deploy)?t.deploy:{},L=t.lab.rag,q=k=>quizDone(t,k),seen=k=>!!t.seen[k];
  if(t.track==='complaints'){const c=CM_TASKS(key,t);if(c!==undefined)return c}
  if(!wizTrack(t.track)&&key!=='home')return key==='brief'?[[!!t.track,T('Wybierzcie jedno zadanie z listy „Wybór zadania”.','Pick one task from the “Task selection” list.')],[!!(t.track&&t.goal.trim()),T('Przeczytajcie notatkę i wpiszcie niżej kryterium sukcesu – jednym zdaniem, z liczbą.','Read the memo and type the success criterion below – one sentence with a number.')]]:null;
  return({
