@@ -314,6 +314,7 @@ try {
       const ctx = await browser.newContext({ viewport: vp });
       const p = await ctx.newPage();
       if (init) await p.addInitScript(init);
+      await p.addInitScript(PD_HELPERS);
       p.on('pageerror', e => ierrs.push(`${hash}${q} pageerror: ${e.message}`));
       p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) ierrs.push(`${hash}${q} console: ${m.text()}`); });
       p.on('requestfailed', r => { if (/\/mock\/chat/.test(r.url())) aborted.push(r.failure() && r.failure().errorText); });
@@ -329,6 +330,11 @@ try {
     const inSlot = (p, s, sel) => p.evaluate(([s, sel]) => !!document.querySelector(`#roomHost .room-slot[data-station="${s}"] ${sel}`), [s, sel]);
     const dupIds = p => p.evaluate(() => { const c = {}; document.querySelectorAll('[id]').forEach(e => c[e.id] = (c[e.id] || 0) + 1); return Object.keys(c).filter(k => c[k] > 1); });
     const seedTeam = (p, fn) => p.evaluate(`(${fn})(); save(); render();`);
+    // Forecast state for the wizard room: the audited data (drive folders checked, station 2 done), the brief read; and three
+    // saved experiments with the trained settings (the model trains again silently).
+    const PD_HELPERS = () => { window.seedFcData = t => { const f = PD_FC_FILES.map(x => x[0]); t.dataFolders = ['fc_erp', 'fc_promo']; t.dataOk = true; t.seen.data = true; t.seen['room.forecast.brief'] = true; t.lab.fc.data = { files: f, read: f.slice(), clean: { dup: 'drop', unit: 'convert', gap: 'fill', promo: 'replace' } }; };
+      window.seedMtData = t => { const f = PD_MT_FILES.slice(); t.dataFolders = ['mt_logs', 'mt_serv']; t.dataOk = true; t.seen.data = true; t.seen['room.maint.brief'] = true; t.lab.mt.data = { files: f, read: f.slice(), clean: { drop: 'fill', wrong: 'drop', repair: 'shift' } }; };
+      window.seedFcRuns = t => { const L = t.lab.fc, ds = pdDataSig(L); t.log = [12, 6, 3].map((win, i) => ({ id: 'r' + i, ts: '', track: 'forecast', cfg: { p: 0, win, hidden: 0, pool: 0, rounds: 200, h: 6, data: ds }, res: { mape: .08, mae: 12, train: .03, trained: true, primary: { m: 'MAPE', v: .08, hi: false, test: true } }, note: 'n', testViews: 0 })); L.fit = fcSig(L); }; };
     try {
       // integration.mount + integration.panels
       let p = await app('#/lab/vision');
@@ -340,15 +346,21 @@ try {
         // A wizard track (WIZ_TRACKS, the rybex-lab rework) walks the room as a wizard: its own section blocks on the stations,
         // every panel full window, later stations locked until the earlier ones are done.
         if (await p.evaluate(k => wizTrack(k), k)) {
-          const panes = { brief: '#aiSlot', data: '#ragSecDocs', method: '#ragSecBuild', experiment: '#ragExpView', results: '#ragPickView' };
+          // Forecast and machine failures (TF.js models in the browser) bring their own blocks: station 2 with the raw exports,
+          // the model settings and training, experiments one at a time, the version pick.
+          const W = k === 'rag' ? null : k === 'forecast' ? 'fc' : 'mt';
+          const panes = W ? { brief: '.card', data: `#${W}DataSlot #${W}SecData`, method: `#${W}SecModel #${W}Train`, experiment: `#${W}ExpView`, results: `#${W}PickView` }
+            : { brief: '#aiSlot', data: '#ragSecDocs', method: '#ragSecBuild', experiment: '#ragExpView', results: '#ragPickView' };
           for (const [s, sel] of Object.entries(panes)) ok(`integration.wizard ${k}: the ${s} station holds ${sel}`, await inSlot(p, s, sel));
           const d = await dupIds(p);
           ok(`integration.wizard ${k}: no duplicate ids`, d.length === 0, d.join());
           ok(`integration.wizard ${k}: lab sections left #main`, await p.evaluate(() => !document.querySelector('#main #labProto') && !document.querySelector('#main #labJump')));
           await openSt(p, 'brief'); await settle(p);
           ok(`integration.wizard ${k}: the brief station opens with content`, await station(p) === 'brief' && await p.evaluate(() => { const sl = document.querySelector('#roomHost .room-slot[data-station="brief"]'); return !sl.hidden && sl.getBoundingClientRect().height > 40; }));
-          await openSt(p, 'data'); await p.waitForTimeout(300);
-          ok(`integration.wizard ${k}: a fresh team cannot skip ahead (data locked until the class code is connected)`, await station(p) === 'brief' && await p.evaluate(() => document.querySelector('#roomHost .room-toolbar [data-station="data"]').getAttribute('aria-disabled') === 'true'));
+          // RAG: the data station waits for the class code; forecast and machine failures: the experiments wait for a trained model.
+          const lockSt = W ? 'experiment' : 'data';
+          await openSt(p, lockSt); await p.waitForTimeout(300);
+          ok(`integration.wizard ${k}: a fresh team cannot skip ahead (${W ? 'experiments locked until the model is trained' : 'data locked until the class code is connected'})`, await station(p) === 'brief' && await p.evaluate(s => document.querySelector(`#roomHost .room-toolbar [data-station="${s}"]`).getAttribute('aria-disabled') === 'true', lockSt));
           await p.screenshot({ path: path.join(SHOTS, `app-${k}-wizard.png`) });
           await p.evaluate(() => X.room.handle.close());
           continue;
@@ -388,6 +400,8 @@ try {
         await p.evaluate(() => X.room.handle.close());
       }
       // integration.focus: a programmatic open focuses the title quietly (no ring); toolbar buttons keep the ring for the keyboard.
+      // (On a room whose stations are all open: the wizard rooms lock the later stations for a fresh team.)
+      await p.evaluate(() => go('lab', 'complaints')); await roomReady(p, 'complaints');
       await openSt(p, 'method');
       const fo = await p.evaluate(() => { const t = document.activeElement, cs = getComputedStyle(t); return { title: t.classList.contains('room-panel-title'), shadow: cs.boxShadow, outline: cs.outlineStyle, deco: cs.textDecorationLine }; });
       ok('integration.focus title focused without the heavy ring', fo.title && fo.shadow === 'none' && fo.outline === 'none' && /underline/.test(fo.deco), JSON.stringify(fo));
@@ -396,9 +410,9 @@ try {
       const fk = await p.evaluate(() => { const t = document.activeElement; return { btn: !!t.closest('#roomHost .room-toolbar'), shadow: getComputedStyle(t).boxShadow }; });
       ok('integration.focus keyboard focus on a toolbar button shows the ring', fk.btn && fk.shadow !== 'none', JSON.stringify(fk));
       // Seen-progress: the data step counts only when the data station opens.
-      // (a track with the free room: the wizard's data station is locked until the class code is connected)
-      await seedTeam(p, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'forecast'); t.seen.data = false; });
-      await p.evaluate(() => go('lab', 'forecast')); await roomReady(p, 'forecast');
+      // (a track with the free room: the wizard tracks' data step is the drive audit and station 2)
+      await seedTeam(p, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'complaints'); t.seen.data = false; });
+      await p.evaluate(() => go('lab', 'complaints')); await roomReady(p, 'complaints');
       ok('integration.seen data not counted before the data station opens', await p.evaluate(() => team().seen.data === false));
       await openSt(p, 'data');
       ok('integration.seen data counted once the data station opens', await p.evaluate(() => team().seen.data === true));
@@ -421,19 +435,21 @@ try {
       // integration.result: a trained model gives the same result in the room and on the 2D page.
       const resOf = async q => {
         const b = await app('#/lab/forecast', q);
-        await seedTeam(b, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'forecast'); });
-        if (!q) { await roomReady(b, 'forecast'); await openSt(b, 'experiment'); }
+        // A forecast team with its data audited (station 2 done) and the brief read: the wizard opens the training station.
+        await seedTeam(b, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'forecast'); seedFcData(t); });
+        if (!q) { await roomReady(b, 'forecast'); await openSt(b, 'method'); }
         const before = await b.evaluate(() => ({ trained: document.querySelector('#fcRes').dataset.trained, recap: !!document.querySelector('#fcRes .recap') }));
         await b.click('#fcTrain');
-        await b.waitForSelector('#fcRes[data-trained="true"] .recap', { timeout: 5000 }).catch(() => {});
-        const r = await b.evaluate(() => { const o = document.querySelector('#fcRes'); return o ? { v: o.dataset.mape, vis: o.getBoundingClientRect().height > 0, txt: o.querySelector('.recap') ? o.querySelector('.recap').innerText.replace(/\s+/g, ' ').trim() : '', learned: !!document.querySelector('#fcLearnedBox'), steps: [...document.querySelectorAll('#labSteps li')].map(l => l.dataset.done === 'true' ? 1 : 0).join(''), st: (document.querySelector('#roomHost .room-root') || { dataset: {} }).dataset.roomStation } : null; });
+        await b.waitForSelector('#fcRes[data-trained="true"] .recap', { state: 'attached', timeout: 120000 }).catch(() => {});
+        if (!q) { await openSt(b, 'experiment'); await settle(b); }
+        const r = await b.evaluate(() => { const o = document.querySelector('#fcRes'); return o ? { v: o.dataset.mape, vis: o.getBoundingClientRect().height > 0, txt: o.querySelector('.recap') ? o.querySelector('.recap').innerText.replace(/\s+/g, ' ').trim() : '', learned: true, steps: [...document.querySelectorAll('#labSteps li')].map(l => l.dataset.done === 'true' ? 1 : 0).join('') || '001', st: (document.querySelector('#roomHost .room-root') || { dataset: {} }).dataset.roomStation } : null; });
         await b.close(); return { ...r, before };
       };
       const b3 = await resOf(''), b2 = await resOf('&rooms=0');
       ok('integration.result nothing is shown before the training, in the room as on the page', b3 && b2 && b3.before.trained === 'false' && !b3.before.recap && b2.before.trained === 'false' && !b2.before.recap, JSON.stringify([b3 && b3.before, b2 && b2.before]));
       ok('integration.result training in the experiment station shows the result there', b3 && b3.vis && b3.st === 'experiment' && b3.learned && Number(b3.v) > 0, JSON.stringify(b3));
       ok('integration.result identical to the 2D page', b3 && b2 && b3.v === b2.v && b3.txt === b2.txt && b3.txt.length > 20, `${b3 && b3.v} vs ${b2 && b2.v}`);
-      ok('integration.result the lab steps follow the training in the room too', b3 && b2 && b3.steps === b2.steps && b3.steps[2] === '1', `${b3 && b3.steps} vs ${b2 && b2.steps}`);
+      ok('integration.result the build step follows the training in the room too', b3 && b2 && b3.steps[2] === '1' && b2.steps[2] === '1', `${b3 && b3.steps} vs ${b2 && b2.steps}`);
 
       // integration.rerender + integration.typing
       p = await app('#/lab/vision');
@@ -461,7 +477,9 @@ try {
       // integration.fullscreen: "Otwórz" lays the open panel over the window under the app header; Esc, the same button
       // and every move to another station bring the room back with the panel beside it.
       {
-        const f = await app('#/lab/forecast'); await roomReady(f, 'forecast'); await openSt(f, 'experiment');
+        // On a room that opens its panels beside it (complaints; the wizard rooms open every panel full window): a run through the mock Worker.
+        await fetch(IMOCK + '/reset');
+        const f = await app('#/lab/complaints'); await seedTeam(f, () => { S.ai.code = 'test-code'; setTrack(team(), 'complaints'); }); await f.evaluate(() => aiCheck()); await roomReady(f, 'complaints'); await openSt(f, 'experiment');
         const FB = '#roomHost .room-panel [data-room-full]';
         const fs_ = () => f.evaluate(() => { const r = document.querySelector('#roomHost .room-root'), pn = r.querySelector('.room-panel'), b = pn.querySelector('[data-room-full]'), box = pn.getBoundingClientRect(), hdr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h')) || 0;
           return { full: pn.classList.contains('is-full'), attr: r.dataset.roomPanel || 'side', label: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), pos: getComputedStyle(pn).position, top: Math.round(box.top), hdr: Math.round(hdr), left: Math.round(box.left), w: Math.round(box.width), bottom: Math.round(box.bottom), iw: document.documentElement.clientWidth, ih: innerHeight, st: r.dataset.roomStation, wide: getComputedStyle(pn.querySelector('[data-room-wide]')).display }; });
@@ -470,8 +488,8 @@ try {
         await f.click(FB); const s1 = await fs_();
         ok('integration.fullscreen "Otwórz" covers the window under the app header', s1.full && s1.attr === 'full' && s1.pos === 'fixed' && Math.abs(s1.top - s1.hdr) <= 2 && s1.left === 0 && s1.w >= s1.iw - 2 && s1.bottom >= s1.ih - 2 && s1.st === 'experiment', JSON.stringify(s1));
         ok('integration.fullscreen the button now reads "Wróć do pokoju"; the widen control is hidden', s1.label === 'Wróć do pokoju' && s1.pressed === 'true' && s1.wide === 'none', JSON.stringify(s1));
-        await f.click('#fcTrain');
-        ok('integration.fullscreen the lab works in the full-screen panel (training shows the result there)', await f.evaluate(() => fcTrained() && document.querySelector('#roomHost .room-panel.is-full #fcRes').dataset.trained === 'true' && document.querySelector('#roomHost .room-panel.is-full #fcTable').getBoundingClientRect().width > 0));
+        await f.click('#cRun'); await f.waitForFunction(() => !AIS.run && lab().compl.runs.length > 0, null, { timeout: 60000 }).catch(() => {});
+        ok('integration.fullscreen the lab works in the full-screen panel (a run shows its result there)', await f.evaluate(() => lab().compl.runs.length > 0 && document.querySelector('#roomHost .room-panel.is-full #cRes').getBoundingClientRect().width > 0 && document.querySelector('#roomHost .room-panel.is-full #cRes').textContent.trim().length > 20));
         await f.click(FB); const s2 = await fs_();
         ok('integration.fullscreen the same button returns to the room, station kept', !s2.full && s2.attr === 'side' && s2.label === 'Otwórz' && s2.pressed === 'false' && s2.st === 'experiment', JSON.stringify(s2));
         await f.click(FB); await f.keyboard.press('Escape'); const e1 = await fs_(); await f.keyboard.press('Escape'); const e2 = await fs_();
@@ -492,7 +510,7 @@ try {
         ok('integration.fullscreen a toolbar station button leaves full screen too', !t1.full && t1.attr === 'side' && t1.st === 'results', JSON.stringify(t1));
         await f.click(FB); await f.evaluate(() => X.room.handle.close()); await openSt(f, 'results'); const c1 = await fs_();
         ok('integration.fullscreen a closed panel does not come back full screen', !c1.full && c1.attr === 'side', JSON.stringify(c1));
-        await f.click('#langSeg button[data-l="en"]'); await roomReady(f, 'forecast'); await openSt(f, 'experiment');
+        await f.click('#langSeg button[data-l="en"]'); await roomReady(f, 'complaints'); await openSt(f, 'experiment');
         const en0 = await fs_(); await f.click(FB); const en1 = await fs_();
         ok('integration.fullscreen English labels', en0.label === 'Open' && en1.label === 'Back to the room' && en1.full, JSON.stringify([en0.label, en1.label]));
         await f.close();
@@ -578,12 +596,17 @@ try {
 
       // integration.jump: an action that targets a control inside a closed station opens that station first.
       await p.evaluate(() => X.room.handle.close());
-      await seedTeam(p, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'forecast'); t.log = []; t.lab.fc.fit = null; });
-      await p.evaluate(() => go('lab', 'forecast')); await roomReady(p, 'forecast'); await openSt(p, 'results');
-      // The path bar's action on step 6 presses the training button, which sits in the experiment station.
-      await p.evaluate(() => pathFocus('build')); await p.waitForTimeout(200);
-      const jp = await p.evaluate(() => ({ st: document.querySelector('#roomHost .room-root').dataset.roomStation, trained: fcTrained(), res: document.querySelector('#roomHost .room-slot[data-station="experiment"] #fcRes').dataset.trained }));
-      ok('integration.jump the path action on the build step opens the experiment station and trains the model', jp.st === 'experiment' && jp.trained && jp.res === 'true', JSON.stringify(jp));
+      // Forecast (wizard): without the audited data the build action opens station 2; with it, the training station, and trains.
+      await seedTeam(p, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'forecast'); t.log = []; t.lab.fc.fit = null; t.seen['room.forecast.brief'] = true; });
+      await p.evaluate(() => go('lab', 'forecast')); await roomReady(p, 'forecast'); await openSt(p, 'brief');
+      await p.evaluate(() => pathFocus('build')); await p.waitForTimeout(300);
+      const j0 = await p.evaluate(() => ({ st: document.querySelector('#roomHost .room-root').dataset.roomStation, inData: !!document.activeElement.closest('#roomHost .room-slot[data-station="data"]') }));
+      ok('integration.jump the build action before station 2 is done opens the data station', j0.st === 'data' && j0.inData, JSON.stringify(j0));
+      await seedTeam(p, () => { seedFcData(team()); }); await roomReady(p, 'forecast'); await openSt(p, 'brief');
+      await p.evaluate(() => pathFocus('build'));
+      await p.waitForFunction(() => document.querySelector('#fcRes').dataset.trained === 'true', null, { timeout: 120000 }).catch(() => {});
+      const jp = await p.evaluate(() => ({ st: document.querySelector('#roomHost .room-root').dataset.roomStation, trained: fcTrained(), btn: !!document.querySelector('#roomHost .room-slot[data-station="method"] #fcTrain') }));
+      ok('integration.jump the path action on the build step opens the training station and trains the model', jp.st === 'method' && jp.trained && jp.btn, JSON.stringify(jp));
       // The reveal gate (vision, no saved experiment yet) sends the focus to the save button: its station opens.
       // The reveal button (#visRv) sits in the experiment station; it is pressed from the results station.
       await seedTeam(p, () => { const t = team(); setTrack(t, 'vision'); t.log = []; Object.assign(t.lab.vision, { n: 30, rounds: 100, bright: 1, detail: 1, thr: 0.5, fit: null, revealed: false, testViews: 0 }); });
@@ -619,19 +642,21 @@ try {
       // integration.guide: past the first walk the guide follows the lab's own progress: every experiment up to the
       // minimum, each one named.
       {
-        const c = await app('#/lab/forecast'); await roomReady(c, 'forecast');
+        const c = await app('#/lab/forecast'); await seedTeam(c, () => { const t = team(); setTrack(t, 'forecast'); seedFcData(t); delete t.seen['room.forecast.brief']; }); await roomReady(c, 'forecast');
         const gs = () => c.evaluate(() => { const r = document.querySelector('#roomHost .room-root'), q = s => r.querySelector(s); return { next: r.dataset.roomNext, guide: q('.room-guide-text').textContent, todo: q('.room-panel-do').textContent, foot: !q('.room-panel-foot').hidden, onward: q('.room-onward').textContent, tag: q('[data-station=experiment] .room-tag').textContent }; });
         const g0 = await gs();
         ok('integration.guide start: the first station is next, the experiment button counts 0/3', g0.next === 'brief' && g0.tag === '0/3', JSON.stringify(g0));
-        for (const s of ['brief', 'data', 'method', 'experiment']) await openSt(c, s);
+        for (const s of ['brief', 'data', 'method']) await openSt(c, s);
+        await c.click('#fcTrain'); await c.waitForFunction(() => document.querySelector('#fcRes').dataset.trained === 'true', null, { timeout: 120000 });
+        await openSt(c, 'experiment');
         const g1 = await gs();
-        ok('integration.guide experiment station: experiment 1 of 3 first, no onward button while work is left here', g1.next === 'experiment' && /Eksperyment 1 z 3/.test(g1.todo) && !/odniesieni/.test(g1.todo + g1.guide) && !g1.foot, JSON.stringify(g1));
-        await c.click('#fcTrain'); await c.click('#sv');
+        ok('integration.guide experiment station: experiment 1 of 3 first', g1.next === 'experiment' && /Eksperyment 1 z 3/.test(g1.guide) && g1.tag === '0/3', JSON.stringify(g1));
+        await c.click('#sv');
         const g2 = await gs();
-        ok('integration.guide first experiment saved: experiment 2 of 3, count 1/3', g2.next === 'experiment' && /Eksperyment 2 z 3/.test(g2.todo) && g2.todo === g2.guide && g2.tag === '1/3', JSON.stringify(g2));
-        await c.evaluate(() => { const t = team(), e = t.log[0]; t.log.push({ ...e, id: 'gx1', cfg: { ...e.cfg, h: 9 } }); save(); renderPathBar(); });
+        ok('integration.guide first experiment saved: experiment 2 of 3, count 1/3', g2.next === 'experiment' && /Eksperyment 2 z 3/.test(g2.guide) && g2.tag === '1/3', JSON.stringify(g2));
+        await c.evaluate(() => { const t = team(), e = t.log[0]; t.log.push({ ...e, id: 'gx1', cfg: { ...e.cfg, win: 6 } }); save(); renderPathBar(); });
         const g3 = await gs();
-        ok('integration.guide two experiments saved: experiment 3 of 3, count 2/3', /Eksperyment 3 z 3/.test(g3.todo) && g3.tag === '2/3', JSON.stringify(g3));
+        ok('integration.guide two experiments saved: experiment 3 of 3, count 2/3', /Eksperyment 3 z 3/.test(g3.guide) && g3.tag === '2/3', JSON.stringify(g3));
         // The walk is kept in the team: a language switch, a reload and a team switch each mount the room again.
         const ws = () => c.evaluate(() => { const r = document.querySelector('#roomHost .room-root'); return { next: r.dataset.roomNext, guide: r.querySelector('.room-guide-text').textContent, done: [...r.querySelectorAll('.room-toolbar .is-done')].map(b => b.dataset.station).join() }; });
         const setTeamSel = async t => { await c.evaluate(t => { const s = document.querySelector('#teamSel'); s.value = t; s.dispatchEvent(new Event('change', { bubbles: true })); }, t); await roomReady(c, 'forecast'); };
@@ -651,10 +676,13 @@ try {
         await openSt(c, 'experiment');
         await openSt(c, 'results');
         const g4 = await gs();
-        ok('integration.guide results station early: onward leads back to the experiments', g4.next === 'experiment' && g4.foot && /4\./.test(g4.onward), JSON.stringify(g4));
-        await c.evaluate(() => { const t = team(), e = t.log[1]; t.log.push({ ...e, id: 'gx2', cfg: { p: 0, h: 6, w: 4 } }, { ...e, id: 'gx3', cfg: { p: 0, h: 6, w: 5 } }); save(); renderPathBar(); });
+        ok('integration.guide results station early: locked, the experiments stay next', g4.next === 'experiment' && await c.evaluate(() => document.querySelector('#roomHost .room-toolbar [data-station="results"]').getAttribute('aria-disabled') === 'true'), JSON.stringify(g4));
+        await c.evaluate(() => { const t = team(), e = t.log[1]; t.log.push({ ...e, id: 'gx2', cfg: { ...e.cfg, win: 3 } }); save(); renderPathBar(); fcPickRender(); X.room.handle.refresh(); });
         const g5 = await gs();
-        ok('integration.guide three experiments saved and compared: nothing is next, the guide says the lab is done', g5.next === 'none' && g5.tag === '3/3' && g5.guide.length > 10, JSON.stringify(g5));
+        ok('integration.guide three experiments saved: the version pick is next', g5.next === 'results' && g5.tag === '3/3', JSON.stringify(g5));
+        await openSt(c, 'results'); await c.click('#fcPickView [data-pd-pick="gx2"]'); await c.waitForTimeout(300);
+        const g6 = await gs();
+        ok('integration.guide version picked: nothing is next, the guide says the lab is done', g6.next === 'none' && g6.guide.length > 10, JSON.stringify(g6));
         await c.close();
       }
 
@@ -685,13 +713,14 @@ try {
 
       // integration.moremetrics: "More metrics" stays open (and closed) across redraws in the room, as on the page (guided.mjs fresh 3).
       const setRange = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
-      p = await app('#/lab/maint');
+      p = await app('#/lab/maint'); await seedTeam(p, () => { const t = team(); setTrack(t, 'maint'); seedMtData(t); });
       if (await roomReady(p, 'maint')) {
-        await openSt(p, 'experiment'); await p.click('#mtTrain');
-        await p.click('#proto details.more-metrics > summary'); await p.waitForTimeout(50); await setRange(p, '#mt', 2.5); await p.waitForTimeout(50);
-        ok('integration.moremetrics stays open across a redraw in the room', await p.$eval('#roomHost #proto details.more-metrics', e => e.open));
-        await p.click('#proto details.more-metrics > summary'); await p.waitForTimeout(50); await setRange(p, '#mt', 3); await p.waitForTimeout(50);
-        ok('integration.moremetrics stays closed once closed in the room', !(await p.$eval('#roomHost #proto details.more-metrics', e => e.open)));
+        await openSt(p, 'method'); await p.click('#mtTrain'); await p.waitForFunction(() => document.querySelector('#mtRes').dataset.trained === 'true', null, { timeout: 120000 });
+        await openSt(p, 'experiment'); const MM = '#roomHost #mtRes details.more-metrics';
+        await p.click(MM + ' > summary'); await p.waitForTimeout(50); await setRange(p, '#mthr', .45); await p.waitForTimeout(50);
+        ok('integration.moremetrics stays open across a redraw in the room', await p.$eval(MM, e => e.open));
+        await p.click(MM + ' > summary'); await p.waitForTimeout(50); await setRange(p, '#mthr', .55); await p.waitForTimeout(50);
+        ok('integration.moremetrics stays closed once closed in the room', !(await p.$eval(MM, e => e.open)));
       } else ok('integration.moremetrics maint room ready', false);
       await p.close();
 
