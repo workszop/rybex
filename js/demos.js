@@ -20,12 +20,21 @@ function RISK_SCENARIOS(){return[
   {t:T('Sprawdzimy w umowie, czy dostawca nie przechowuje danych, i wtedy wyślemy całą treść.'),fb:T('Nawet jeśli dostawca niczego nie przechowuje, imię i telefon klienta i tak wychodzą z zakładu do innej firmy. Czysta umowa tego nie załatwia: najpierw usuńcie to, czego model do kategorii nie potrzebuje.')},
   {t:T('Najpierw zamaskujemy imię, telefon i adres, a potem sprawdzimy przetwarzanie lokalne.'),fb:T('Słusznie – do ustalenia kategorii model nie potrzebuje telefonu ani adresu. W aplikacji reklamacje są syntetyczne, ale w prawdziwym zakładzie wysłanie numeru telefonu do dostawcy modelu to problem prawny i zaufania.'),good:true},
   {t:T('Dodamy do formularza prośbę, żeby klienci nie wpisywali telefonu ani adresu.'),fb:T('Klienci i tak je wpiszą, bo chcą, żeby ktoś oddzwonił. Zakład odpowiada za to, co sam wysyła dalej, więc filtr musi stać po waszej stronie.')}]},
+...(team().track==='complaints'?[
+ {id:'hallucination',persona:'piotr',link:['lab','complaints'],linkT:T('Laboratorium: analiza reklamacji','Build lab: complaint analysis'),title:T('Zmyślona obietnica w odpowiedzi','A made-up promise in the reply'),
+  situation:T('Projekt odpowiedzi do klienta, napisany przez model, obiecuje zwrot pieniędzy w 3 dni. Procedura reklamacji niczego takiego nie przewiduje.','A draft reply to a customer, written by the model, promises a refund within 3 days. The complaints procedure says nothing of the kind.'),
+  question:T('Czy ten szkic może pójść do klienta?','Can this draft go to the customer?'),options:[
+  {t:T('Tak, jeśli dopiszemy na końcu „odpowiedź przygotowana automatycznie”.','Yes, if we add “this reply was prepared automatically” at the end.'),fb:T('Dopisek nie zmienia obietnicy. Klient ma na piśmie zwrot w 3 dni i zakład będzie musiał się z tego tłumaczyć.','The note does not change the promise. The customer has a refund within 3 days in writing and the plant will have to answer for it.')},
+  {t:T('Tak, bo zwroty i tak zwykle się zdarzają, więc nic złego się nie stanie.','Yes, refunds happen anyway, so nothing bad will come of it.'),fb:T('Zwykle to nie procedura. Model pisze to, co brzmi prawdopodobnie, a obietnica bez podstawy wiąże zakład wobec klienta.','Usually is not the procedure. The model writes what sounds likely, and a promise with no basis binds the plant to the customer.')},
+  {t:T('Nie: konsultant poprawia szkic i wysyła tylko to, co wynika z procedury.','No: an agent corrects the draft and sends only what follows from the procedure.'),fb:T('Słusznie – model przygotowuje szkic, a decyzję i podpis bierze człowiek. Dlatego w waszym wdrożeniu konsultant zatwierdza albo poprawia każdą odpowiedź.','Right – the model prepares the draft, a person takes the decision and signs it. That is why in your go-live an agent approves or corrects every reply.'),good:true}]}
+ ]:[
  {id:'hallucination',persona:'piotr',link:['lab','rag'],linkT:T('Laboratorium: asystent wiedzy (RAG)'),title:T('Halucynacja procedury'),
   situation:T('Asystent wiedzy odpowiedział na pytanie o wybrzuszoną puszkę pewnym tonem, ale bez trafnego źródła.'),
   question:T('Czy wolno wywiesić tę odpowiedź przy linii?'),options:[
   {t:T('Wywiesimy ją z dopiskiem „w razie wątpliwości sprawdź u kierownika zmiany”.'),fb:T('Przy linii nikt nie dzwoni do kierownika przy każdej puszce – ludzie zrobią to, co jest napisane. Dopisek nie poprawia treści, która nie ma źródła.')},
   {t:T('Wywiesimy ją, jeśli dwie osoby z jakości uznają, że zgadza się z obecną praktyką.'),fb:T('Zgoda dwóch osób opiera się na pamięci, nie na procedurze. Jeśli procedura się zmieniła, błąd trafi na linię z podpisem jakości, a w audycie nikt nie wskaże źródła.')},
-  {t:T('Nie wywiesimy: potrzebna jest odpowiedź ze źródłem w procedurze albo odmowa.'),fb:T('Słusznie – przy linii liczy się źródło, które da się sprawdzić. Uczciwe „nie wiem” jest bezpieczniejsze niż pewna, zmyślona instrukcja, i właśnie to sprawdza laboratorium RAG.'),good:true}]},
+  {t:T('Nie wywiesimy: potrzebna jest odpowiedź ze źródłem w procedurze albo odmowa.'),fb:T('Słusznie – przy linii liczy się źródło, które da się sprawdzić. Uczciwe „nie wiem” jest bezpieczniejsze niż pewna, zmyślona instrukcja, i właśnie to sprawdza laboratorium RAG.'),good:true}]}
+ ]),
  {id:'aiact',persona:'piotr',link:['arch'],linkT:T('Architektura: weryfikacja przez człowieka'),title:T('AI Act: o co zapyta dział zgodności'),
   situation:T('Kontrola wizyjna na linii może zatrzymać produkcję żywności.'),
   question:T('Co to oznacza dla obowiązków zgodności?'),

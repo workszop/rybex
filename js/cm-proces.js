@@ -94,7 +94,7 @@ const CP_BLOCKS=()=>[
  ['b4',T('Kategoria, zagrożenie i projekt odpowiedzi','Category, hazard and draft reply'),T('JSON odczytany przez aplikację','JSON read by the app')],
  ['b5',T('Sprawdzenie przez człowieka','A human check'),T('pilne do działu jakości w 24 h, odpowiedź zatwierdza konsultant','urgent to quality within 24 h, an agent approves the reply')],
  ['x0',T('Trenowanie modelu na zgłoszeniach','Training the model on the tickets'),T('zmiana wag modelu','changing the model’s weights')],
- ['x1',T('Wyszukanie fragmentów w bazie wektorowej','Finding fragments in a vector base'),T('tak działa asystent wiedzy (RAG)','that is how the knowledge assistant works (RAG)')],
+ ['x1',T('Wyszukanie fragmentów w bazie wektorowej','Finding fragments in a vector base'),T('tak szuka się odpowiedzi w dokumentach (RAG); reklamacji się nie wyszukuje, tylko przydziela im kategorię','that is how answers are found in documents (RAG); a complaint is not searched for, it gets a category')],
  ['x2',T('Automatyczna wysyłka odpowiedzi','Sending the reply automatically'),T('do klienta, bez czytania przez człowieka','to the customer, unread by a person')]];
 const CP_SLOTS=['B0','B1','B2','B3','B4','B5','X0','X1','X2'],CP_POOL=['b3','x1','b0','b5','x0','b2','b4','x2','b1'];
 const cpRight=(slot,b)=>!!b&&(slot[0]==='X'?b[0]==='x':b==='b'+slot.slice(1));
