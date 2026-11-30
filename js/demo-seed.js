@@ -48,6 +48,9 @@ function demoSeed(){const p=new URLSearchParams(location.search),force=p.get('de
  const slots=Array.from({length:TEAM_COUNT},(_,i)=>i+1),has=k=>Object.hasOwn(S.teams,k),pristine=k=>{if(!has(k))return true;const t=S.teams[k];return!t.name.trim()&&!t.log.length&&!t.onboardedAt&&!t.goal.trim()},
   mine=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME);
  if(mine&&!force)return;const slot=mine||slots.find(pristine);if(!slot)return;
- const t=normTeam(DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;save();
+ const t=normTeam(DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;
+ // The vision demo team (js/vision-pages.js) goes into the next empty slot, found by its own name on ?demo=1.
+ {const mv=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_VIS),sv=mv||slots.find(k=>k!==slot&&pristine(k));if(sv){const v=normTeam(DEMO_TEAM_VIS());v.badges=earnedBadges(v);S.teams[sv]=v}}
+ save();
  // ?demo=1 works once: without the parameter a reload keeps what the presenter changed.
  if(force){p.delete('demo');history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:'')+location.hash)}}
