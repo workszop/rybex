@@ -25,14 +25,18 @@
   background: transparent; border: 1px solid transparent; border-radius: var(--r-pill, 999px); padding: 7px 12px; cursor: pointer;
 }
 .room-btn { display: inline-flex; align-items: center; gap: 7px; }
-/* The station's place in the walk: outlined = still ahead, filled = next, tick = visited. */
+/* The station's place in the walk: outlined = still ahead, filled = next; a visited one keeps its number and gets a
+   green tick after its name (before the counter tag, hence the order values). */
 .room-n {
   flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
   font-size: 12px; font-weight: 700; line-height: 1; border: 1.5px solid var(--line-strong, #857C69); color: var(--ink-2, #44403C);
+  font-variant-numeric: tabular-nums; text-box: trim-both cap alphabetic; /* digits centred on their own height, not the font's ascent/descent */
 }
 .room-btn.is-next .room-n { background: var(--ink, #1C1917); border-color: var(--ink, #1C1917); color: var(--paper, #fff); }
-.room-btn.is-done .room-n { font-size: 0; border-color: var(--green, #2F8F47); background: var(--green, #2F8F47); }
-.room-btn.is-done .room-n::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.room-btn.is-done::after { content: ""; order: 1; flex: none; width: 13px; height: 10px; margin-left: -1px; background: var(--green, #2F8F47);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 10'%3E%3Cpath d='M1.5 5.2l3.4 3.3 6.6-7' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 10'%3E%3Cpath d='M1.5 5.2l3.4 3.3 6.6-7' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.room-btn .room-tag { order: 2; }
 .room-tag { font: 500 12px/1 var(--font-mono, ui-monospace, monospace); padding: 3px 6px; border-radius: var(--r-pill, 999px); background: var(--paper-3, #EAE6E0); color: var(--ink, #1C1917); }
 .room-tag[hidden], .room-panel-foot[hidden] { display: none; }
 .room-btn:hover { background: var(--paper-3, #EAE6E0); }
