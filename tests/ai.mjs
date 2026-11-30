@@ -514,12 +514,16 @@ try {
     await p.evaluate(() => go('demos', 'tok')); await p.waitForSelector('#tokOut .stat');
     const tk = await p.$$eval('#tokOut .stat', s => s.map(x => [x.querySelector('b').textContent, x.querySelector('span').textContent]));
     ok('token demo shows characters per token', tk.some(([v, l]) => /znaków na token/.test(l) && !/%/.test(v)), JSON.stringify(tk));
-    await p.evaluate(() => go('lab', 'maint')); await p.click('#mtTrain'); await p.waitForSelector('#proto .conf', { state: 'attached' }); // scores show once the model is trained; folded in details.more-metrics
+    // The machine-failure lab trains only on audited data: the exports added and every problem in them decided (station 2).
+    await p.evaluate(() => { const t = team(), L = t.lab.mt, f = PD_MT_FILES.slice(); t.dataFolders = PD_DEMO_DATA.maint.folders.slice(); t.dataOk = true; L.data = { files: f, read: f.slice(), clean: { ...PD_DEMO_DATA.maint.clean } }; save(); go('lab', 'maint'); });
+    await p.click('#mtTrain'); await p.waitForSelector('#proto .conf', { state: 'attached', timeout: 90000 }); // scores show once the model is trained; folded in details.more-metrics
     const cm = await p.$$eval('#proto .conf', e => e.map(x => x.textContent).join(' '));
     ok('maintenance confusion matrix says failure, not defect', /awari/i.test(cm) && !/wada/i.test(cm), cm.slice(0, 160));
     const jl = await p.$$eval('#labJump button', b => b.map(x => x.textContent.trim()));
     ok('lab has jump links Dane / Budowa / Eksperyment / Wyniki', JSON.stringify(jl) === JSON.stringify(['Dane', 'Budowa', 'Eksperyment', 'Wyniki']), JSON.stringify(jl));
+    // The smooth scroll can start far down the page (the training button sits low in the machine-failure lab): wait until it stops.
     await p.click('#labJump button[data-j="labMethod"]'); await p.waitForTimeout(700);
+    await p.waitForFunction(() => new Promise(r => { const a = scrollY; setTimeout(() => r(scrollY === a), 250); }), null, { timeout: 5000 }).catch(() => {});
     const top = await p.$eval('#labMethod', e => e.getBoundingClientRect().top);
     ok('jump link brings the section just below the sticky bars', top >= 0 && top < 260, String(top));
     await p.evaluate(() => go('lab', 'rag')); await p.waitForSelector('#ragRun');

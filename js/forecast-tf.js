@@ -15,7 +15,8 @@ function ftfSamples(series,cut,win){const xs=[],ys=[];
 // products, 0 = only from the forecast product, rounds}. y: the forecast product's 36 months; others: the other products' series.
 // h: the last h months are hidden from the model (for every product: no peeking into any product's future).
 // step(k) runs k rounds (one round = one Adam step over all samples); curve[r] = [error % on the training months,
-// error % on the hidden months]; forecast() = the h hidden months, predicted one after another (each prediction feeds the next).
+// error % on the hidden months (null when h = 0)]; forecast(ahead = h) = the next months after the training part, predicted one
+// after another (each prediction feeds the next). h = 0 trains on every month (the go-live planner forecasts forecast(6)).
 function ftfTrainer(cfg,y,others,h){const cut=y.length-h,win=Math.min(cfg.win,cut-2),series=cfg.pool?[y,...others]:[y],S=ftfSamples(series,cut,win),n=S.ys.length,D=win+12;
  const flat=new Float32Array(n*D);S.xs.forEach((x,i)=>flat.set(x,i*D));const st=tfStats(flat,n,D);for(let j=win;j<D;j++){st.mu[j]=0;st.sd[j]=1}
  const X=tf.tensor2d(tfZ(flat,n,D,st),[n,D]),Y=tf.tensor2d(S.ys,[n,1]),sc=y.slice(0,cut).reduce((a,b)=>a+b,0)/cut,net=tf.sequential();
@@ -25,10 +26,10 @@ function ftfTrainer(cfg,y,others,h){const cut=y.length-h,win=Math.min(cfg.win,cu
  // In-sample fit for the product's own training months (one step ahead), and the recursive forecast of the hidden months.
  const own=ftfSamples([y],cut,win),on=own.ys.length,OX=tf.tensor2d(tfZ(Float32Array.from(own.xs.flat()),on,D,st),[on,D]);
  const fitted=()=>{const p=tf.tidy(()=>net.predict(OX)),d=p.dataSync();p.dispose();return Array.from(d,v=>v*sc)};
- const forecast=()=>{const hist=y.slice(0,cut).map(v=>v/sc),o=[];for(let k=0;k<h;k++){const t=cut+k,m=(FTF_START+t)%12,v=one([...hist.slice(hist.length-win),...Array.from({length:12},(_,j)=>j===m?1:0)]);hist.push(v);o.push(v*sc)}return o};
+ const forecast=(ahead=h)=>{const hist=y.slice(0,cut).map(v=>v/sc),o=[];for(let k=0;k<ahead;k++){const t=cut+k,m=(FTF_START+t)%12,v=one([...hist.slice(hist.length-win),...Array.from({length:12},(_,j)=>j===m?1:0)]);hist.push(v);o.push(v*sc)}return o};
  const pct=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i])/b[i],0)/a.length*100;
  const M={cfg:{...cfg,win},n,round:0,curve:[],net,fitted,forecast,
   step(k){for(let it=0;it<k&&M.round<cfg.rounds;it++){opt.minimize(()=>tf.losses.meanSquaredError(Y,net.apply(X)));M.round++;
-    if(M.round%Math.ceil(cfg.rounds/50)===0||M.round===cfg.rounds)M.curve.push([pct(fitted(),y.slice(win,cut)),pct(forecast(),y.slice(cut))])}return M.round>=cfg.rounds},
+    if(M.round%Math.ceil(cfg.rounds/50)===0||M.round===cfg.rounds)M.curve.push([pct(fitted(),y.slice(win,cut)),h?pct(forecast(),y.slice(cut)):null])}return M.round>=cfg.rounds},
   dispose(){X.dispose();Y.dispose();OX.dispose();net.dispose();opt.dispose()}};
  return M}

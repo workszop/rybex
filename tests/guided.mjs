@@ -1,5 +1,5 @@
 // Probes for the guided simulation path. Starts the mock server itself.
-// Usage: cd tests && node guided.mjs [section...]   (sections: smoke state gloss recap story path quiz labstart vistrain note exit1 gate site world risk golive challenge badges example exit2 trainer a11y copy final fresh ragdata ragtypes persona simplify simplify2 labsteps nocompare cmflow oldfile)
+// Usage: cd tests && node guided.mjs [section...]   (sections: smoke state gloss recap story path quiz labstart vistrain note exit1 gate site world risk golive challenge badges example exit2 trainer a11y copy final fresh ragdata ragtypes persona fcwiz mtwiz simplify simplify2 labsteps nocompare cmflow oldfile)
 // PW_TIMEOUT=<ms> shortens Playwright's waits while iterating on one section.
 // UX regression suite (ux-audit/regression.mjs) – NODE_PATH is ignored by ESM imports, so link the deps once:
 //   ln -sfn ../tests/node_modules ux-audit/node_modules   (ux-audit/* is gitignored)
@@ -31,7 +31,18 @@ async function fresh(hash = '#/home', q = '', vp = { width: 1440, height: 900 },
   if (process.env.PW_TIMEOUT) { ctx.setDefaultTimeout(+process.env.PW_TIMEOUT); ctx.setDefaultNavigationTimeout(30000); }
   const p = await ctx.newPage(); p.errs = [];
   // qz(t, ...demoKeys): marks those demo quizzes as answered correctly (a demo counts as done only after its quiz).
-  await p.addInitScript(() => { window.qz = (t, ...ks) => ks.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES(t.track)[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' }; if (k === 'life') t.disc = Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['life' + i, 'Odpowiedź zespołu z dyskusji.'])); }); });
+  // pdAudit(t, k): the audited data of a forecast / machine-failure team, as a team that did the Data page and lab station 2 has it:
+  // the useful drive folders marked and checked green, every export added and read, each trap decided (the demo team's choices).
+  // keep = a trap kind left in the data (the model then trains on it and the result carries the trap tag).
+  // Saved experiments in the shape the forecast / machine-failure wizard labs store (settings + result), for states "after the lab".
+  await p.addInitScript(() => { window.mkPdRun = (k, id, o = {}) => k === 'forecast'
+    ? { id, ts: '', track: k, cfg: { p: 0, win: 12, hidden: 0, pool: 0, rounds: 200, h: 6, ...(o.cfg || {}) }, res: { mape: o.mape ?? .08, mae: o.mae ?? 12, train: .03, trained: true, primary: { m: 'MAPE', v: o.mape ?? .08, hi: false, test: true } }, note: o.note || 'n', testViews: 0 }
+    : { id, ts: '', track: k, cfg: { f: { temp_c: 1, vibration_mm_s: 1, pressure_bar: 0 }, win: 1, hidden: 0, rounds: 300, thr: .5, keys: ['temp_c', 'vibration_mm_s'], ...(o.cfg || {}) }, res: { f1: .6, p: .6, r: .6, ev: { caught: o.caught ?? 3, total: 3, delay: o.delay ?? 2 }, fp: o.fp ?? 4, trained: true, primary: { m: 'F1', v: .6, hi: true, test: true } }, note: o.note || 'n', testViews: 0 }; });
+  await p.addInitScript(() => { window.pdAudit = (t, k, keep) => { const D = PD_DEMO_DATA[k], L = t.lab[k === 'forecast' ? 'fc' : 'mt'], f = k === 'forecast' ? PD_FC_FILES.map(x => x[0]) : PD_MT_FILES.slice();
+    t.dataFolders = D.folders.slice(); t.dataOk = true; t.seen.data = true; L.data = { files: f, read: f.slice(), clean: { ...D.clean } }; if (keep) L.data.clean[keep] = 'keep'; return t; }; });
+  await p.addInitScript(() => { window.qz = (t, ...ks) => ks.forEach(k => { const Q = QUIZZES(t.track || team().track); t.quizzes[k] = { answers: Object.fromEntries(Q[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' };
+    // Every track is a wizard track: its lifecycle also wants a discussion answer per stage.
+    if (k === 'life') { t.disc = t.disc || {}; Q.life.forEach((_, i) => { t.disc['life' + i] = t.disc['life' + i] || 'Odpowiedź zespołu z dyskusji.'; }); } }); });
   // Seeded model runs in the shapes the two language-model labs store: a result on screen without a batch of mock calls.
   await p.addInitScript(() => { const sum = n => ({ model: 'deepseek', calls: n, inTok: 1, outTok: 1, cost: 0, paid: 0, ms: 1, cached: 0 });
     window.mkComplRun = (id, set = 'dev', o = {}) => { const ids = Array.from({ length: set === 'test' ? 24 : set === 'dev16' ? 16 : 36 }, (_, i) => (set === 'test' ? 37 : set === 'dev16' ? 21 : 1) + i); return { id, ts: '', ver: 'v1', model: 'deepseek', shots: set === 'dev16' ? 5 : 0, set, n: ids.length, failed: 0, acc: .5, macro: .5, safety: .5, safetyFalse: 0, sum: sum(ids.length), ids, preds: ids.map(() => ({ c: 'other', h: false, r: '', bad: false })), ...o }; };
@@ -64,10 +75,16 @@ const visSeed = async (p, o = {}) => { await visReady(p); await p.evaluate(o => 
 const ragBuild = async p => { await p.evaluate(() => { if (!S.ai.code) { S.ai.code = 'test-code'; save(); } const L = lab().rag; if (!L.docs.length) { L.docs = DOCS.map(d => d.id).filter(id => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)); L.read = DOCS.map(d => d.id); save(); if (X.labRedraw) X.labRedraw(); } }); await p.click('#ragBuildBtn'); await p.waitForFunction(() => document.querySelector('#ragBase').dataset.built === 'true' && !RAGB.busy, null, { timeout: 20000 }); };
 const visThrSet = (p, v) => p.$eval('#visThr', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
 const visNums = p => p.evaluate(() => { const d = document.querySelector('#visRes').dataset; return { trained: d.trained, set: d.set || '', found: +d.found, total: +d.total, fp: +d.fp, typeok: +d.typeok, thr: +d.thr, n: +d.n, rounds: +d.rounds }; });
+// The forecast / machine-failure model of the settings on screen: press the lab's train button (when it is not trained yet) and
+// wait for the result. TF.js trains on the CPU backend, so a model of the same settings comes out the same every time.
+const pdTrained = (p, k) => p.waitForFunction(k => { const o = document.querySelector(k === 'forecast' ? '#fcRes' : '#mtRes'); return o && o.dataset.trained === 'true'; }, k, { timeout: 120000 });
+const pdTrain = async (p, k) => { const b = k === 'forecast' ? '#fcTrain' : '#mtTrain'; if (await p.$eval(k === 'forecast' ? '#fcRes' : '#mtRes', o => o.dataset.trained) !== 'true') await p.click(b); await pdTrained(p, k); };
+// The same on a team that has not audited its data yet: the audit is seeded first (the lab trains only on audited data).
+const pdTrainA = async (p, k) => { await p.evaluate(k => { const t = team(), L = t.lab[k === 'forecast' ? 'fc' : 'mt']; if (!(L.data.files || []).length) { pdAudit(t, k); save(); render(); } }, k); await pdTrain(p, k); };
 // One saved experiment through the lab's own controls: train the model (forecast, machine failures, vision) or put a seeded
 // practice-set run on screen (the two language-model tracks), then save it to the log.
 async function saveOne(p, k) {
-  if (k === 'forecast' || k === 'maint') await p.click(k === 'forecast' ? '#fcTrain' : '#mtTrain');
+  if (k === 'forecast' || k === 'maint') await pdTrainA(p, k);
   else if (k === 'vision') await visTrainNow(p);
   else {
     await p.evaluate(k => { const L = lab(); if (k === 'complaints') { const id = 's' + Date.now().toString(36); L.compl.runs.push(mkComplRun(id)); L.compl.rsel = id; } else L.rag.mrun = mkRagRun(); save(); render(); }, k); }
@@ -89,8 +106,12 @@ try {
     const big = await p.evaluate(() => normTeam({ inbox: Array.from({ length: 50 }, (_, i) => ({ id: 'i' + i, ts: '', product: 0, cat: 'damage', text: 'x'.repeat(9000) })) }));
     ok('state inbox capped at 20 items and 2000 chars', big.inbox.length === 20 && big.inbox[0].text.length === 2000);
     ok('state baseline entries of older files are dropped', await p.evaluate(() => { const l = normTeam({ log: [{ id: 'b', track: 'vision', base: true }, { id: 'e', track: 'vision' }] }).log; return l.length === 1 && l[0].id === 'e' && !('base' in l[0]); }));
-    ok('state default labs: complaints and the knowledge assistant use the language model; vision, forecast and maint start untrained', await p.evaluate(() => { const L = defaultLab(), V = L.vision; return JSON.stringify(V) === JSON.stringify({ testViews: 0, revealed: false, n: 30, rounds: 100, hidden: 0, thr: .5, fit: null, excl: [], opened: [], poolOk: false, pick: null }) && JSON.stringify(AI_TRACKS) === '["rag","complaints"]' && !!testLabOf(defaultTeam(), 'vision') && reqDemos('vision').join() === 'vis,split,metr,cost' && L.compl.method === 'llm' && L.rag.gen === 'llm' && L.fc.fit === null && L.mt.fit === null && L.fc.trend === 1 && L.fc.season === 1 && !('decision' in defaultTeam()); }));
-    ok('state training signatures survive a save and load, junk ones do not', await p.evaluate(() => { const a = normTeam({ lab: { fc: { p: 1, h: 9, trend: 0, season: 1, fit: '1|9|0|1' }, mt: { fit: 'temp_c+vibration_mm_s' } } }).lab, b = normTeam({ lab: { fc: { fit: 5 }, mt: { fit: 'x'.repeat(200) } } }).lab; return a.fc.fit === '1|9|0|1' && fcTrained(a.fc) && a.fc.trend === 0 && mtTrained(a.mt) && b.fc.fit === null && b.mt.fit === null; }));
+    ok('state default labs: complaints and the knowledge assistant use the language model; vision, forecast and maint start untrained', await p.evaluate(() => { const L = defaultLab(), V = L.vision; return JSON.stringify(V) === JSON.stringify({ testViews: 0, revealed: false, n: 30, rounds: 100, hidden: 0, thr: .5, fit: null, excl: [], opened: [], poolOk: false, pick: null }) && JSON.stringify(AI_TRACKS) === '["rag","complaints"]' && !!testLabOf(defaultTeam(), 'vision') && reqDemos('vision').join() === 'vis,split,metr,cost' && L.compl.method === 'llm' && L.rag.gen === 'llm' && L.fc.fit === null && L.mt.fit === null && L.fc.win === 12 && L.fc.hidden === 0 && L.fc.pool === 0 && L.fc.rounds === 200 && L.mt.rounds === 300 && L.mt.thr === .5 && JSON.stringify(L.fc.data) === '{"files":[],"read":[],"clean":{}}' && JSON.stringify(L.mt.data) === JSON.stringify(L.fc.data) && !('trend' in L.fc) && !('decision' in defaultTeam()); }));
+    ok('state training signatures survive a save and load, junk ones do not', await p.evaluate(() => { const D = defaultLab(), fc = { ...D.fc, p: 1, win: 6, hidden: 16, pool: 1, rounds: 500 }, mt = { ...D.mt, win: 5, hidden: 8, rounds: 100 }, sf = fcSig(fc), sm = mtSig(mt);
+      const a = normTeam({ lab: { fc: { ...fc, fit: sf }, mt: { ...mt, fit: sm } } }).lab, b = normTeam({ lab: { fc: { fit: 5, win: 7, rounds: 3 }, mt: { fit: 'x'.repeat(200), hidden: 3 } } }).lab;
+      return a.fc.fit === sf && fcTrained(a.fc) && a.fc.win === 6 && a.fc.pool === 1 && mtTrained(a.mt) && a.mt.hidden === 8 && b.fc.fit === null && b.mt.fit === null && b.fc.win === 12 && b.fc.rounds === 200 && b.mt.hidden === 0; }));
+    ok('state station-2 data choices survive a save and load; unknown files and junk choices do not', await p.evaluate(() => { const f = PD_FC_FILES.map(x => x[0]); const L = normTeam({ lab: { fc: { data: { files: [...f, 'nope.csv'], read: f, clean: { dup: 'drop', bad: 'X Y', promo: 7 } } }, mt: { data: 'x' } } }).lab;
+      return JSON.stringify(L.fc.data.files) === JSON.stringify(f) && JSON.stringify(L.fc.data.clean) === '{"dup":"drop"}' && JSON.stringify(L.mt.data) === '{"files":[],"read":[],"clean":{}}'; }));
     await p.close(); }
   if (run('gloss')) { const p = await fresh('#/lab/rag');
     const ids = await p.evaluate(() => Object.keys(GLOSS()));
@@ -115,15 +136,16 @@ try {
   if (run('recap')) { const p = await fresh('#/lab/forecast');
     // A result and its plain recap exist only once the model is trained (forecast, machine failures) or was run (the two language-model tracks).
     ok('recap: nothing to recap before the forecast model is trained', !(await p.$('#proto .recap')) && await p.$eval('#fcRes', e => e.dataset.trained) === 'false');
-    await p.click('#fcTrain'); await p.waitForSelector('#proto .recap');
+    await seed(p, () => pdAudit(team(), 'forecast')); await pdTrain(p, 'forecast'); await p.waitForSelector('#proto .recap');
     const r0 = await p.$eval('#proto .recap', e => ({ t: e.textContent, set: e.dataset.set, track: e.dataset.track }));
     ok('recap forecast present on the hidden months', r0.track === 'forecast' && r0.set === 'test' && /ukrytych miesiącach/.test(r0.t), JSON.stringify(r0));
-    ok('recap numbers equal the data contract', await p.evaluate(() => { const R = fcCompute(lab().fc), t = document.querySelector('#proto .recap').textContent; return t.includes(pct(R.mape)) && t.includes(num(R.mae)) && document.querySelector('#fcRes').dataset.mape === String(R.mape); }));
-    await p.click('#fcLearn .chip[data-k=season]'); await p.click('#fcTrain');
+    // The TF.js model's own numbers (in memory by settings): the recap and the DOM contract show them; the error is a plausible range.
+    ok('recap numbers equal the trained model', await p.evaluate(() => { const L = lab().fc, e = PDL_MODELS.get(fcKey(L)), R = e.res || fcResult(e.M, L), t = document.querySelector('#proto .recap').textContent; return t.includes(pct(R.mape)) && t.includes(num(R.mae)) && document.querySelector('#fcRes').dataset.mape === String(R.mape) && R.mape > .01 && R.mape < .3; }));
+    await p.click('#fcSecModel [data-fcw="3"]'); await pdTrain(p, 'forecast');
     ok('recap follows a retrained model', r0.t !== await p.$eval('#proto .recap', e => e.textContent));
     await p.evaluate(() => go('lab', 'maint')); ok('recap: nothing to recap before the maint model is trained', !(await p.$('#proto .recap')));
-    await p.click('#mtTrain'); await p.waitForSelector('#proto .recap');
-    const m0 = await p.$eval('#proto .recap', e => e.textContent); await p.focus('#mt'); await p.keyboard.press('End');
+    await seed(p, () => pdAudit(team(), 'maint')); await pdTrain(p, 'maint'); await p.waitForSelector('#proto .recap');
+    const m0 = await p.$eval('#proto .recap', e => e.textContent); await p.focus('#mthr'); await p.keyboard.press('End');
     ok('recap follows the threshold slider (maint)', m0 !== await p.$eval('#proto .recap', e => e.textContent) && await p.$eval('#proto .recap', e => e.dataset.track + e.dataset.set) === 'mainttest');
     await p.evaluate(() => go('lab', 'vision')); await p.waitForFunction(() => document.body.dataset.visionStatus === 'ready', null, { timeout: 15000 });
     ok('recap: nothing to recap before the vision model is trained', !(await p.$('#proto .recap')) && await p.$eval('#visRes', e => e.dataset.trained) === 'false');
@@ -181,31 +203,37 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('goal field labelled', await p.$eval('label[for=goal]', e => e.textContent.includes('Kryterium sukcesu jednym zdaniem')));
     await p.fill('#goal', 'Błąd prognozy niższy niż średnia historyczna');
     ok('goal saved', await p.evaluate(() => team().goal.startsWith('Błąd prognozy')));
-    ok('reqDemos per track', await p.evaluate(() => JSON.stringify([reqDemos('forecast'), reqDemos('complaints'), reqDemos('rag')])) === '[["split","metr"],["split","metr","tok","rag"],["split","metr","tok","rag"]]');
+    // Every track is a wizard track: vision has its own Proces (vis, split, metr, cost); forecast and machine failures add the cost demo and the process puzzle (key 'rag').
+    ok('reqDemos per track', await p.evaluate(() => JSON.stringify(['vision', 'complaints', 'rag', 'forecast', 'maint'].map(reqDemos))) === '[["vis","split","metr","cost"],["split","metr","tok","rag"],["split","metr","tok","rag"],["split","metr","tok","rag"],["split","metr","tok","rag"]]');
     const st = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'maint'; t.goal = 'g'; t.seen.data = true; return pathState(t); });
-    ok('pathState picks the first open step', st.next.id === 'cycle' && st.steps.length === 9, JSON.stringify(st.next));
-    ok('PATH_STEPS order and minutes', await p.evaluate(() => PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,report' && PATH_STEPS().every(s => s.label && s.min > 0)));
+    ok('pathState picks the first open step (a wizard track has the go-live step: 10 steps)', st.next.id === 'cycle' && st.steps.length === 10, JSON.stringify(st.next));
+    ok('PATH_STEPS order and minutes: every track is a wizard track with the go-live step', await p.evaluate(() => { const v = defaultTeam(); v.track = 'vision'; return PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,deploy,report' && PATH_STEPS(v).map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,deploy,report' && [...PATH_STEPS(), ...PATH_STEPS(v)].every(s => s.label && s.min > 0); }));
     // Vision is a wizard track: the data audit, the four Proces demos with the risk cards, three experiments, then the version pick.
     const rules = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'vision'; t.goal = 'g'; t.seen.data = true; const qv = (...ks) => ks.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES('vision')[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' }; }); qv('life'); t.disc = Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['life' + i, 'odpowiedź zespołu']));
       const a = pathState(t).next.id; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; const b = pathState(t).next.id; qv('vis', 'split', 'metr', 'cost'); const c = pathState(t).next.id; t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; const d = pathState(t).next.id;
       t.log = [1, 2, 3].map(i => ({ id: 'l' + i, ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train', n: 30, rounds: 100, hidden: 0, thr: .5, excl: [] }, res: { val: { tp: 1, fp: 0, fn: 17, tn: 42, r: 1 / 18 }, primary: { m: 'x', v: 1 / 18, hi: true } } })); const e = [pathState(t).next.id, step7(t)]; t.lab.vision.pick = 'l2'; const f = pathState(t).next.id;
       return [a, b, c, d, ...e, f, demoDone(t, 'tok'), demoDone(t, 'rag')]; });
     ok('vision path: data audit, Proces with risks, build, version pick, then architecture', JSON.stringify(rules) === '["data","demos","demos","build","iterate","pick","risk",false,false]', JSON.stringify(rules));
-    ok('forecast iterate needs no test reveal', await p.evaluate(() => { const t = defaultTeam(); t.track = 'forecast'; t.log = [1, 2, 3].map(i => ({ id: 'l' + i, track: 'forecast' })); return pathState(t).steps.find(s => s.id === 'iterate').done; }));
-    // Forecast and machine failures have no hidden test: step 7 is done with the three experiments (their check is already on unseen data).
-    const m7 = await p.evaluate(() => ['forecast', 'maint'].map(k => { const t = defaultTeam(); t.track = k; t.log = [1, 2].map(i => ({ id: 'l' + i, track: k })); const a = [step7(t), pathState(t).steps.find(s => s.id === 'iterate').done, PATH_STEPS(t).find(s => s.id === 'iterate').hint]; t.log.push({ id: 'l3', track: k }); return [...a, step7(t), pathState(t).steps.find(s => s.id === 'iterate').done]; }));
-    ok('step 7 without a hidden test: three experiments, no method choice', m7.every(r => r[0] === 'exp' && r[1] === false && /zapiszcie co najmniej 3 eksperymenty/.test(r[2]) && !/metod/.test(r[2]) && r[3] === 'done' && r[4] === true), JSON.stringify(m7));
+    // Forecast and machine failures have no hidden test in the lab: step 7 = three saved experiments and the version picked in
+    // lab step 5 (the final test runs on the deployed model, in Wyniki).
+    const m7 = await p.evaluate(() => ['forecast', 'maint'].map(k => { const t = defaultTeam(); t.track = k; t.log = [1, 2].map(i => mkPdRun(k, 'l' + i)); const it = () => pathState(t).steps.find(s => s.id === 'iterate').done;
+      const a = [step7(t), it(), PATH_STEPS(t).find(s => s.id === 'iterate').hint]; t.log.push(mkPdRun(k, 'l3')); const b = [step7(t), it(), PATH_STEPS(t).find(s => s.id === 'iterate').hint];
+      t.lab[k === 'forecast' ? 'fc' : 'mt'].pick = 'l2'; return [...a, ...b, step7(t), it()]; }));
+    ok('step 7 on forecast and maint: three experiments, then the version pick, no method choice', m7.every(r => r[0] === 'exp' && r[1] === false && /zapiszcie co najmniej 3 eksperymenty/.test(r[2]) && !/metod/.test(r[2]) && r[3] === 'pick' && r[4] === false && /wybierzcie w kroku 5 laboratorium wersję modelu/.test(r[5]) && r[6] === 'done' && r[7] === true), JSON.stringify(m7));
+    ok('step 7: an old lab entry (trend/season settings) never counts as a pickable version', await p.evaluate(() => { const t = defaultTeam(); t.track = 'forecast'; t.log = [1, 2, 3].map(i => ({ id: 'o' + i, ts: '', track: 'forecast', cfg: { p: 0, h: 6, trend: 1, season: 1 }, res: { mape: .1, primary: { m: 'MAPE', v: .1 } }, note: '', testViews: 0 })); t.lab.fc.pick = 'o1'; return step7(t) === 'pick' && fcLabRuns(t).length === 0; }));
     ok('path: no step asks for a baseline, a method choice or a justification', await p.evaluate(() => LAB_KEYS.every(k => { const t = defaultTeam(); t.track = k; return !/odniesieni|baseline|uzasadni|justif|wybierzcie metod/i.test(JSON.stringify(PATH_STEPS(t))); })));
     await seed(p, () => { team().onboardedAt = 'x'; team().site.newsRead = true; });
     const before = await p.$eval('#pathBar', e => e.dataset.next); await p.click('#pathNext');
     ok('Next goes to the step target', await p.evaluate(b => { const s = PATH_STEPS().find(x => x.id === b); return S.view === s.go[0]; }, before));
-    ok('opening a demo tab shows its quiz and does not mark it done', await p.evaluate(() => S.view !== 'demos' || (!!document.querySelector('#quiz .quiz') && !demoDone(team(), S.sub.demos))));
+    // A wizard track's lifecycle asks its questions per stage (#lifeQ), the other demos below the demo (#quiz).
+    ok('opening a demo tab shows its quiz and does not mark it done', await p.evaluate(() => S.view !== 'demos' || (!!document.querySelector('#quiz .quiz, #lifeQ.quiz') && !demoDone(team(), S.sub.demos))));
     await p.keyboard.press('5'); ok('keys 1-7 still work', await p.evaluate(() => S.view) === 'lab');
     await p.evaluate(() => { AIS.run = { fake: true }; }); await p.click('#pathNext');
     ok('Next is guarded during a model run', await p.evaluate(() => S.view) === 'lab'); await p.evaluate(() => { AIS.run = null; hideToast(); });
-    ok('path bar contract', await p.$eval('#pathBar', e => e.dataset.total === '9' && e.dataset.step !== undefined && e.dataset.done !== undefined));
+    ok('path bar contract', await p.$eval('#pathBar', e => e.dataset.total === '10' && e.dataset.step !== undefined && e.dataset.done !== undefined));
     ok('page usable after the guarded click', await p.evaluate(() => { FSEL = TRACK_FILE[team().track]; go('data'); return S.view === 'data' && team().seen.data === true; }));
-    ok('Next button names the step', await p.$eval('#pathNext', e => /^Dalej: /.test(e.textContent.trim())));
+    // On the Data page of a forecast team that has not checked its folder choice yet the button names the action there.
+    ok('Next button names the step', await p.$eval('#pathNext', e => /^Dalej: /.test(e.textContent.trim()) || e.textContent.trim() === NEXT_HERE('data')));
     await p.evaluate(() => go('deliver')); await Promise.all([p.waitForEvent('download'), p.click('#exp')]);
     ok('report export recorded', await p.evaluate(() => team().seen.report === true));
     await p.evaluate(() => go('lab', 'vision')); await p.evaluate(() => window.scrollTo(0, 1500)); await p.waitForTimeout(100);
@@ -234,25 +262,28 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await o.close();
     // Review round 1: Next on its own page, fresh bar after lab actions, unavailable steps, sub-view aware current step.
     const f = await fresh('#/home');
-    const prep = { join: () => {}, task: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => { t.track = 'forecast'; t.goal = 'g'; }, data: t => { qz(t, 'life'); }, demos: t => { t.seen.data = true; },
-      build: t => { qz(t, 'split', 'metr'); }, iterate: t => { t.log.push({ id: 'b1', ts: '', track: 'forecast', note: '', testViews: 0 }); }, risk: t => { for (const i of [2, 3]) t.log.push({ id: 'b' + i, ts: '', track: 'forecast', note: '', testViews: 0 }); }, report: t => { t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; } };
+    const prep = { join: () => {}, task: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => { t.track = 'vision'; t.goal = 'g'; }, data: t => { qz(t, 'life'); }, demos: t => { t.seen.data = true; },
+      build: t => { qz(t, 'split', 'metr'); }, iterate: t => { t.log.push({ id: 'b1', ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train' } }); }, risk: t => { for (const i of [2, 3]) t.log.push({ id: 'b' + i, ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train' } }); t.log.push({ id: 'bt', ts: '', track: 'vision', note: '', testViews: 1, cfg: { mode: 'train' }, res: { test: { f1: .5 } } }); }, report: t => { t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; } };
+    // The generic path (nine steps, Next on its own page) on the old-flow track (vision); the wizard path of forecast and
+    // machine failures has its own sections (fcwiz, mtwiz).
     let acc = [];
     for (const [id, fn] of Object.entries(prep)) { acc.push(fn.toString());
       await f.evaluate(src => { S.teams[S.team] = defaultTeam(); const t = team(); for (const s of src) (0, eval)('(' + s + ')')(t); save(); }, acc);
       const r1 = await f.evaluate(id => { const s = PATH_STEPS().find(x => x.id === id); go(...s.go); document.activeElement.blur(); const n = PATH_STEPS().find(x => x.id === document.querySelector('#pathBar').dataset.next); return { next: n.id, hash: location.hash, target: '#/' + n.go.join('/') }; }, id);
+      if (id === 'build') await visReady(f);
       await f.click('#pathNext'); await f.waitForTimeout(50);
       const r2 = await f.evaluate(() => ({ hash: location.hash, act: document.activeElement }));
       // On its own page Next must focus the step's working element, or press it when it is the action the bar names
       // (train the model, export the report); elsewhere it must land exactly on the target.
       const own = { data: '.tree button[aria-current]', join: '#onboardName', cycle: '#quiz [data-o]', task: '#main [data-t]', demos: '#quiz [data-o]', risk: '#riskDemo [data-o]', build: 'ACT:build', iterate: '#expNote', report: 'ACT:report' };
-      const res = r1.hash === r1.target ? { own: true, hit: await f.evaluate(sel => sel === 'ACT:build' ? fcTrained(lab().fc) && document.querySelector('#fcRes').dataset.trained === 'true' : sel === 'ACT:report' ? team().seen.report === true : document.activeElement.matches(sel), own[r1.next] || '#none') } : { own: false, hit: r2.hash === r1.target };
+      const res = r1.hash === r1.target ? { own: true, hit: await f.evaluate(sel => sel === 'ACT:build' ? !!X.visBusy || document.querySelector('#visRes').dataset.trained === 'true' : sel === 'ACT:report' ? team().seen.report === true : document.activeElement.matches(sel), own[r1.next] || '#none') } : { own: false, hit: r2.hash === r1.target };
       ok(`Next acts on its own page (${id})`, res.hit && (!own[id] || (res.own && r1.next === id)), JSON.stringify([r1, r2.hash, res])); }
-    await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.log = []; t.seen.data = true; qz(t, 'life', 'split'); delete t.quizzes.metr; });
+    await seed(f, () => { S.teams[S.team] = defaultTeam(); const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.log = []; pdAudit(t, 'forecast'); qz(t, 'life', 'split'); delete t.quizzes.metr; });
     await f.evaluate(() => go('demos', 'split')); await f.click('#pathNext'); await f.waitForTimeout(50);
     ok('Next moves from one required demo to the next', await f.evaluate(() => location.hash) === '#/demos/metr');
     ok('Next focuses the working element', await f.evaluate(() => { S.teams[S.team] = defaultTeam(); save(); go('home'); document.querySelector('#pathNext').click(); return document.activeElement.id === 'onboardName'; }));
-    await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = []; t.lab.mt.thr = 3.3; });
-    await f.evaluate(() => go('lab', 'maint')); await f.click('#mtTrain'); await f.click('#sv');
+    await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: 'g' }); pdAudit(t, 'maint'); qz(t, 'life', 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.log = []; t.lab.mt.thr = .3; });
+    await f.evaluate(() => go('lab', 'maint')); await pdTrainA(f, 'maint'); await f.click('#sv');
     ok('bar fresh after saving an experiment', await f.evaluate(() => document.querySelector('#pathBar').dataset.next === pathState(team()).next.id && pathState(team()).next.id === 'iterate'));
     await seed(f, () => { const t = team(); t.track = 'vision'; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; t.log = [1, 2, 3].map(i => ({ id: 'v' + i, ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train', n: 30, rounds: 100, hidden: 0, thr: .5, excl: [], folders: ['cam2a', 'cam2b'] }, res: { val: { tp: 14, fp: 5, fn: 4, tn: 37, r: 14 / 18 }, typeOk: 50, n: 60, primary: { m: 'x', v: 14 / 18, hi: true } } })); t.lab.vision.pick = null; });
     await f.evaluate(() => go('lab', 'vision')); await f.waitForSelector('#visPickView [data-pick]');
@@ -261,12 +292,12 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await seed(f, () => { team().track = 'maint'; });
     await seed(f, () => { const t = team(); t.name = ''; t.log = []; t.checks = {}; t.onboardedAt = ''; t.site.newsRead = true; }); await f.evaluate(() => go('brief')); await f.fill('#teamName', 'Szprot');
     ok('bar fresh after typing the team name', await f.$eval('#pathBar', e => e.dataset.next !== 'join'));
-    const done = await f.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, track: 'forecast' }));
+    const done = await f.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'vision', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, track: 'vision' })); t.log.push({ id: 'ft', track: 'vision', testViews: 1, res: { test: { f1: .5 } } });
       const r = pathState(t).next.id; t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' };
       const a = pathState(t); t.seen.report = true; const b = pathState(t); return { r, a: a.next && a.next.id, b: b.next, na: b.steps.find(s => s.id === 'risk') }; });
     ok('risk before the report, report recommended once four risks are answered', done.r === 'risk' && done.a === 'report', JSON.stringify(done));
     ok('path completes with the risk step done', done.b === null && !done.na.na && done.na.done === true, JSON.stringify(done));
-    await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); Object.assign(t.seen, { data: true, report: true }); qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'forecast', note: '', testViews: 0 })); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; });
+    await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'vision', goal: 'g' }); Object.assign(t.seen, { data: true, report: true }); qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'vision', note: '', testViews: 0 })); t.log.push({ id: 'ft', ts: '', track: 'vision', note: '', testViews: 1, res: { test: { f1: .5 } } }); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; });
     ok('bar reads Ścieżka ukończona', await f.$eval('#pathBar', e => e.textContent.includes('Ścieżka ukończona') && e.dataset.next === '' && e.dataset.total === '9'));
     ok('data hint spec wording', await f.evaluate(() => PATH_STEPS().find(s => s.id === 'data').hint.includes('otwórzcie dane wybranego zadania')));
     await seed(f, () => { S.teams[S.team] = defaultTeam(); team().onboardedAt = 'x'; team().site.newsRead = true; }); await f.evaluate(() => go('demos', 'split'));
@@ -293,7 +324,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('quiz survives reload and feeds the path', await p.evaluate(() => quizDone(team(), 'split') && demoDone(team(), 'split')));
     const f = await p.evaluate(() => JSON.parse(JSON.stringify({ data: team() })).data.quizzes.split.doneAt); ok('quiz in the team file', !!f);
     ok('no quiz for a key without questions', await p.evaluate(() => { renderQuiz('risk'); const e = document.querySelector('#quiz'); return e.innerHTML === ''; }));
-    await seed(p, () => { S.teams[S.team] = defaultTeam(); const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split'); });
+    // Old flow (vision): the quiz sits below the demo from the start (on the wizard tracks it comes after the demo, see fcwiz).
+    await seed(p, () => { S.teams[S.team] = defaultTeam(); const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'vision', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split'); });
     await p.evaluate(() => go('demos', 'metr'));
     const n0 = await p.$eval('#pathBar', e => e.dataset.next), h0 = await p.evaluate(() => location.hash);
     for (const x of await p.evaluate(() => QUIZZES().metr)) await p.click(`.quiz [data-q="${x.id}"] [data-o="${x.answer}"]`);
@@ -315,14 +347,16 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await p.close(); }
   // A saved experiment restores its settings from the report log and from the lab's own list; the model is trained again.
   { const p = await fresh('#/lab/maint');
-    await seed(p, () => { const m = lab().mt; m.thr = 3.3; m.win = 4; m.f = { temp_c: 1, vibration_mm_s: 0, pressure_bar: 1 }; });
-    await p.click('#mtTrain'); await p.click('#sv');
-    ok('saved maint experiment is listed in the lab with its settings and result', await p.$eval('#labLog', e => e.dataset.n === '1' && /temperatura \+ ciśnienie, próg 3,3, wygładzanie 4 min/.test(e.textContent) && /wykryte awarie \d z 3/.test(e.textContent)), await p.$eval('#labLog', e => e.textContent));
-    await seed(p, () => { lab().mt.thr = 5; lab().mt.win = 1; }); await p.evaluate(() => go('deliver'));
+    await seed(p, () => { const m = lab().mt; m.thr = .3; m.win = 5; m.f = { temp_c: 1, vibration_mm_s: 0, pressure_bar: 1 }; });
+    await pdTrainA(p, 'maint'); await p.click('#sv');
+    ok('saved maint experiment is listed in the lab with its settings and result', await p.$eval('#labLog', e => e.dataset.n === '1' && /temperatura \+ ciśnienie, okno 5 min, bez warstwy ukrytej, 300 rund, próg alarmu 30%/.test(e.textContent) && /wykryte awarie \d z 3/.test(e.textContent)), await p.$eval('#labLog', e => e.textContent));
+    await seed(p, () => { lab().mt.thr = .7; lab().mt.win = 1; }); await p.evaluate(() => go('deliver'));
     await p.click('#logBox button[data-r="0"]');
-    ok('saved run restores from the report log; the model has to be trained again', await p.evaluate(() => lab().mt.thr === 3.3 && lab().mt.win === 4 && lab().mt.f.vibration_mm_s === 0 && S.view === 'lab' && !mtTrained() && $('#mtRes').dataset.trained === 'false'));
-    await seed(p, () => { lab().mt.thr = 6; }); await p.click('#labLog [data-restore]');
-    ok('saved run restores from the lab list too', await p.evaluate(() => lab().mt.thr === 3.3 && S.view === 'lab'));
+    // Same settings = same model: the restored settings bring their trained model back (from memory, or trained again silently).
+    ok('saved run restores from the report log with its trained model', await p.evaluate(() => lab().mt.thr === .3 && lab().mt.win === 5 && lab().mt.f.vibration_mm_s === 0 && S.view === 'lab' && mtTrained()));
+    await pdTrained(p, 'maint');
+    await seed(p, () => { lab().mt.thr = .6; }); await p.click('#labLog [data-restore]');
+    ok('saved run restores from the lab list too', await p.evaluate(() => lab().mt.thr === .3 && S.view === 'lab'));
     await p.close(); } }
   // The vision lab: the team trains its own model in the browser on the real photos (no language model, no class code, no network).
   if (run('vistrain')) { const p = await fresh('#/lab/vision'); await visReady(p);
@@ -372,18 +406,18 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await p.close(); }
   if (run('note')) { const p = await fresh('#/lab/maint'); await p.click('#mtTrain');
     const saveWith = async (thr, note) => { await p.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); if (note) await p.fill('#expNote', note); await p.click('#sv'); };
-    await saveWith(3); await saveWith(3.5);
+    await saveWith(.3); await saveWith(.4);
     ok('first two saves need no note', await p.evaluate(() => expCount('maint')) === 2);
-    await saveWith(3.5);
+    await saveWith(.4);
     ok('a duplicate third save shows the duplicate message, not the note request', await p.evaluate(() => expCount('maint') === 2 && /już w dzienniku|already in the log/.test(toastEl.textContent) && !document.querySelector('#expNote').hasAttribute('aria-invalid') && document.querySelector('#expNoteMsg').textContent === ''));
-    await saveWith(4.5);
+    await saveWith(.6);
     ok('third save without a note is held', await p.evaluate(() => expCount('maint')) === 2 && await p.evaluate(() => document.activeElement.id) === 'expNote');
     ok('held save asks for one sentence', await p.evaluate(() => { const e = document.querySelector('#expNote'); return e.dataset.noteRequired === 'true' && e.getAttribute('aria-invalid') === 'true' && document.querySelector('#expNoteMsg').textContent.trim() !== ''; }));
-    await saveWith(4.5, 'Wyższy próg: mniej fałszywych alarmów, retort nadal przeoczony');
+    await saveWith(.6, 'Wyższy próg: mniej fałszywych alarmów, retort nadal przeoczony');
     ok('third save with a note goes through', await p.evaluate(() => expCount('maint') === 3 && team().log.at(-1).note.startsWith('Wyższy próg')));
     ok('note appears in the Markdown report', await p.evaluate(() => { team().track = 'maint'; return reportMD().includes('Wyższy próg'); }));
     ok('note appears in the HTML report', await p.evaluate(() => reportHTML().includes('Wyższy próg')));
-    ok('saving is refused once the sensors change until the model is trained again', await p.evaluate(() => { const n = team().log.length; $('#mtChips .chip[data-f=pressure_bar]').click(); $('#expNote').value = 'n'; $('#sv').click(); const held = team().log.length === n && /Najpierw wytrenujcie model/.test(toastEl.textContent); $('#mtChips .chip[data-f=pressure_bar]').click(); $('#expNote').value = ''; return held && mtTrained(); }));
+    ok('saving is refused once the sensors change until the model is trained again', await p.evaluate(() => { const n = team().log.length; $('#mtSecModel [data-mtf=pressure_bar]').click(); $('#expNote').value = 'n'; $('#sv').click(); const held = team().log.length === n && /Najpierw wytrenujcie model/.test(toastEl.textContent); $('#mtSecModel [data-mtf=pressure_bar]').click(); $('#expNote').value = ''; return held && mtTrained(); }));
     ok('generic placeholder on the maint track', await p.$eval('#expNote', e => e.placeholder.startsWith('Jednym zdaniem')));
     // Route changes focus #main; a fresh load starts the tab order at the top of the document.
     await p.evaluate(() => go('home')); await p.reload(); await p.waitForSelector('#main .page-head'); await p.keyboard.press('Tab');
@@ -399,58 +433,60 @@ ok('story site preview is a still picture with one working button', await p.$eva
   if (run('exit1')) {
     // 1 + 6: the note field says when a conclusion is required.
     { const p = await fresh('#/lab/maint');
-      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = []; });
-      await p.click('#mtTrain');
+      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: 'g' }); pdAudit(t, 'maint'); qz(t, 'life', 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.log = []; });
+      await pdTrainA(p, 'maint');
       const saveWith = async (thr, note) => { await p.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); if (note) await p.fill('#expNote', note); await p.click('#sv'); };
       ok('exit1 note not required before the first experiment', await p.$eval('#expNote', e => e.dataset.noteRequired === 'false' && e.getAttribute('aria-required') === 'false'));
-      await saveWith(3); ok('exit1 note not required after one experiment', await p.$eval('#expNote', e => e.dataset.noteRequired) === 'false');
-      await saveWith(3.5);
+      await saveWith(.3); ok('exit1 note not required after one experiment', await p.$eval('#expNote', e => e.dataset.noteRequired) === 'false');
+      await saveWith(.4);
       ok('exit1 hero counter (2/3)', await p.$eval('#heroProg .gh-num', e => e.textContent) === '2/3', await p.$eval('#heroProg .gh-num', e => e.textContent));
       ok('exit1 team bar counts experiments only', await p.$eval('#tbProg', e => e.textContent.includes(': 2/3')), await p.$eval('#tbProg', e => e.textContent));
       ok('exit1 iterate is next after two experiments', await p.evaluate(() => pathState(team()).next.id) === 'iterate');
       ok('exit1 note required after two experiments (updated by the save)', await p.$eval('#expNote', e => e.dataset.noteRequired === 'true' && e.getAttribute('aria-required') === 'true') && /\(wymagane\)/.test(await p.$eval('label[for=expNote]', e => e.textContent)));
-      await saveWith(4.5);
+      await saveWith(.6);
       ok('exit1 third experiment without a note is held', await p.evaluate(() => team().log.filter(l => l.track === 'maint').length) === 2);
       ok('exit1 held save marks the field', await p.$eval('#expNote', e => e.getAttribute('aria-invalid') === 'true' && (e.getAttribute('aria-describedby') || '').split(' ').includes('expNoteMsg')) && /zdanie wniosku/.test(await p.$eval('#expNoteMsg', e => e.textContent)));
       await p.type('#expNote', 'W');
       ok('exit1 typing clears the field error', await p.$eval('#expNote', e => e.getAttribute('aria-invalid') !== 'true') && (await p.$eval('#expNoteMsg', e => e.textContent)).trim() === '');
       await p.fill('#expNote', 'Wyższy próg: mniej fałszywych alarmów'); await p.click('#sv');
-      ok('exit1 with a note: 3/3 and step 7 is done on a track without a hidden test', await p.$eval('#heroProg .gh-num', e => e.textContent) === '3/3' && await p.evaluate(() => step7(team()) === 'done' && pathState(team()).next.id !== 'iterate' && pathState(team()).next.id !== 'build'));
+      ok('exit1 with a note: 3/3 and step 7 asks for the version pick (machine failures: no hidden test in the lab)', await p.$eval('#heroProg .gh-num', e => e.textContent) === '3/3' && await p.evaluate(() => step7(team()) === 'pick' && pathState(team()).next.id === 'iterate'));
+      await p.click('#mtPickView [data-pd-pick]');
+      ok('exit1 the picked version closes step 7', await p.evaluate(() => step7(team()) === 'done' && mtPickOk(team()) && pathState(team()).next.id !== 'iterate' && pathState(team()).next.id !== 'build'));
       ok('exit1 lab steps after three experiments: experiment and result done', await p.$$eval('#labSteps li', e => e.filter(l => l.dataset.done === 'true').map(l => l.dataset.step).join()) === 'task,data,build,experiment,result');
       // 3: the trained model and its result survive a reload, without writing anything.
       const n0 = await p.evaluate(() => JSON.stringify(team().log.map(l => l.id))); await p.reload(); await p.waitForSelector('#mtRes[data-trained="true"] .recap');
-      ok('exit1 trained model and its result after reload', await p.evaluate(() => mtTrained() && !$('#mtTune').hidden && !!$('#mtNorms') && $('#labLog').dataset.n === '3'));
+      ok('exit1 trained model and its result after reload', await p.evaluate(() => mtTrained() && $('#mtRes').dataset.trained === 'true' && !!$('#mthr') && $('#labLog').dataset.n === '3'));
       const rl = await p.evaluate(n0 => [JSON.stringify(team().log.map(l => l.id)) === n0, !VIS.initialized], n0);
       ok('exit1 reload writes nothing and loads no photos', rl[0] && rl[1], JSON.stringify(rl));
       ok('exit1 no page errors (1, 3, 6)', !p.errs.length, p.errs.join('|'));
       await p.close(); }
-    // 2: the data step needs the team's own data.
+    // 2: the data step needs the team's own data (old flow: complaints; the wizard tracks audit the drive, see ragdata / fcwiz).
     { const p = await fresh('#/brief');
-      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); qz(t, 'life'); t.seen.data = false; });
+      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'complaints', goal: 'g' }); qz(t, 'life'); t.seen.data = false; });
       ok('exit1 data is the next step', await p.$eval('#pathBar', e => e.dataset.next) === 'data');
       await p.click('#pathNext');
-      ok('exit1 Next opens the forecast file with its card', await p.evaluate(() => S.view === 'data' && FSEL === 'sales_history.csv' && team().seen.data === true && [...document.querySelectorAll('#viewer h3')].some(h => /Karta zbioru danych/.test(h.textContent) && h.offsetParent)));
-      ok('exit1 lead does not talk about vision data for sales_history.csv', !/wizj|zdję/i.test(await p.$eval('.page-head .edu-lead', e => e.textContent)));
+      ok('exit1 Next opens the complaints file with its card', await p.evaluate(() => S.view === 'data' && FSEL === 'complaints.csv' && team().seen.data === true && [...document.querySelectorAll('#viewer h3')].some(h => /Karta zbioru danych/.test(h.textContent) && h.offsetParent)));
+      ok('exit1 lead does not talk about vision data for complaints.csv', !/wizj|zdję/i.test(await p.$eval('.page-head .edu-lead', e => e.textContent)));
       await seed(p, () => { S.teams[S.team] = defaultTeam(); team().onboardedAt = 'x'; team().site.newsRead = true; }); await p.evaluate(() => { FSEL = 'project_description.md'; go('data'); });
       ok('exit1 team without a track does not complete the data step', await p.evaluate(() => S.view === 'data' && !team().seen.data));
-      await p.evaluate(() => { FSEL = 'sales_history.csv'; vData(); });
+      await p.evaluate(() => { FSEL = 'complaints.csv'; vData(); });
       ok('exit1 team without a track: any file leaves the step open', await p.evaluate(() => !team().seen.data));
-      await seed(p, () => { FSEL = 'project_description.md'; const t = team(); Object.assign(t, { track: 'forecast', goal: 'g' }); }); await p.evaluate(() => { go('home'); go('data'); });
-      ok('exit1 forecast team on the project description: step open', await p.evaluate(() => S.view === 'data' && !team().seen.data));
+      await seed(p, () => { FSEL = 'project_description.md'; const t = team(); Object.assign(t, { track: 'complaints', goal: 'g' }); }); await p.evaluate(() => { go('home'); go('data'); });
+      ok('exit1 complaints team on the project description: step open', await p.evaluate(() => S.view === 'data' && !team().seen.data));
       await p.click('.tree button[data-k=img]');
-      ok('exit1 forecast team opening only the photos does not complete it', await p.evaluate(() => FSEL === 'can_images/ (210)' && !team().seen.data));
-      await p.click('.tree button[data-k=sales]'); ok('exit1 forecast team opening its file completes it', await p.evaluate(() => team().seen.data === true));
+      ok('exit1 complaints team opening only the photos does not complete it', await p.evaluate(() => FSEL === 'can_images/ (210)' && !team().seen.data));
+      await p.click('.tree button[data-k=compl]'); ok('exit1 complaints team opening its file completes it', await p.evaluate(() => team().seen.data === true));
       await seed(p, () => { const t = team(); t.track = 'rag'; t.seen.data = false; }); await p.evaluate(() => { FSEL = 'PROCES-03.md'; vData(); });
       ok('exit1 RAG: any PROCES document counts', await p.evaluate(() => team().seen.data === true));
-      await seed(p, () => { const t = team(); t.track = 'forecast'; t.seen.data = false; }); await p.evaluate(() => { FSEL = 'project_description.md'; go('lab', 'forecast'); }); await p.click('#tod'); const card = await p.evaluate(() => ({ open: inspEl.open, title: $('#inspTitle').textContent, seen: team().seen['lab.forecast.data'] === true, step: $('#labSteps li[data-step=data]').dataset.done })); await p.click('#inspOpenData');
+      await seed(p, () => { const t = team(); t.track = 'complaints'; t.seen.data = false; }); await p.evaluate(() => { FSEL = 'project_description.md'; go('lab', 'complaints'); }); await p.click('#tod'); const card = await p.evaluate(() => ({ open: inspEl.open, title: $('#inspTitle').textContent, seen: team().seen['lab.complaints.data'] === true, step: $('#labSteps li[data-step=data]').dataset.done })); await p.click('#inspOpenData');
       ok('exit1 lab data link opens the data card and marks the data step', card.open && /Karta zbioru danych/.test(card.title) && card.seen && card.step === 'true', JSON.stringify(card));
-      ok('exit1 the data card leads to the track file', await p.evaluate(() => S.view === 'data' && FSEL === 'sales_history.csv' && team().seen.data === true));
+      ok('exit1 the data card leads to the track file', await p.evaluate(() => S.view === 'data' && FSEL === 'complaints.csv' && team().seen.data === true));
       ok('exit1 no page errors (2)', !p.errs.length, p.errs.join('|'));
       await p.close(); }
     // 4: Next on the step's own page says what to do.
     { const f = await fresh('#/home');
-      const prep = { join: () => {}, task: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => { t.track = 'forecast'; t.goal = 'g'; }, data: t => { qz(t, 'life'); }, demos: t => { t.seen.data = true; },
-        build: t => { qz(t, 'split', 'metr'); }, iterate: t => { t.log.push({ id: 'b1', ts: '', track: 'forecast', note: '', testViews: 0 }); }, risk: t => { for (const i of [2, 3]) t.log.push({ id: 'b' + i, ts: '', track: 'forecast', note: '', testViews: 0 }); }, report: t => { t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; } };
+      const prep = { join: () => {}, task: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => { t.track = 'vision'; t.goal = 'g'; }, data: t => { qz(t, 'life'); }, demos: t => { t.seen.data = true; },
+        build: t => { qz(t, 'split', 'metr'); }, iterate: t => { t.log.push({ id: 'b1', ts: '', track: 'vision', note: '', testViews: 0 }); }, risk: t => { for (const i of [2, 3]) t.log.push({ id: 'b' + i, ts: '', track: 'vision', note: '', testViews: 0 }); t.log.push({ id: 'bt', ts: '', track: 'vision', note: '', testViews: 1, res: { test: { f1: .5 } } }); }, report: t => { t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; } };
       const txt = { join: 'Podajcie nazwę zespołu', cycle: 'Odpowiedzcie na pytania', task: 'Wybierzcie zadanie', data: 'Otwórzcie dane swojego zadania', demos: 'Odpowiedzcie na pytania', build: 'Wytrenujcie model', iterate: 'Zapiszcie eksperyment', risk: 'Odpowiedzcie na pytania o ryzyka', report: 'Wyeksportujcie raport' };
       const acc = [];
       for (const [id, fn] of Object.entries(prep)) { acc.push(fn.toString());
@@ -676,9 +712,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('no quiz under the risk tab', !(await p.$('.quiz')));
     ok('risk step available, targets the risk tab, done at four answers', await p.evaluate(() => { const t = defaultTeam(), prev = S.teams[S.team]; S.teams[S.team] = t; const s = PATH_STEPS().find(x => x.id === 'risk'); S.teams[S.team] = prev; const a = pathState(t).steps.find(x => x.id === 'risk'); t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' };
       t.risks = { privacy: 0, bias: 1, aiact: 2 }; const b = riskDone(t); t.risks.injection = 0; const c = riskDone(t); return s.go.join('/') === 'demos/risk' && !b && c && pathState(t).steps.find(x => x.id === 'risk').done; }));
-    ok('Next on the risk page names the action', await p.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; S.teams[S.team] = t; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'forecast', note: '', testViews: 0 }));
-      save(); go('demos', 'risk'); const b = document.querySelector('#pathNext'), pl = b.textContent.trim(), m = b.dataset.mode; S.lang = 'en'; render(); const en = document.querySelector('#pathNext').textContent.trim(); S.lang = 'pl'; render();
-      return document.querySelector('#pathBar').dataset.next === 'risk' && m === 'here' && pl === 'Odpowiedzcie na pytania o ryzyka' && en === 'Answer the questions about the risks'; }));
+    // (The old-flow check "Next on the risk page names the action" has no track left: on every wizard track the risk cards are part of Proces.)
     await p.click('#pathNext'); await p.waitForTimeout(50);
     ok('Next on the risk page focuses the first unanswered option', await p.evaluate(() => document.activeElement.matches('#riskDemo [data-r] [data-o]') && !Object.hasOwn(team().risks, document.activeElement.closest('[data-r]').dataset.r)));
     await p.click('#riskDemo [data-r="injection"] [data-link]');
@@ -743,12 +777,13 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const go1 = PATH_STEPS().find(x => x.id === 'risk').go.join('/'); Object.assign(t.arch.decisions, { runWhere: 'local', stopAuthority: 'operator', monitor: 'refusals' }); const b = riskDone(t); t.arch.decisions.reviewEvery = 'never'; const c = riskDone(t);
       t.risks = { privacy: 0 }; const d = riskDone(t), go2 = PATH_STEPS().find(x => x.id === 'risk').go.join('/'); return !a && !b && c && !d && go1 === 'arch' && go2 === 'demos/risk'; }));
     ok('risk step label and hint name both parts', await p.evaluate(() => { const s = PATH_STEPS().find(x => x.id === 'risk'); return s.label === 'Ryzyka i wdrożenie' && /ryzyk/.test(s.hint) && /wdrożeniow/.test(s.hint); }));
-    ok('Next on the architecture view names the go-live action', await p.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'forecast', note: '', testViews: 0 }));
+    // The old-flow risk step (vision): risk tab, then the decisions; the wizard tracks' architecture step is in fcwiz / mtwiz.
+    ok('Next on the architecture view names the go-live action', await p.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'vision', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'vision', note: '', testViews: 0 })); t.log.push({ id: 'ft', ts: '', track: 'vision', note: '', testViews: 1, res: { test: { f1: .5 } } });
       t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local' }; S.teams[S.team] = t; save(); go('arch'); const b = document.querySelector('#pathNext');
       return document.querySelector('#pathBar').dataset.next === 'risk' && b.dataset.mode === 'here' && b.textContent.trim() === 'Podejmijcie cztery decyzje wdrożeniowe'; }));
     await p.click('#pathNext'); await p.waitForTimeout(50);
     ok('Next focuses the first unanswered decision', await p.evaluate(() => document.activeElement.matches('#goLive [data-d=stopAuthority] [data-o]')));
-    await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'forecast', note: '', testViews: 0 })); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = {}; });
+    await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'vision', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, ts: '', track: 'vision', note: '', testViews: 0 })); t.log.push({ id: 'ft', ts: '', track: 'vision', note: '', testViews: 1, res: { test: { f1: .5 } } }); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = {}; });
     await p.evaluate(() => go('demos', 'risk'));
     ok('risk tab after four cards: the bar says the risk step', await p.$eval('#pathBar', e => e.dataset.step === 'risk' && e.dataset.next === 'risk'));
     await p.click('#pathNext'); await p.waitForTimeout(50);
@@ -798,11 +833,12 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('forecast: a saved experiment with 9 hidden months and MAPE at most 5%; older method-table entries do not count', P('fcPass') && F('fcNone', 'fcHigh', 'fcShort', 'fcOld') && /potrzeba najwyżej 5/.test(rules.fcHigh[1]) && /Nie ma jeszcze zapisanego eksperymentu z 9/.test(rules.fcShort[1]), JSON.stringify(rules));
     ok('maint: a saved experiment that catches every breakdown, alarm within 2.5 min, at most 3 false-alarm minutes', P('mtPass') && F('mtNone', 'mtSlow', 'mtFp', 'mtMissed') && /Żaden zapisany model nie wykrywa wszystkich awarii/.test(rules.mtMissed[1]), JSON.stringify(rules));
     ok('rag: the last answer to the out-of-scope question decides', P('ragRefused') && F('ragNone', 'ragAnswered', 'ragLast'), JSON.stringify(rules));
-    // Machine failures through the lab's own controls: the default model is too slow, a more sensitive threshold passes once it is saved.
+    // Machine failures through the lab's own controls (TF.js model on audited data): at the default threshold 0.5 the alarm
+    // rings too often; a stricter threshold (0.65, no retraining) passes once it is saved.
     await p.evaluate(() => { go('lab', 'maint'); });
-    await p.click('#mtTrain'); await p.click('#sv');
-    ok('maint: the default trained model saved does not pass (alarm too late)', await p.$eval('.challenge', e => e.dataset.id === 'maint_retort' && e.dataset.state === 'open' && /Potrzeba alarmu średnio najwyżej 2,5 min/.test(e.querySelector('.status').textContent)), await p.$eval('.challenge .status', e => e.textContent));
-    await p.$eval('#mt', e => { e.value = 3.5; e.dispatchEvent(new Event('input')); });
+    await pdTrainA(p, 'maint'); await p.click('#sv');
+    ok('maint: the default trained model saved does not pass (too many false alarms)', await p.$eval('.challenge', e => e.dataset.id === 'maint_retort' && e.dataset.state === 'open' && /najwyżej 3/.test(e.querySelector('.status').textContent)), await p.$eval('.challenge .status', e => e.textContent));
+    await p.$eval('#mthr', e => { e.value = .65; e.dispatchEvent(new Event('input', { bubbles: true })); });
     ok('maint: a passing setting on screen is not enough, it has to be saved', await p.$eval('.challenge', e => e.dataset.state) === 'open');
     await p.click('#sv');
     ok('maint challenge is reachable on the workshop data and recorded', await p.evaluate(() => team().challenges.maint_retort === 'done' && document.querySelector('.challenge').dataset.state === 'done'), await p.$eval('.challenge .status', e => e.textContent));
@@ -810,16 +846,13 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('done state after reload', await p.$eval('.challenge', e => e.dataset.state) === 'done');
     ok('no test-set numbers in challenge text', await p.$eval('.challenge', e => !/test/i.test(e.querySelector('.result')?.textContent || '')));
     ok('done stays done when the saved experiments go', await p.evaluate(() => { team().log = []; renderChallenge('maint'); const c = document.querySelector('.challenge'); return c.dataset.state === 'done' && team().challenges.maint_retort === 'done' && /Zaliczone wcześniej/.test(c.querySelector('.status').textContent); }));
-    // Forecast through the lab's own controls, no full render().
+    ok('lesson shown after the pass', await p.$eval('.challenge .result', e => e.textContent.trim().length > 20));
+    // Forecast: the wizard lab always checks the same 6 hidden months, so the old 9-month challenge has no box there; training and
+    // saving through the lab's own controls needs no full render().
     await p.evaluate(() => go('lab', 'forecast'));
     await p.evaluate(() => { window.__r = 0; const r = render; render = (...a) => { window.__r++; return r(...a); }; });
-    await p.click('#fcTrain'); await p.click('#sv');
-    ok('forecast: an experiment with 6 hidden months does not pass', await p.$eval('.challenge', e => e.dataset.id === 'fc_horizon' && e.dataset.state === 'open'));
-    await p.$eval('#fh', e => { e.value = 9; e.dispatchEvent(new Event('input')); }); await p.click('#fcTrain');
-    ok('forecast still open at 9 months until the result is saved', await p.$eval('.challenge', e => e.dataset.state === 'open'));
-    await p.click('#sv');
-    ok('forecast passes from the controls, no full render', await p.evaluate(() => document.querySelector('.challenge').dataset.state === 'done' && team().challenges.fc_horizon === 'done' && window.__r === 0), await p.evaluate(() => document.querySelector('.challenge .status').textContent + ' r=' + window.__r));
-    ok('lesson shown after the pass', await p.$eval('.challenge .result', e => e.textContent.trim().length > 20));
+    await pdTrainA(p, 'forecast'); await p.click('#sv');
+    ok('forecast lab: no challenge box, a saved experiment without a full render', await p.evaluate(() => !document.querySelector('#challengeSlot .challenge') && expCount('forecast') === 1 && !Object.hasOwn(team().challenges, 'fc_horizon')), await p.evaluate(() => JSON.stringify([!!document.querySelector('#challengeSlot .challenge'), expCount('forecast'), team().challenges])));
     // Vision through the lab's own controls: the default model does not pass; 90 photos and 300 rounds at some threshold do, with no save needed.
     await p.evaluate(() => go('lab', 'vision')); await visTrainNow(p);
     const vc0 = await p.$eval('.challenge', e => ({ id: e.dataset.id, state: e.dataset.state, pass: e.dataset.pass, status: e.querySelector('.status').textContent }));
@@ -924,7 +957,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // Review round 1: badge toasts wait for the toast area, several queued badges are not lost, announcements join.
     { const u = await fresh('#/lab/maint'), wait = ms => u.waitForTimeout(ms), tx = () => u.$eval('#toast', e => e.hidden ? '' : e.textContent);
       await seed(u, () => { team().track = 'maint'; }); // the team's task, chosen at onboarding
-      await u.click('#mtTrain');
+      await pdTrainA(u, 'maint');
       let t3 = '';
       for (const [thr, note] of [[3], [3.5], [4.5, 'Wyższy próg łapie mniej fałszywych alarmów.']]) { await u.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); if (note) await u.fill('#expNote', note); await u.click('#sv'); await wait(100); t3 = await tx(); if (t3) await u.click('#toast .toast-x'); await wait(450); }
       const seen3 = await u.evaluate(() => team().badges.includes('threeExp'));
@@ -952,27 +985,32 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('example mode on, forecast track (a track not yet reworked)', await p.evaluate(() => S.example === true && team().track === 'forecast' && document.body.dataset.example === 'true'));
     ok('example is deliberately incomplete', await p.evaluate(() => Object.keys(team().arch.decisions).length < 4 && Object.keys(team().risks).length < 5 && !team().notes[6]));
     ok('example opens on the report view', await p.evaluate(() => S.view === 'deliver' && location.hash === '#/deliver'));
-    ok('example has three experiments with notes in the trained-model shape, a goal and notes 1-3', await p.evaluate(() => { const t = team(); return t.log.length === 3 && !t.log.some(l => l.base) && !('decision' in t) && t.log.every(l => l.note.length > 10 && l.cfg.trend === 1 && [0, 1].includes(l.cfg.season) && l.res.trained === true && typeof l.res.mape === 'number' && l.res.primary.v === l.res.mape && l.res.primary.test === true && !('base' in l.res.primary)) && !!t.goal && [1, 2, 3].every(i => t.notes[i]) && !t.notes[4] && !t.notes[5]; }));
-    ok('example results are what the forecast lab computes for those settings', await p.evaluate(() => team().log.every(l => { const R = fcCompute(l.cfg); return Math.abs(R.mape - l.res.mape) < 1e-9 && Math.abs(R.mae - l.res.mae) < 1e-9 && Math.abs(R.slope - l.res.slope) < 1e-9; })), await p.evaluate(() => JSON.stringify(team().log.map(l => [fcCompute(l.cfg).mape, l.res.mape]))));
+    // The example of a team without its own example (vision here) is the forecast wizard team: audited data, three TF.js experiments.
+    ok('example has three experiments with notes in the trained-model shape, a goal and notes 1-3', await p.evaluate(() => { const t = team(); return t.log.length === 3 && !t.log.some(l => l.base) && !('decision' in t) && t.dataOk === true && fcDataReady(t) && fcLabRuns(t).length === 3 && !fcPickOk(t) && t.log.every(l => l.note.length > 10 && FC_WINS.includes(l.cfg.win) && 'hidden' in l.cfg && !('trend' in l.cfg) && l.res.trained === true && typeof l.res.mape === 'number' && l.res.primary.v === l.res.mape && l.res.primary.test === true && !('base' in l.res.primary)) && !!t.goal && [1, 2, 3].every(i => t.notes[i]) && !t.notes[4] && !t.notes[5]; }));
+    // The stored numbers are what the lab's own TF.js model gives for those settings on that data (compared as a range).
+    const exNums = await p.evaluate(async () => { const out = []; for (const l of team().log) { const L = { ...lab().fc, ...pdCfgOf('forecast', l.cfg) }, M = await fcModelFor(pdCfgOf('forecast', l.cfg)), R = fcResult(M, L); out.push([l.res.mape, R.mape, l.res.mae, R.mae]); } return out; });
+    ok('example results are what the forecast lab trains for those settings', exNums.every(([a, b, c, d]) => Math.abs(a - b) < .005 && Math.abs(c - d) < .5 && b > .02 && b < .2), JSON.stringify(exNums));
     ok('example notes quote their own results', await p.evaluate(() => team().log.every(l => l.note.includes(pct(l.res.mape)))), await p.evaluate(() => JSON.stringify(team().log.map(l => [l.note, pct(l.res.mape)]))));
     ok('example: two of four go-live decisions, three of five risks, about half the checklist', await p.evaluate(() => { const t = team(), { done, tot } = checkProgress(t); return Object.keys(t.arch.decisions).length === 2 && Object.keys(t.risks).length === 3 && done >= tot * .4 && done <= tot * .6; }));
     ok('banner names the participant\'s team slot', await p.evaluate(() => { const b = $('#exampleBar'); return !!b && !!b.closest('#pathBar') && b.textContent.includes('To podgląd. Wasza praca jest zapisana w zespole 1.') && !!$('#exampleExit') && !$('#pathNext'); }));
     ok('example chip next to the team name', await p.evaluate(() => { const c = $('#exChip'); return !!c && !c.hidden && /przykład/i.test(c.textContent); }));
     ok('team selector, import, export and report export are disabled with a reason', await p.evaluate(() => ['#teamSel', '#teamExport', '#teamImport', '#exp', '#expH'].every(s => $(s).disabled) && /przykład/i.test($('#exLock').textContent) && !$('#exLock').hidden && /przykład/i.test($('#exNoExport').textContent)));
-    ok('example log renders the three experiments with settings and error; nothing reads as an older record', await p.evaluate(() => { const rows = $$('#logBox tr[data-log]'); return rows.length === 3 && rows.every(r => /błąd prognozy \(MAPE\) \d,\d%/.test(r.textContent) && /model uczy się/.test(r.textContent) && !/starszy zapis|nieczytelny|odniesieni/.test(r.textContent)) && /ukryte miesiące: 9/.test(rows[2].textContent); }), await p.evaluate(() => $('#logBox').textContent.slice(0, 600)));
-    ok('example report names the best saved result and no baseline', await p.evaluate(() => { const md = reportMD(), f = reportFacts(); return f.best.entry.id === 'ex3' && md.includes(pct(f.best.entry.res.mape)) && /Wynik końcowy/.test(md) && !/odniesieni|baseline|Wybór metody/i.test(md + reportHTML()); }), await p.evaluate(() => reportFacts().bestTxt));
+    ok('example log renders the three experiments with settings and error; nothing reads as an older record', await p.evaluate(() => { const rows = $$('#logBox tr[data-log]'); return rows.length === 3 && rows.every(r => /błąd prognozy \(MAPE\) \d,\d%/.test(r.textContent) && /uczy się (z tego produktu|ze wszystkich produktów)/.test(r.textContent) && !/starszy zapis|nieczytelny/.test(r.textContent)) && /okno 3 mies\./.test(rows[2].textContent); }), await p.evaluate(() => $('#logBox').textContent.slice(0, 600)));
+    // The first experiment's own note calls it the team's reference point (as the wizard does); no baseline method anywhere else.
+    ok('example report names the best saved result and no baseline', await p.evaluate(() => { const md = reportMD(), f = reportFacts(); return f.best.entry.id === 'ex3' && md.includes(pct(f.best.entry.res.mape)) && /Wynik końcowy/.test(md) && !/odniesieni|baseline|Wybór metody/i.test((md + reportHTML()).split(team().log[0].note).join('')); }), await p.evaluate(() => reportFacts().bestTxt));
     ok('example earns its badges silently', await p.evaluate(() => { const e = earnedBadges(team()); return e.includes('threeExp') && e.includes('news') && !e.includes('fairTest') && $('#badges').dataset.earned.split(' ').includes('threeExp') && toastEl.hidden; }));
     ok('the example built from EXAMPLE_TEAM earns the same badges', await p.evaluate(() => JSON.stringify(earnedBadges(normTeam(EXAMPLE_TEAM()))) === JSON.stringify(earnedBadges(team()))));
     // Clicking around in the example: checklist, quiz, risk, an experiment, the baseline banner.
     await p.click('input[data-c="6.0"]');
     await p.evaluate(() => { const q = QUIZZES().life[0]; answerQuiz('life', q.id, q.answer); answerRisk('bias', 1); });
     await p.evaluate(() => go('lab', 'forecast'));
-    ok('example forecast lab: the model is trained, its result is on screen and the three experiments are listed', await p.evaluate(() => { const r = $('#fcRes'), st = Object.fromEntries($$('#labSteps li').map(l => [l.dataset.step, l.dataset.done])); return r.dataset.trained === 'true' && r.dataset.horizon === '9' && !!$('#fcTable') && !!$('#fcLearnedBox') && $('#labLog').dataset.n === '3' && st.build === 'true' && st.experiment === 'true' && st.result === 'true' && !document.querySelector('#baseBanner, #runBase, #fcChips'); }));
-    await p.evaluate(() => { lab().fc.h = 4; render(); });
+    await pdTrained(p, 'forecast'); // the example's settings are trained again silently when the lab opens
+    ok('example forecast lab: the model is trained, its result is on screen and the three experiments are listed', await p.evaluate(() => { const r = $('#fcRes'), st = Object.fromEntries($$('#labSteps li').map(l => [l.dataset.step, l.dataset.done])); return r.dataset.trained === 'true' && Math.abs(+r.dataset.mape - team().log[2].res.mape) < .005 && !!$('#fcTable') && $('#labLog').dataset.n === '3' && st.build === 'true' && st.experiment === 'true' && !document.querySelector('#baseBanner, #runBase, #fcChips, #fh'); }));
+    await p.evaluate(() => { lab().fc.win = 6; render(); });
     ok('example: a changed setting needs a new training', await p.$eval('#fcRes', e => e.dataset.trained) === 'false');
-    await p.click('#fcTrain'); await p.fill('#expNote', 'Horyzont 4 mies. dla porównania.'); await p.click('#sv');
+    await pdTrainA(p, 'forecast'); await p.fill('#expNote', 'Okno 6 mies. dla porównania.'); await p.click('#sv');
     ok('saving an experiment in the example changes only the example', await p.evaluate(() => team().log.length === 4 && S.teams[1].log.length === 0));
-    await p.evaluate(() => { go('lab', 'forecast'); lab().fc.h = 9; save(); go('deliver'); });
+    await p.evaluate(() => { go('lab', 'forecast'); lab().fc.win = 3; save(); go('deliver'); });
     ok('nothing written while viewing', stored === await p.evaluate(() => localStorage.getItem(STORE_KEY)));
     ok('a badge earned in the example shows in the strip without a toast', await p.evaluate(() => new Promise(r => { hideToast(); team().seen.report = true; renderProg(); setTimeout(() => r(team().badges.includes('report') && $('#badges').dataset.earned.includes('report') && (toastEl.hidden || !/Odznak/.test(toastEl.textContent)) && !/Odznak/.test(liveEl.textContent)), 700); })));
     ok('example shows no vision, RAG or complaints test labels', await p.evaluate(() => { const l = EXAMPLE_TEAM().lab; return !l.vision.revealed && !l.rag.revealed && !l.compl.revealed && !l.vision.testViews && !l.rag.testViews && !l.compl.testViews; }));
@@ -983,7 +1021,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('a storage event keeps the example mode and copy', await p.evaluate(() => S.example && team().track === 'forecast' && team().log.length === 4 && S.teams[2].name === 'Inna karta' && document.body.dataset.example === 'true'));
     ok('keys 1-7 still navigate in the example', await p.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { key: '5' })); return S.view === NAV[4][0] && S.example; }));
     await p.click('#langSeg button[data-l=en]');
-    ok('language switch keeps the example and translates it', await p.evaluate(() => S.example && team().name === 'Example: Sprat forecast' && $('#exampleBar').textContent.includes('your work is in team slot 1.')));
+    ok('language switch keeps the example and translates it', await p.evaluate(() => S.example && team().name === 'Example: the sales forecast' && $('#exampleBar').textContent.includes('your work is in team slot 1.')));
     await p.click('#langSeg button[data-l=pl]');
     await p.click('#exampleExit');
     ok('own work restored', await p.evaluate(() => !S.example && team().name === 'Moja praca' && team().track === 'maint'));
@@ -1065,11 +1103,12 @@ ok('story site preview is a still picture with one working button', await p.$eva
     { const p = await fresh('#/home');
       await seed(p, () => { S.teams[S.team] = defaultTeam(); team().onboardedAt = 'x'; go('home'); });
       ok('exit2 join on home: Dalej names the company site', await p.$eval('#pathNext', e => e.textContent.trim()) === 'Dalej: strona firmy Rybex');
-      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { track: 'forecast', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split'); go('demos', 'split'); });
+      // The old-flow labels (vision); the wizard tracks' bar is checked in fcwiz / mtwiz.
+      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { track: 'vision', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split'); go('demos', 'split'); });
       ok('exit2 demos: Dalej names the next demo', await p.$eval('#pathNext', e => e.textContent.trim()) === 'Dalej: następna demonstracja');
       await p.click('#pathNext'); await p.waitForTimeout(50);
       ok('exit2 focus after Dalej between demos is not BODY', await p.evaluate(() => S.sub.demos === 'metr' && document.activeElement && document.activeElement !== document.body));
-      await seed(p, () => { const t = team(); qz(t, 'metr'); t.log = [1, 2, 3].map(x => typeof x === 'object' ? x : { id: 'f' + x, ts: '', track: 'forecast', note: '', testViews: 0 }); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; go('demos', 'risk'); });
+      await seed(p, () => { const t = team(); qz(t, 'metr'); t.log = [1, 2, 3].map(x => ({ id: 'f' + x, ts: '', track: 'vision', note: '', testViews: 0 })); t.log.push({ id: 'ft', ts: '', track: 'vision', note: '', testViews: 1, res: { test: { f1: .5 } } }); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; go('demos', 'risk'); });
       ok('exit2 risk with four cards: Dalej names the go-live decisions', await p.$eval('#pathNext', e => e.textContent.trim()) === 'Dalej: decyzje wdrożeniowe');
       ok('exit2 data hint in the plural', await p.evaluate(() => PATH_STEPS().find(s => s.id === 'data').hint === 'otwórzcie dane wybranego zadania'));
       // 8: path progress leads in the team bar.
@@ -1086,7 +1125,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // 10 + 11 + 12.
     { const p = await fresh('#/lab/complaints');
       ok('exit2 demos badge follows the track', await p.evaluate(() => { const t = defaultTeam(); t.track = 'complaints'; qz(t, 'life', 'split', 'metr'); const a = earnedBadges(t).includes('quizzes'); qz(t, 'tok', 'rag'); const b = earnedBadges(t).includes('quizzes'); const u = defaultTeam(); qz(u, 'life', 'split', 'metr', 'tok'); return !a && b && !earnedBadges(u).includes('quizzes'); }));
-      ok('exit2 challenge heading for every track', await p.evaluate(() => Object.keys(CHALLENGES()).every(k => { S.teams[S.team].track = k; go('lab', k); const b = $('#challengeSlot .challenge'); return !!b && b.querySelector('.ch-k').textContent.trim() === 'Wyzwanie: sprawdźcie granice systemu' && b.querySelector('.ch-t').textContent === CHALLENGES()[k].title && !/zepsuj/i.test(b.textContent); })));
+      // Forecast has no challenge box any more: its check is always the 6 hidden months (the old 9-month challenge cannot be set).
+      ok('exit2 challenge heading for every track with a challenge; none in the forecast lab', await p.evaluate(() => { S.teams[S.team].track = 'forecast'; go('lab', 'forecast'); const none = !$('#challengeSlot .challenge'); return none && Object.keys(CHALLENGES()).filter(k => k !== 'forecast').every(k => { S.teams[S.team].track = k; go('lab', k); const b = $('#challengeSlot .challenge'); return !!b && b.querySelector('.ch-k').textContent.trim() === 'Wyzwanie: sprawdźcie granice systemu' && b.querySelector('.ch-t').textContent === CHALLENGES()[k].title && !/zepsuj/i.test(b.textContent); }); }));
       ok('exit2 English challenge heading', await p.evaluate(() => { S.lang = 'en'; render(); const s = $('#challengeSlot .ch-k').textContent.trim(); S.lang = 'pl'; render(); return s === "Challenge: find the system's limits"; }));
       await p.evaluate(() => { S.teams[S.team] = defaultTeam(); save(); go('rybex', 'intranet'); });
       ok('exit2 intranet greeting without a name uses the number', await p.evaluate(() => { const s = $('.ri-top p').textContent; return s.includes('zespole nr 1') && !s.includes('Zespół 1'); }));
@@ -1319,7 +1359,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.close(); }
     // 4g. Focus is never left on BODY after the listed actions.
     { const p = await fresh('#/home', '', { width: 1280, height: 800 }); const lost = []; const at = async tag => { const a = await p.evaluate(() => { const a = document.activeElement; return !a || a === document.body ? 'BODY' : a.tagName + '#' + a.id; }); if (a === 'BODY') lost.push(tag); };
-      const done = { join: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => qz(t, 'life'), task: t => { t.track = 'maint'; t.goal = 'g'; }, data: t => { t.seen.data = true; }, demos: t => qz(t, 'split', 'metr'),
+      const done = { join: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => qz(t, 'life'), task: t => { t.track = 'maint'; t.goal = 'g'; }, data: t => { pdAudit(t, 'maint'); }, demos: t => { qz(t, 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; },
         build: t => { t.log.push({ id: 'b', ts: '', track: 'maint', note: 'n', testViews: 0 }); }, iterate: t => { for (const i of [1, 2, 3]) t.log.push({ id: 'e' + i, ts: '', track: 'maint', note: 'n', testViews: 0 }); } };
       for (let i = 0; i < 9; i++) { const nx = await p.$eval('#pathBar', e => e.dataset.next); if (!done[nx]) break;
         await p.click('#pathNext'); await p.waitForTimeout(80); await at('Dalej to ' + nx); if (await p.$('#pathNext[data-mode=here]')) { await p.click('#pathNext'); await p.waitForTimeout(80); await at('Dalej on ' + nx); }
@@ -1330,8 +1370,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.click('.rybex-frame nav [data-rp=about]'); await at('site menu'); await p.click('#backToWs'); await at('close the site');
       await p.evaluate(() => go('home')); await p.click('#showExample'); await at('enter the example'); await p.click('#exampleExit'); await at('leave the example');
       await p.click('#langSeg button[data-l=en]'); await at('language switch'); await p.click('#langSeg button[data-l=pl]');
-      await p.evaluate(() => { const t = team(); t.log = []; save(); go('lab', 'maint'); }); await p.click('#mtTrain'); await at('train the model');
-      for (const thr of [3, 3.5, 4.5]) { await p.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); await p.click('#sv'); } await at('held save');
+      await p.evaluate(() => { const t = team(); t.log = []; if (!t.lab.mt.data.files.length) pdAudit(t, 'maint'); save(); go('lab', 'maint'); }); await p.click('#mtTrain'); await pdTrained(p, 'maint'); await at('train the model');
+      for (const thr of [.3, .4, .6]) { await p.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); await p.click('#sv'); } await at('held save');
       ok('a11y the last save was held (setup)', await p.evaluate(() => expCount('maint') === 2 && document.querySelector('#expNote').getAttribute('aria-invalid') === 'true'), await p.evaluate(() => expCount('maint')));
       ok('a11y focus never left on BODY after Dalej, tabs, site, example, language, held save', !lost.length, lost.join(' | ')); await p.close();
       // Vision: training started from the keyboard keeps the focus; saving keeps it too.
@@ -1433,7 +1473,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // the hidden-test tracks (vision, knowledge assistant, complaints) are all wizard tracks whose step 7 is the version pick.
     await B(async () => { const p = await fresh('#/home');
       await p.evaluate(() => enterExample());
-      ok('final 1 worked example (forecast, no hidden test): step 7 done', await p.evaluate(() => team().track === 'forecast' && pathState(team()).steps.find(s => s.id === 'iterate').done));
+      // The worked example is the forecast wizard team, deliberately unfinished: three experiments saved, no version picked yet.
+      ok('final 1 worked example (forecast wizard): three experiments, step 7 asks for the version pick', await p.evaluate(() => team().track === 'forecast' && expCount('forecast') === 3 && step7(team()) === 'pick' && !pathState(team()).steps.find(s => s.id === 'iterate').done));
       await p.evaluate(() => exitExample()); await p.close(); });
     // 2. Glossary on the risk cards, the go-live decisions and the split demo.
     await B(async () => { const p = await fresh('#/demos/risk');
@@ -1461,15 +1502,16 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await seed(p, () => { team().onboardedAt = 'x'; });
       const hero = () => p.evaluate(() => { const b = document.querySelector('#heroNext'), s = pathState(team()).next; return { go: b && b.dataset.go, want: s ? s.go.join('/') : 'deliver', txt: b && b.textContent.trim(), bar: document.querySelector('#pathNext .pb-lbl').textContent.trim() }; });
       let h = await hero(); ok('final 3 after onboarding the hero leads where the path does', h.go === h.want && h.go === 'rybex/news' && h.txt === h.bar, JSON.stringify(h));
-      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { track: 'maint', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); go('home'); });
-      h = await hero(); ok('final 3 a team at step 6: hero leads to the lab', h.go === h.want && h.go === 'lab/maint' && h.txt === h.bar, JSON.stringify(h));
-      await tap(p, '#heroNext'); ok('final 3 hero click goes there', await p.evaluate(() => S.view === 'lab' && S.sub.lab === 'maint'));
+      // Old flow (vision, nine steps); the wizard tracks' start page is checked in fcwiz / mtwiz.
+      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { track: 'vision', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); go('home'); });
+      h = await hero(); ok('final 3 a team at step 6: hero leads to the lab', h.go === h.want && h.go === 'lab/vision' && h.txt === h.bar, JSON.stringify(h));
+      await tap(p, '#heroNext'); ok('final 3 hero click goes there', await p.evaluate(() => S.view === 'lab' && S.sub.lab === 'vision'));
       await p.evaluate(() => go('home'));
       const ag = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#agenda .g-row')].map(r => r.querySelector('.g-name').textContent), want: PATH_STEPS().map(s => s.label), times: document.querySelectorAll('#agenda .g-time').length }));
       ok('final 3 agenda has the nine path steps', ag.rows.length === 9 && ag.rows.join('|') === ag.want.join('|'), JSON.stringify(ag));
       // "Przebieg warsztatów" lists the steps without times (rybex-lab rework).
       ok('final 3 agenda shows no times', ag.times === 0, String(ag.times));
-      await seed(p, () => { const t = team(); t.log = [...[1, 2, 3].map(i => ({ id: 'e' + i, ts: '', track: 'maint', cfg: { i }, res: { primary: { m: 'F1', v: .4, base: .3, hi: true } }, note: 'n', testViews: 0 }))];
+      await seed(p, () => { const t = team(); t.log = [...[1, 2, 3].map(i => ({ id: 'e' + i, ts: '', track: 'vision', cfg: { i }, res: { primary: { m: 'F1', v: .4, base: .3, hi: true } }, note: 'n', testViews: 0 })), { id: 'et', ts: '', track: 'vision', cfg: { i: 4 }, res: { test: { f1: .5 }, primary: { m: 'F1', v: .5, hi: true, test: true } }, note: 'n', testViews: 1 }];
         RISK_SCENARIOS().forEach(s => t.risks[s.id] = 0); GO_LIVE_DECISIONS(t).forEach(d => t.arch.decisions[d.id] = d.options[0].id); t.seen.report = true; go('home'); });
       h = await hero(); ok('final 3 path complete: hero leads to the report', h.go === 'deliver' && !(await p.evaluate(() => pathState(team()).next)), JSON.stringify(h));
       ok('final 3 no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
@@ -1535,20 +1577,22 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const miss = await q.evaluate(() => callModel({ messages: [{ role: 'user', content: 'never recorded' }] }).then(() => 'resolved', e => document.querySelector('#aiStatus').textContent));
       ok('final 9 a call missing from the recording brings back the offline message', /Brak połączenia z serwerem modelu/.test(miss), miss);
       await ctx.close(); await fetch(MOCK + '/reset'); });
-    // 10. Forecast: a product or horizon change leaves the model untrained; nothing is shown or saved until it is trained on the new settings.
+    // 10. Forecast: a product or window change leaves the model untrained; nothing is shown or saved until it is trained on the new
+    // settings. Back on trained settings the model comes from memory (same settings = same model).
     await B(async () => { const p = await fresh('#/lab/forecast');
-      const st = () => p.evaluate(() => ({ trained: $('#fcRes').dataset.trained, msg: $('#fcTrainMsg').textContent, wait: ($('#fcWait') || {}).textContent || '', ready: $('#expReady').textContent, state: $('#expReady').dataset.state, learned: !!$('#fcLearnedBox'), table: !!$('#fcTable'), n: team().log.length, build: $('#labSteps li[data-step=build]').dataset.done }));
-      await tap(p, '#fcTrain'); let r = await st();
-      ok('final 10 trained on the default settings: what the model learned and the check on the hidden months', r.trained === 'true' && /Model wytrenowany na 30 miesiącach/.test(r.msg) && r.learned && r.table && r.state === 'ready' && r.build === 'true', JSON.stringify(r));
-      await tap(p, '#sv'); await p.$eval('#fh', e => { e.value = 9; e.dispatchEvent(new Event('input')); }); r = await st();
-      ok('final 10 other horizon: untrained, asks for a new training, nothing ready to save', r.n === 1 && r.trained === 'false' && /Ustawienia się zmieniły – wytrenujcie model ponownie/.test(r.msg) && /wytrenujcie model ponownie/.test(r.wait) && r.ready === '' && !r.learned && !r.table, JSON.stringify(r));
+      const st = () => p.evaluate(() => ({ trained: $('#fcRes').dataset.trained, msg: $('#fcTrainMsg').textContent, wait: ($('#fcWait') || {}).textContent || '', ready: $('#expReady').textContent, state: $('#expReady').dataset.state, table: !!$('#fcTable'), n: team().log.length, build: $('#labSteps li[data-step=build]').dataset.done }));
+      await seed(p, () => pdAudit(team(), 'forecast'));
+      await tap(p, '#fcTrain'); await pdTrained(p, 'forecast'); let r = await st();
+      ok('final 10 trained on the default settings: the check on the hidden months', r.trained === 'true' && /Model wytrenowany \(200 rund/.test(r.msg) && r.table && r.state === 'ready' && r.build === 'true', JSON.stringify(r));
+      await tap(p, '#sv'); await tap(p, '#fcSecModel [data-fcw="6"]'); r = await st();
+      ok('final 10 other window: untrained, asks for a training, nothing ready to save', r.n === 1 && r.trained === 'false' && /wytrenujcie model/i.test(r.msg + r.wait) && r.ready === '' && !r.table, JSON.stringify(r));
       await tap(p, '#sv'); ok('final 10 a save while untrained is refused', await p.evaluate(() => team().log.length === 1 && /Najpierw wytrenujcie model/.test(toastEl.textContent)));
-      await p.$eval('#fh', e => { e.value = 6; e.dispatchEvent(new Event('input')); }); r = await st();
+      await tap(p, '#fcSecModel [data-fcw="12"]'); r = await st();
       ok('final 10 back on the settings the model was trained on: its result returns and is known as saved', r.trained === 'true' && r.table && r.state === 'dup', JSON.stringify(r));
-      await tap(p, '#fcProducts button[data-p="1"]'); r = await st();
+      await tap(p, '#fcSecModel [data-fcp="1"]'); r = await st();
       ok('final 10 another product: untrained again', r.trained === 'false' && !r.table, JSON.stringify(r));
-      await tap(p, '#fcTrain'); await tap(p, '#sv'); r = await st();
-      ok('final 10 trained on the new product and saved: a second entry with its own settings', r.trained === 'true' && r.n === 2 && await p.evaluate(() => { const l = team().log; return l[0].cfg.p === 0 && l[1].cfg.p === 1 && l.every(x => x.res.trained === true && x.cfg.h === 6 && x.cfg.trend === 1 && x.cfg.season === 1 && x.res.primary.m === 'MAPE' && x.res.primary.hi === false && x.res.primary.test === true); }), JSON.stringify(r));
+      await tap(p, '#fcTrain'); await pdTrained(p, 'forecast'); await tap(p, '#sv'); r = await st();
+      ok('final 10 trained on the new product and saved: a second entry with its own settings', r.trained === 'true' && r.n === 2 && await p.evaluate(() => { const l = team().log; return l[0].cfg.p === 0 && l[1].cfg.p === 1 && l.every(x => x.res.trained === true && x.cfg.h === 6 && x.cfg.win === 12 && !('trend' in x.cfg) && !!x.cfg.data && x.res.primary.m === 'MAPE' && x.res.primary.hi === false && x.res.primary.test === true && x.res.mape > .01 && x.res.mape < .4); }), JSON.stringify(r));
       ok('final 10 no page errors', !p.errs.length, p.errs.join('|'));
       await p.close(); });
     // 11. Smaller state fixes.
@@ -1638,20 +1682,21 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.close(); }
     // 2. The trained forecast model follows the current settings after a reload and does not carry over to another team.
     { const p = await fresh('#/lab/forecast'); const res = () => p.$eval('#fcRes', e => ({ ...e.dataset }));
-      await p.click('#fcTrain');
+      await pdTrainA(p, 'forecast');
       ok('fresh forecast model trained', (await res()).trained === 'true');
-      await p.reload(); await ready(p); const a = await res();
-      ok('fresh the trained model and its result survive a reload', a.trained === 'true' && Number(a.mape) > 0 && a.horizon === '6', JSON.stringify(a));
-      await setRange(p, '#fh', 9); const b = await res();
-      ok('fresh a horizon change after a reload leaves the model untrained, no stale error on screen', b.trained === 'false' && !('mape' in b) && b.horizon === '9' && !(await p.$('#fcTable')), JSON.stringify(b));
+      // After a reload the same settings train again silently (same settings = same model, the error is a plausible range).
+      await p.reload(); await ready(p); await pdTrained(p, 'forecast'); const a = await res();
+      ok('fresh the trained model and its result survive a reload', a.trained === 'true' && Number(a.mape) > .01 && Number(a.mape) < .3, JSON.stringify(a));
+      await p.click('#fcSecModel [data-fcw="3"]'); const b = await res();
+      ok('fresh a window change after a reload leaves the model untrained, no stale error on screen', b.trained === 'false' && !('mape' in b) && !(await p.$('#fcTable')) && await p.evaluate(() => lab().fc.win === 3 && !fcTrained()), JSON.stringify(b));
       await p.selectOption('#teamSel', '2');
-      ok('fresh another team starts with an untrained model', await p.evaluate(() => S.team === 2 && lab().fc.fit === null && lab().fc.h === 6 && $('#fcRes').dataset.trained === 'false' && !$('#fcLearnedBox')));
+      ok('fresh another team starts with an untrained model and no data', await p.evaluate(() => S.team === 2 && lab().fc.fit === null && lab().fc.win === 12 && !lab().fc.data.files.length && $('#fcRes').dataset.trained === 'false' && !$('#fcTable')));
       await p.close(); }
     // 3. "More metrics" stays open while tuning.
-    { const p = await fresh('#/lab/maint'); await p.click('#mtTrain');
-      await p.click('#proto details.more-metrics > summary'); await p.waitForTimeout(50); await setRange(p, '#mt', 2.5); await p.waitForTimeout(50);
+    { const p = await fresh('#/lab/maint'); await pdTrainA(p, 'maint');
+      await p.click('#proto details.more-metrics > summary'); await p.waitForTimeout(50); await setRange(p, '#mthr', .45); await p.waitForTimeout(50);
       ok('fresh more metrics stays open across a redraw', await p.$eval('#proto details.more-metrics', e => e.open));
-      await p.click('#proto details.more-metrics > summary'); await p.waitForTimeout(50); await setRange(p, '#mt', 3); await p.waitForTimeout(50);
+      await p.click('#proto details.more-metrics > summary'); await p.waitForTimeout(50); await setRange(p, '#mthr', .55); await p.waitForTimeout(50);
       ok('fresh more metrics stays closed once closed', !(await p.$eval('#proto details.more-metrics', e => e.open)));
       await p.close(); }
     // 4. Free-text fields stop at the length the team file keeps.
@@ -1713,10 +1758,11 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('fresh provable checklist items are marked and ticked in one click', n === '3.0,4.0,4.2' && await p.evaluate(() => ['3.0', '4.0', '4.2'].every(c => team().checks[c]) && !document.querySelector('#tickProven')), n);
       await p.close(); }
     // 11. Demo tabs show what the task needs and what is passed; the hint names what is left.
-    { const p = await fresh('#/demos/split'); await seed(p, () => { const t = team(); t.track = 'forecast'; t.goal = 'g'; t.onboardedAt = 'x'; t.site.newsRead = true; t.seen.data = true; qz(t, 'life'); });
+    // Old flow (vision): the quiz is under the demo from the start; the wizard tabs (forecast, machine failures) are in fcwiz / mtwiz.
+    { const p = await fresh('#/demos/split'); await seed(p, () => { const t = team(); t.track = 'vision'; t.goal = 'g'; t.onboardedAt = 'x'; t.site.newsRead = true; t.seen.data = true; qz(t, 'life'); });
       const st = () => p.$$eval('#demoTabs button', a => Object.fromEntries(a.map(b => [b.dataset.s, b.dataset.state])));
       const a = await st(); ok('fresh demo tabs mark done and to-do', a.life === 'done' && a.split === 'todo' && a.metr === 'todo' && a.tok === '' && a.rag === '' && a.risk === 'todo', JSON.stringify(a));
-      ok('fresh demos hint names the remaining demos (forecast: the earlier split demo)', /Podział danych, Miary jakości/.test(await p.$eval('#pathBar', e => e.textContent)));
+      ok('fresh demos hint names the remaining demos', /Podział danych, Miary jakości/.test(await p.$eval('#pathBar', e => e.textContent)));
       await p.evaluate(() => { document.querySelectorAll('#quiz .qz-q').forEach((q, i) => q.querySelector(`[data-o="${QUIZZES().split[i].answer}"]`).click()); });
       ok('fresh a passed quiz marks its tab at once', (await st()).split === 'done');
       await p.close(); }
@@ -1883,17 +1929,17 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('persona complaints result: categories and food safety in counts, on their own', /^Zestaw ćwiczeniowy: kategorie 27 z 36 · groźne 5 z 9\./.test(md.txt) && md.md.includes(md.txt) && !/odniesieni|klasa większościowa|pobi/.test(md.md), md.txt);
     ok('persona complaints result: an older keyword-rules entry does not lead over a model run', md.best === 'm1', md.best);
     // Forecast: the lowest error among the trained-model entries leads; method-table entries of older files only when nothing newer exists.
-    const fb = await p.evaluate(() => { const t = team(); t.track = 'forecast'; const nw = (id, h, mape) => ({ id, ts: '', track: 'forecast', cfg: { p: 0, h, trend: 1, season: 1 }, res: { mape, mae: 6, slope: 1, trained: true, primary: { m: 'MAPE', v: mape, hi: false, test: true } }, note: '', testViews: 0 });
+    const fb = await p.evaluate(() => { const t = team(); t.track = 'forecast'; const nw = (id, win, mape) => ({ id, ts: '', track: 'forecast', cfg: { p: 0, win, hidden: 0, pool: 0, rounds: 200, h: 6 }, res: { mape, mae: 6, train: .03, trained: true, primary: { m: 'MAPE', v: mape, hi: false, test: true } }, note: '', testViews: 0 });
       const old = { id: 'f2', ts: '', track: 'forecast', cfg: { p: 1, h: 3, w: 3 }, res: { mape: { ts: .027 }, best: 'ts', primary: { m: 'MAPE', v: .027, base: .03, hi: false } }, note: '', testViews: 0 };
-      t.log = [old, nw('n1', 6, .06), nw('n2', 9, .04)]; const a = { id: bestRun(t, 'forecast').entry.id, txt: reportFacts().bestTxt };
+      t.log = [old, nw('n1', 12, .06), nw('n2', 3, .04)]; const a = { id: bestRun(t, 'forecast').entry.id, txt: reportFacts().bestTxt };
       t.log = [old]; return { ...a, oldId: bestRun(t, 'forecast').entry.id, oldTxt: reportFacts().bestTxt, oldLog: logText(old) }; });
-    ok('persona forecast best run = the lowest error of the trained model, with product and hidden months', fb.id === 'n2' && /^Szprot w oleju, ukryte miesiące: 9, model uczy się: trend \+ sezonowość: błąd prognozy \(MAPE\) 4,0%/.test(fb.txt), JSON.stringify(fb));
+    ok('persona forecast best run = the lowest error of the trained model, with product and settings', fb.id === 'n2' && /^Szprot w oleju, okno 3 mies\., bez warstwy ukrytej, uczy się z tego produktu, 200 rund: błąd prognozy \(MAPE\) 4,0%/.test(fb.txt), JSON.stringify(fb));
     ok('persona forecast: an older method-table entry still reads, marked as an older record', fb.oldId === 'f2' && /^Starszy zapis: Makrela w pomidorach, h=3: błąd prognozy \(MAPE\) 2,7%\.$/.test(fb.oldTxt) && /^\[starszy zapis\] Makrela w pomidorach, h=3: błąd prognozy \(MAPE\) 2,7%$/.test(fb.oldLog), JSON.stringify(fb));
     // Maintenance: the headline counts whole breakdowns, and the recap says the alarm comes during the breakdown.
-    await p.evaluate(() => { team().track = 'maint'; save(); go('lab', 'maint'); }); await p.click('#mtTrain');
-    const mt = await p.evaluate(() => { const R = mtCompute(lab().mt); return { ev: R.m.ev, head: [...document.querySelectorAll('#mtRes .headline .stat')].map(s => s.textContent), recap: document.querySelector('#mtRes .recap').textContent }; });
+    await p.evaluate(() => { team().track = 'maint'; save(); go('lab', 'maint'); }); await pdTrainA(p, 'maint');
+    const mt = await p.evaluate(() => { const L = lab().mt, R = mtResult(PDL_MODELS.get(mtKey(L)).M, L.thr); return { ev: R.ev, head: [...document.querySelectorAll('#mtRes .headline .stat')].map(s => s.textContent), recap: document.querySelector('#mtRes .recap').textContent }; });
     ok('persona maint headline counts whole breakdowns', mt.ev.total >= 1 && mt.head.length === 2 && mt.head[0].includes(`${mt.ev.caught} z ${mt.ev.total}`) && /Wykryte awarie \(całe awarie/.test(mt.head[0]), JSON.stringify(mt.head));
-    ok('persona maint lab explains its controls and table in plain words', await p.evaluate(() => !!document.querySelector('#mtHelp') && /Wygładzanie/.test($('#mtHelp').textContent) && !/\((TP|FN|FP|TN)\)/.test($('#mtRes').textContent) && /Oś pionowa: jak bardzo odczyt różni się od normy/.test($('#mtRes').textContent) && !/z-score/i.test($('#main').textContent)));
+    ok('persona maint lab explains its model, threshold and chart in plain words', await p.evaluate(() => /okno/.test($('#mtSecHow').textContent) && /Próg ustawiacie po treningu/.test($('#mtSecHow').textContent) && !/\((TP|FN|FP|TN)\)/.test($('#mtRes').textContent) && /Oś pionowa: prawdopodobieństwo awarii/.test($('#mtRes').textContent) && !/z-score/i.test($('#main').textContent)));
     ok('persona maint recap names breakdowns and alarm timing', new RegExp(`wykrył ${mt.ev.caught} z ${mt.ev.total}`).test(mt.recap) && /nie przed nią|nie wykrył/.test(mt.recap), mt.recap);
     ok('persona fixes: no page errors', !p.errs.length, p.errs.join('|'));
     await p.close(); }
@@ -1923,13 +1969,14 @@ ok('story site preview is a still picture with one working button', await p.$eva
   }
   // ─── Simplify round 1 (two lay participants, forecast and maintenance tracks, 2026-11-14) ───
   if (run('simplify')) { const p = await fresh('#/lab/forecast');
-    await seed(p, () => { const t = team(); t.track = 'forecast'; t.goal = 'Błąd prognozy poniżej 10%.'; t.name = 'Zespół Dorsz'; t.onboardedAt = 'x'; t.site.newsRead = true; t.seen.data = true; qz(t, 'life', 'split', 'metr'); });
+    // A forecast team at the lab step of the wizard path: data audited, Proces done (demos and risk cards).
+    await seed(p, () => { const t = team(); t.track = 'forecast'; t.goal = 'Błąd prognozy poniżej 10%.'; t.name = 'Zespół Dorsz'; t.onboardedAt = 'x'; t.site.newsRead = true; pdAudit(t, 'forecast'); qz(t, 'life', 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; });
     await p.evaluate(() => go('lab', 'forecast'));
     // No score before the model is trained; one bar click trains it, the next one saves the result.
     ok('simplify forecast: placeholder instead of a score before the training', await p.$eval('#fcRes', e => !!e.querySelector('#fcWait') && !e.querySelector('.headline') && !/zbioru testowego/.test(e.textContent)));
     ok('simplify bar names the training', await p.$eval('#pathNext', e => e.textContent.trim()) === 'Wytrenujcie model');
-    await p.click('#pathNext');
-    ok('simplify bar click trains the model; the score and the hidden months appear', await p.evaluate(() => fcTrained() && !!$('#fcRes .headline') && /odsłaniamy 6 mies\./.test($('#fcHidden').textContent) && /ukrytych miesiącach/.test($('#fcRes .recap').textContent)));
+    await p.click('#pathNext'); await pdTrained(p, 'forecast');
+    ok('simplify bar click trains the model; the score and the hidden months appear', await p.evaluate(() => fcTrained() && !!$('#fcRes .headline') && /6 ukrytych miesięcy/.test($('#fcHidden').textContent) && /ukrytych miesiącach/.test($('#fcRes .recap').textContent)), await p.evaluate(() => ($('#fcHidden') || {}).textContent));
     ok('simplify forecast: the team criterion beside the result', /Wasze kryterium sukcesu: „Błąd prognozy poniżej 10%\.” – sprawdźcie, czy wynik je spełnia\./.test(await p.$eval('#goalLine', e => e.textContent)));
     await p.click('#pathNext'); ok('simplify bar click saves the result', await p.evaluate(() => expCount('forecast') === 1 && team().log[0].res.trained === true));
     // The starting settings are a valid first experiment; the same result twice is refused as a duplicate.
@@ -1940,25 +1987,27 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('simplify forecast case line, quote and go-live texts fit the task', !/kontrola jakości/.test(w.cs) && /ile produkować/.test(w.cs) && /pustym magazynem/.test(w.q) && !/dostawca puszek|zdjęcia z linii|duży model językowy/.test(w.gl) && /nowa sieć handlowa albo duża promocja/.test(w.gl), JSON.stringify([w.cs, w.q]));
     ok('simplify report: no "(to demo)", criterion next to the best result', !/to demo/.test(w.rep + w.md) && /Jak zbudowano rozwiązanie/.test(w.md) && !/Wybór metody|Uzasadnienie wyboru/.test(w.rep + w.md) && /<dt>Kryterium sukcesu<\/dt><dd>Błąd prognozy poniżej 10%\.<\/dd><dt>Wynik<\/dt>/.test(w.rep) && /\*\*Kryterium sukcesu:\*\* Błąd prognozy poniżej 10%\.\n- \*\*Wynik:\*\*/.test(w.md));
     ok('simplify vision keeps its own wording', await p.evaluate(() => { const t = team(), k = t.track; t.track = 'vision'; const r = [caseLine(), PERSONAS().hanna.quotes.brief, GO_LIVE_DECISIONS(t).flatMap(d => d.options.map(o => o.fb)).join(' ')]; t.track = k; return /kontrola jakości/.test(r[0]) && /walidacji/.test(r[1]) && /dostawca puszek/.test(r[2]); }));
-    await p.evaluate(() => { FSEL = 'sales_history.csv'; go('data'); });
+    // The data file of an old-flow team (complaints); the forecast Data page is the drive audit (fcwiz).
+    await p.evaluate(() => { team().track = 'complaints'; FSEL = 'complaints.csv'; go('data'); });
     ok('simplify data step: download is optional', /nie jest potrzebny dalej/.test(await p.$eval('#main', e => e.textContent)) && !/pobierzcie go do prototypu/.test(await p.$eval('#main', e => e.textContent)));
     // Fix 9: the required demos ask a question about the team's own measure (same ids and right options, so saved answers keep counting).
+    await p.evaluate(() => { team().track = 'forecast'; });
     const qz9 = await p.evaluate(() => { const t = team(), out = {}; for (const k of LAB_KEYS) { t.track = k; const Q = QUIZZES(); out[k] = [Q.split[0].q, Q.metr[0].q, Q.split[0].answer, Q.metr[0].answer, Q.split[0].id, Q.metr[0].id]; } t.track = 'forecast'; return out; });
     ok('simplify quizzes fit the track with stable ids and answers', /MAPE 8%/.test(qz9.forecast[1]) && /ostatnie miesiące/.test(qz9.forecast[0]) && /fałszywych alarmów/.test(qz9.maint[1]) && /minuty 300–600/.test(qz9.maint[0]) && /bezpieczeństwa żywności/.test(qz9.complaints[1]) && /dokumenty nic nie mówią/.test(qz9.rag[1]) && /paradoks|Trafność/.test(qz9.vision[1]) && !/F1/.test(qz9.vision[0]) && Object.values(qz9).every(r => r[2] === 1 && r[3] === 1 && r[4] === 's1' && r[5] === 'm1'), JSON.stringify(qz9));
-    ok('simplify: a quiz answered before the track wording changed still counts', await p.evaluate(() => { const t = team(); t.track = 'vision'; t.quizzes.split = { answers: Object.fromEntries(QUIZZES().split.map(x => [x.id, x.answer])), first: {}, doneAt: 'x' }; t.track = 'maint'; return quizDone(t, 'split'); }));
+    ok('simplify: a quiz answered before the track wording changed still counts', await p.evaluate(() => { const t = team(); t.track = 'vision'; t.quizzes.split = { answers: Object.fromEntries(QUIZZES().split.map(x => [x.id, x.answer])), first: {}, doneAt: 'x' }; t.track = 'complaints'; return quizDone(t, 'split'); }));
     ok('simplify forecast no page errors', !p.errs.length, p.errs.join('|')); await p.close();
     // Fix 5: maintenance speaks in breakdowns, alarm delay and false-alarm minutes; the lesson is a visible callout.
     const m = await fresh('#/lab/maint');
     await seed(m, () => { team().track = 'maint'; });
     await m.evaluate(() => go('lab', 'maint'));
     ok('simplify maint: no "3 z 3" score before the training', await m.$eval('#mtRes', e => !!e.querySelector('#mtWait') && !/\d z \d/.test(e.textContent)));
-    await m.click('#mtTrain');
+    await pdTrainA(m, 'maint');
     ok('simplify maint lesson callout above the tiles', await m.evaluate(() => { const c = $('#mtRes #mtLesson'), h = $('#mtRes .headline'); return !!c && c.offsetParent !== null && /w trakcie awarii, nie przed nią/.test(c.textContent) && !!(c.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING); }));
-    await m.evaluate(() => { lab().mt.thr = 3; save(); render(); }); await m.click('#sv');
+    await m.evaluate(() => { lab().mt.thr = .3; save(); render(); }); await m.click('#sv');
     const ml = await m.evaluate(() => { const l = team().log.filter(x => x.track === 'maint'); return { n: l.length, e: logText(l[0]), best: reportFacts().bestTxt, list: $('#labLog').textContent }; });
-    ok('simplify maint log entry: plain sensor names and mechanic numbers, no F1, no reference rule', ml.n === 1 && /^temperatura \+ drgania, próg 3,0, wygładzanie 1 min: wykryte awarie \d z \d, alarm średnio [\d,]+ min po początku awarii, fałszywe alarmy \d+ min$/.test(ml.e) && !/F1|PROCES-05|reguła/.test(ml.e), ml.e);
+    ok('simplify maint log entry: plain sensor names and mechanic numbers, no F1, no reference rule', ml.n === 1 && /^temperatura \+ drgania, okno 1 min, bez warstwy ukrytej, 300 rund, próg alarmu 30%: wykryte awarie \d z \d, alarm średnio [\d,]+ min po początku awarii, fałszywe alarmy \d+ min$/.test(ml.e) && !/F1|PROCES-05|reguła/.test(ml.e), ml.e);
     ok('simplify maint list of saved experiments in plain numbers', /wykryte awarie \d z \d/.test(ml.list) && !/temp_c|F1/.test(ml.list), ml.list);
-    ok('simplify maint report headline in mechanic numbers, no F1', /^Temperatura \+ drgania, próg 3,0, wygładzanie 1 min: wykryte awarie \d z \d/.test(ml.best) && !/F1/.test(ml.best), ml.best);
+    ok('simplify maint report headline in mechanic numbers, no F1', /^Temperatura \+ drgania, okno 1 min, bez warstwy ukrytej, 300 rund, próg alarmu 30%: wykryte awarie \d z \d/.test(ml.best) && !/F1/.test(ml.best), ml.best);
     ok('simplify maint: an old entry without the counts still reads', await m.evaluate(() => /F1 50,0%/.test(logText({ track: 'maint', cfg: { keys: ['temp_c'], thr: 3, win: 1 }, res: { f1: .5, p: .5, r: .5, base: .4 } }))));
     ok('simplify maint no page errors', !m.errs.length, m.errs.join('|')); await m.close();
     // Fix 10: on a phone the bar's text and button wrap instead of cutting words.
@@ -2094,56 +2143,35 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
       ok('labsteps vision: the state survives a reload', (await steps(p)).s === '11111');
       ok('labsteps vision no page errors', !p.errs.length, p.errs.join('|')); await p.close(); }
-    // Forecast: one model trained in the browser; a setting change untrains it; results only when trained.
-    { const p = await fresh('#/lab/forecast'); await seed(p, () => { team().track = 'forecast'; });
-      const res = () => p.evaluate(() => ({ trained: $('#fcRes').dataset.trained, wait: ($('#fcWait') || {}).textContent || '', msg: $('#fcTrainMsg').textContent, learned: !!$('#fcLearnedBox'), table: !!$('#fcTable'), recap: !!$('#fcRes .recap'), n: team().log.length, toast: toastEl.hidden ? '' : toastEl.textContent }));
+    // Forecast and machine failures: a TF.js model trained in the browser on the audited data; a setting change untrains it
+    // (back on trained settings the model returns from memory); results only when trained; three experiments, then the pick.
+    for (const k of ['forecast', 'maint']) { const fc = k === 'forecast', P = fc ? 'fc' : 'mt', p = await fresh('#/lab/' + k); await seed(p, () => { team().track = S.sub.lab; });
+      const res = () => p.evaluate(P => ({ trained: $(`#${P}Res`).dataset.trained, wait: ($(`#${P}Wait`) || {}).textContent || '', msg: $(`#${P}TrainMsg`).textContent, dis: $(`#${P}Train`).disabled, table: !!$('#fcTable, #mtEvents'), recap: !!$(`#${P}Res .recap`), n: team().log.length, toast: toastEl.hidden ? '' : toastEl.textContent }), P);
       let s = await steps(p), r = await res();
-      ok('labsteps forecast start: nothing trained, no result, a placeholder says what to do', is(s, '10000', 'data') && r.trained === 'false' && /Najpierw wytrenujcie model w kroku 3/.test(r.wait) && r.msg === '' && !r.learned && !r.table && !r.recap, JSON.stringify([s, r]));
+      ok(`labsteps ${k} start: nothing trained, no result; training waits for the data of station 2`, is(s, '10000', 'data') && r.trained === 'false' && r.dis && /stacji 2/.test(r.msg) && !r.table && !r.recap, JSON.stringify([s, r]));
       await p.click('#sv'); r = await res();
-      ok('labsteps forecast: a save before the training is refused', r.n === 0 && /Najpierw wytrenujcie model/.test(r.toast), JSON.stringify(r));
-      await p.click('#tod'); await p.click('#inspClose'); await p.click('#fcTrain'); s = await steps(p); r = await res();
-      ok('labsteps forecast: training completes the build step and shows what the model learned and the check on the hidden months', is(s, '11100', 'experiment') && r.trained === 'true' && /Model wytrenowany na 30 miesiącach/.test(r.msg) && r.learned && r.table && r.recap, JSON.stringify([s, r]));
-      ok('labsteps forecast: what the model learned is the fitted trend and the twelve seasonal factors', await p.evaluate(() => { const R = fcCompute(lab().fc); return $('#fcSlope').textContent.includes(num(Math.abs(R.slope), 2)) && $$('#fcSeasonBars rect').length === 12 && /najmocniejszy miesiąc/.test($('#fcSeason').textContent) && $$('#fcTable tbody tr').length === 6; }));
-      await p.click('#fcLearn .chip[data-k=season]'); s = await steps(p); r = await res();
-      ok('labsteps forecast: a changed setting untrains the model: build open again, the result is gone', is(s, '11000', 'build') && r.trained === 'false' && /Ustawienia się zmieniły – wytrenujcie model ponownie/.test(r.wait + r.msg) && !r.learned && !r.table && !r.recap && await p.$eval('#fcLearn .chip[data-k=season]', e => e.getAttribute('aria-pressed')) === 'false', JSON.stringify([s, r]));
+      ok(`labsteps ${k}: a save before the training is refused`, r.n === 0 && /Najpierw wytrenujcie model/.test(r.toast), JSON.stringify(r));
+      await pdTrainA(p, k); s = await steps(p); r = await res();
+      ok(`labsteps ${k}: training completes the build step and shows the check on ${fc ? 'the hidden months' : 'minutes 300–599'}`, is(s, '11100', 'experiment') && r.trained === 'true' && /Model wytrenowany/.test(r.msg) && r.table && r.recap, JSON.stringify([s, r]));
+      const sig0 = await p.evaluate(k => k === 'forecast' ? fcSig(lab().fc) : mtSig(lab().mt), k);
+      await p.click(fc ? '#fcSecModel [data-fch="16"]' : '#mtSecModel [data-mth="8"]'); s = await steps(p); r = await res();
+      ok(`labsteps ${k}: a changed setting untrains the model: build open again, the result is gone`, is(s, '11000', 'build') && r.trained === 'false' && !r.table && !r.recap, JSON.stringify([s, r]));
       await p.click('#sv'); r = await res();
-      ok('labsteps forecast: a save on untrained settings is refused', r.n === 0 && /Najpierw wytrenujcie model/.test(r.toast));
-      await p.click('#fcTrain'); r = await res();
-      ok('labsteps forecast: retrained without seasonality: the model says it did not learn it', r.trained === 'true' && await p.evaluate(() => /model się jej nie uczył/.test($('#fcSeason').textContent) && !$('#fcSeasonBars') && $('#fcRes').dataset.season === '0'));
+      ok(`labsteps ${k}: a save on untrained settings is refused`, r.n === 0 && /Najpierw wytrenujcie model/.test(r.toast));
+      await p.click(fc ? '#fcSecModel [data-fch="0"]' : '#mtSecModel [data-mth="0"]'); r = await res();
+      ok(`labsteps ${k}: back on the trained settings the same model returns at once`, r.trained === 'true' && await p.evaluate(([k, s0]) => (k === 'forecast' ? fcSig(lab().fc) : mtSig(lab().mt)) === s0, [k, sig0]));
       await p.click('#sv'); s = await steps(p);
-      ok('labsteps forecast: the first experiment is saved in the trained-model shape', is(s, '11100', 'experiment') && await p.evaluate(() => { const l = team().log[0], R = fcCompute(lab().fc); return team().log.length === 1 && JSON.stringify(l.cfg) === JSON.stringify({ p: 0, h: 6, trend: 1, season: 0 }) && l.res.trained === true && l.res.mape === R.mape && l.res.mae === R.mae && l.res.slope === R.slope && JSON.stringify(l.res.primary) === JSON.stringify({ m: 'MAPE', v: R.mape, hi: false, test: true }); }), JSON.stringify(await p.evaluate(() => team().log[0])));
-      await p.click('#fcLearn .chip[data-k=season]'); s = await steps(p);
-      ok('labsteps forecast: with a saved experiment the build step stays done while the model waits for a new training', is(s, '11100', 'experiment') && (await res()).trained === 'false');
-      await p.click('#fcTrain'); await p.click('#sv');
-      await p.$eval('#fh', e => { e.value = 9; e.dispatchEvent(new Event('input')); }); await p.click('#fcTrain'); await p.fill('#expNote', '9 ukrytych miesięcy: mniej danych do nauki.'); await p.click('#sv'); s = await steps(p);
-      ok('labsteps forecast: three experiments complete the lab (their check is already on unseen months)', is(s, '11111', '') && await p.evaluate(() => expCount('forecast') === 3 && step7(team()) === 'done' && /Eksperymenty zrobione\./.test($('#labFinal').textContent) && !$('[data-reveal]') && revealGate('forecast') === ''), JSON.stringify(s));
-      ok('labsteps forecast: the list of saved experiments names settings and error, newest first', await p.evaluate(() => { const li = $$('#labLog li'); return li.length === 3 && /ukryte miesiące: 9, model uczy się: trend \+ sezonowość/.test(li[0].textContent) && /model uczy się: trend$/.test(li[2].querySelector('.ll-h b').textContent) && li.every(x => /błąd prognozy \(MAPE\) \d+,\d%/.test(x.querySelector('.ll-r').textContent) && !!x.querySelector('[data-restore]')); }), await p.$eval('#labLog', e => e.textContent));
-      ok('labsteps forecast no page errors', !p.errs.length, p.errs.join('|')); await p.close(); }
-    // Machine failures: the training covers the sensor choice; threshold and smoothing tune the trained model.
-    { const p = await fresh('#/lab/maint'); await seed(p, () => { team().track = 'maint'; team().seen.data = true; });
-      const res = () => p.evaluate(() => ({ trained: $('#mtRes').dataset.trained, ds: { ...$('#mtRes').dataset }, tune: !$('#mtTune').hidden, wait: ($('#mtWait') || {}).textContent || '', msg: $('#mtTrainMsg').textContent, norms: $$('#mtNorms tbody tr').map(x => x.dataset.k).join(), n: team().log.length, toast: toastEl.hidden ? '' : toastEl.textContent }));
-      let s = await steps(p), r = await res();
-      ok('labsteps maint start: the data page already counts, nothing trained, the tuning sliders are hidden', is(s, '11000', 'build') && r.trained === 'false' && !r.tune && /Najpierw wytrenujcie model w kroku 3/.test(r.wait) && !('caught' in r.ds) && !('f1' in r.ds), JSON.stringify([s, r]));
-      await p.click('#sv'); r = await res();
-      ok('labsteps maint: a save before the training is refused', r.n === 0 && /Najpierw wytrenujcie model/.test(r.toast));
-      await p.click('#mtTrain'); s = await steps(p); r = await res();
-      ok('labsteps maint: training shows the norm of every chosen sensor and the alarms on minutes 300–600', is(s, '11100', 'experiment') && r.trained === 'true' && r.tune && r.norms === 'temp_c,vibration_mm_s' && /Model wytrenowany na minutach 0–300: \d+ minut normalnej pracy/.test(r.msg) && r.ds.total === '3' && Number(r.ds.caught) >= 0, JSON.stringify([s, r]));
-      ok('labsteps maint: the norms are the mean and the usual fluctuation of the training minutes', await p.evaluate(() => { const R = mtCompute(lab().mt), tr = DATA.sensors.slice(0, 300).filter(x => !x.anomaly), m = tr.reduce((a, x) => a + x.temp_c, 0) / tr.length; return R.nTrain === tr.length && Math.abs(R.st.temp_c[0] - m) < 1e-9 && $('#mtNorms tr[data-k=temp_c]').textContent.includes(num(m, 2)) && $('#mtTrainMsg').textContent.includes(String(tr.length)); }));
-      await p.$eval('#mt', e => { e.value = 3.5; e.dispatchEvent(new Event('input')); }); await p.$eval('#mw', e => { e.value = 2; e.dispatchEvent(new Event('input')); }); r = await res();
-      ok('labsteps maint: threshold and smoothing tune the trained model without a new training', r.trained === 'true' && r.tune && await p.evaluate(() => mtTrained() && lab().mt.thr === 3.5 && lab().mt.win === 2));
-      await p.click('#mtChips .chip[data-f=pressure_bar]'); s = await steps(p); r = await res();
-      ok('labsteps maint: a changed sensor choice untrains the model: build open again, result and sliders gone', is(s, '11000', 'build') && r.trained === 'false' && !r.tune && /Czujniki się zmieniły – wytrenujcie model ponownie/.test(r.wait + r.msg) && r.norms === '' && !('caught' in r.ds), JSON.stringify([s, r]));
-      await p.click('#sv'); r = await res();
-      ok('labsteps maint: a save on untrained sensors is refused', r.n === 0 && /Najpierw wytrenujcie model/.test(r.toast));
-      await p.click('#mtTrain'); r = await res();
-      ok('labsteps maint: retrained on three sensors', r.trained === 'true' && r.norms === 'temp_c,vibration_mm_s,pressure_bar' && r.tune);
-      ok('labsteps maint: the last sensor cannot be switched off', await p.evaluate(() => { for (const k of ['temp_c', 'vibration_mm_s', 'pressure_bar']) $(`#mtChips .chip[data-f=${k}]`).click(); const on = Object.values(lab().mt.f).filter(Boolean).length; for (const k of ['temp_c', 'vibration_mm_s']) if (!lab().mt.f[k]) $(`#mtChips .chip[data-f=${k}]`).click(); if (lab().mt.f.pressure_bar) $('#mtChips .chip[data-f=pressure_bar]').click(); return on === 1; }));
-      await p.click('#mtTrain'); await p.click('#sv');
-      for (const [thr, note] of [[3, ''], [4.5, 'Wyższy próg: mniej fałszywych alarmów.']]) { await p.$eval('#mt', (e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, thr); if (note) await p.fill('#expNote', note); await p.click('#sv'); }
-      s = await steps(p);
-      ok('labsteps maint: three experiments complete the lab', is(s, '11111', '') && await p.evaluate(() => expCount('maint') === 3 && step7(team()) === 'done'), JSON.stringify(s));
-      ok('labsteps maint: saved shape (sensors, threshold, smoothing; whole breakdowns, false-alarm minutes; no baseline)', await p.evaluate(() => team().log.every(l => Array.isArray(l.cfg.keys) && l.cfg.keys.join() === 'temp_c,vibration_mm_s' && typeof l.cfg.thr === 'number' && typeof l.cfg.win === 'number' && l.res.ev.total === 3 && typeof l.res.fp === 'number' && typeof l.res.f1 === 'number' && l.res.primary.v === l.res.ev.caught / l.res.ev.total && l.res.primary.hi === true && l.res.primary.test === true && !('base' in l.res.primary) && !('base' in l.res) && !('base' in l))), JSON.stringify(await p.evaluate(() => team().log[0])));
-      ok('labsteps maint no page errors', !p.errs.length, p.errs.join('|')); await p.close(); }
+      ok(`labsteps ${k}: the first experiment is saved in the trained-model shape`, is(s, '11100', 'experiment') && await p.evaluate(k => { const l = team().log[0], c = l.cfg, R = l.res; return team().log.length === 1 && !!c.data && 'hidden' in c && 'rounds' in c && 'win' in c && R.primary.test === true && !('base' in R.primary) && (k === 'forecast' ? c.h === 6 && R.trained === true && R.mape > .01 && R.mape < .5 && R.primary.m === 'MAPE' && R.primary.v === R.mape : Array.isArray(c.keys) && typeof c.thr === 'number' && R.ev.total === 3 && typeof R.fp === 'number' && R.primary.hi === true); }, k), JSON.stringify(await p.evaluate(() => team().log[0])));
+      await p.click(fc ? '#fcSecModel [data-fcw="6"]' : '#mtSecModel [data-mtw="3"]'); s = await steps(p);
+      ok(`labsteps ${k}: with a saved experiment the build step stays done while the model waits for a new training`, is(s, '11100', 'experiment') && (await res()).trained === 'false');
+      await pdTrain(p, k); await p.click('#sv');
+      if (fc) await p.click('#fcSecModel [data-fco="1"]'); else await p.$eval('#mthr', e => { e.value = .7; e.dispatchEvent(new Event('input', { bubbles: true })); });
+      if (fc) await pdTrain(p, k); await p.fill('#expNote', 'Jedna zmiana naraz.'); await p.click('#sv'); s = await steps(p);
+      ok(`labsteps ${k}: three experiments complete the experiment step; step 7 asks for the version to deploy`, s.s.slice(0, 4) === '1111' && await p.evaluate(k => expCount(k) === 3 && step7(team()) === 'pick' && !$('[data-reveal]') && revealGate(k) === '', k), JSON.stringify(s));
+      ok(`labsteps ${k}: the list of saved experiments names the settings and the result, newest first`, await p.evaluate(k => { const li = $$('#labLog li'); return li.length === 3 && li.every(x => (k === 'forecast' ? /błąd prognozy \(MAPE\) \d+,\d%/ : /wykryte awarie \d z 3/).test(x.querySelector('.ll-r').textContent) && /okno \d+ (mies\.|min)/.test(x.textContent) && !!x.querySelector('[data-restore]')); }, k), await p.$eval('#labLog', e => e.textContent));
+      await p.click(`#${P}PickView [data-pd-pick]`);
+      ok(`labsteps ${k}: the picked version completes step 7`, await p.evaluate(() => step7(team()) === 'done'));
+      ok(`labsteps ${k} no page errors`, !p.errs.length, p.errs.join('|')); await p.close(); }
     // Complaints: the run alone builds. Knowledge assistant: the built knowledge base does (seeded here; the real build and the runs are covered in ai.mjs). The log decides the rest.
     for (const k of ['complaints', 'rag']) { const p = await fresh('#/lab/' + k); await seed(p, () => { team().track = S.sub.lab; team().seen.data = true; });
       let s = await steps(p); const a = is(s, '11000', 'build');
@@ -2306,11 +2334,13 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await p.setInputFiles('#teamFile', { name: 'rybex_team_4.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(OLD)) });
     await p.waitForFunction(() => /Stary zespół/.test(document.querySelector('#toast').textContent)); await p.click('#toast .toast-act');
     const t = await p.evaluate(() => { const t = team(), L = t.lab; return { name: t.name, ids: t.log.map(l => l.id).join(), base: t.log.some(l => l.base), dec: 'decision' in t, vis: L.vision, visKeys: Object.keys(L.vision).sort().join(), cm: L.compl.method, rg: L.rag.gen, k: L.rag.k, fc: L.fc, mt: L.mt, baseSeen: Object.keys(t.seen).some(k => k.startsWith('baseRun.')), shown: badgeIds(t).join() }; });
-    ok('oldfile loads through the import: name, slider and sensor settings kept', t.name === 'Stary zespół' && t.k === 3 && t.fc.p === 1 && t.fc.h === 9 && t.mt.thr === 3.5 && t.mt.win === 2 && t.mt.f.vibration_mm_s === 0 && t.mt.f.pressure_bar === 1, JSON.stringify(t));
+    // The product and the sensors carry over; the old threshold (a multiple of the usual swing) and smoothing are not settings of the
+    // trained model, so they fall back to its defaults.
+    ok('oldfile loads through the import: name, product and sensor settings kept', t.name === 'Stary zespół' && t.k === 3 && t.fc.p === 1 && !('h' in t.fc) && t.mt.thr === .5 && t.mt.win === 1 && t.mt.f.vibration_mm_s === 0 && t.mt.f.pressure_bar === 1, JSON.stringify(t));
     ok('oldfile baseline entries are dropped, every other entry is kept in order', t.ids === 'r1,m1,f1,c1,g1' && !t.base, t.ids);
     ok('oldfile the method decision and the baseline markers are ignored; the removed badges are not shown', !t.dec && !t.baseSeen && !/firstBase|beatBase/.test(t.shown) && /news/.test(t.shown), JSON.stringify(t));
     ok('oldfile vision state: the old prompt, run, shot and rules fields are dropped; default training settings, untrained', t.visKeys === 'excl,fit,hidden,n,opened,pick,poolOk,revealed,rounds,testViews,thr' && t.vis.n === 30 && t.vis.rounds === 100 && t.vis.hidden === 0 && t.vis.thr === .5 && t.vis.fit === null && t.vis.testViews === 0 && t.vis.revealed === false, JSON.stringify(t.vis));
-    ok('oldfile labs left on the rules view open as the model labs; forecast and maint start untrained with both parts on', t.cm === 'llm' && t.rg === 'llm' && t.fc.fit === null && t.fc.trend === 1 && t.fc.season === 1 && !('w' in t.fc) && !('show' in t.fc) && t.mt.fit === null, JSON.stringify([t.fc, t.mt]));
+    ok('oldfile labs left on the rules view open as the model labs; forecast and maint start untrained with both parts on', t.cm === 'llm' && t.rg === 'llm' && t.fc.fit === null && t.fc.win === 12 && t.fc.rounds === 200 && !('trend' in t.fc) && !('w' in t.fc) && !('show' in t.fc) && t.mt.fit === null && !t.fc.data.files.length, JSON.stringify([t.fc, t.mt]));
     await p.evaluate(() => go('lab', 'vision')); await p.waitForFunction(() => document.body.dataset.visionStatus === 'ready', null, { timeout: 30000 });
     await visReady(p);
     const v = await p.evaluate(() => ({ old: [...document.querySelectorAll('#vPrompt, #vPromptVer, #visRun, #visModelRes, #visHist, #visShots, #visMethod, #vd, #cal')].map(e => e.id).join(), ai: !!$('#aiBar'), trained: $('#visRes').dataset.trained, wait: !!$('#visWait'), msg: $('#visTrainMsg').textContent, pts: $('#visCurveBox').dataset.points, on: ['#visN', '#visRounds', '#visHid'].map(s => $$(s + ' button[aria-pressed=true]').map(b => b.dataset.n || b.dataset.r || b.dataset.h).join('+')).join(), thr: $('#visThr').value, train: !$('#visTrain').disabled, steps: $$('#labSteps li').map(l => l.dataset.done === 'true' ? 1 : 0).join(''), n: $('#labLog').dataset.n, rows: $$('#labLog li').map(li => ({ id: li.dataset.id, h: li.querySelector('.ll-h b').textContent, r: li.querySelector('.ll-r').textContent, restore: !!li.querySelector('[data-restore]'), note: (li.querySelector('.ll-n') || {}).textContent || '' })), gate: revealGate('vision'), legacy: team().log.filter(l => l.track === 'vision').map(l => legacyRun(l)).join(), best: bestRun(team(), 'vision').entry.id, bestTxt: reportFacts().bestTxt }));
@@ -2327,7 +2357,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const o = await p.evaluate(() => ({ rows: $$('#labLog li').map(li => ({ id: li.dataset.id, h: li.querySelector('.ll-h b').textContent, r: li.querySelector('.ll-r').textContent, restore: !!li.querySelector('[data-restore]') })), bad: !!document.querySelector('#runBase, #baseBanner, #cmpList, #cMethod, #ragGen, #fcChips, [id^=kw_]'), trained: ($('#fcRes') || { dataset: {} }).dataset.trained }));
       ok(`oldfile ${k} lab opens with its older entry readable and not restorable`, o.rows.length === 1 && o.rows[0].id === id && re.test(o.rows[0].h) && o.rows[0].r.length > 5 && !/undefined|NaN/.test(o.rows[0].r) && !o.rows[0].restore && !o.bad && (k !== 'forecast' || (o.trained === 'false' && /błąd prognozy \(MAPE\) 5,0%/.test(o.rows[0].r))), JSON.stringify(o)); }
     await p.evaluate(() => go('lab', 'maint'));
-    ok('oldfile maint lab: the saved sensors and threshold are kept, the model waits for its training', await p.evaluate(() => $('#mtRes').dataset.trained === 'false' && $('#mtTune').hidden && $('#mtChips .chip[data-f=pressure_bar]').getAttribute('aria-pressed') === 'true' && $('#mtChips .chip[data-f=vibration_mm_s]').getAttribute('aria-pressed') === 'false' && $('#labLog').dataset.n === '0'));
+    ok('oldfile maint lab: the saved sensors are kept, the model waits for its training', await p.evaluate(() => $('#mtRes').dataset.trained === 'false' && $('#mtSecModel [data-mtf=pressure_bar]').getAttribute('aria-pressed') === 'true' && $('#mtSecModel [data-mtf=vibration_mm_s]').getAttribute('aria-pressed') === 'false' && $('#labLog').dataset.n === '0'));
     await p.evaluate(() => go('deliver'));
     const d = await p.evaluate(() => ({ rows: $$('#logBox tr[data-log]').length, old: $$('#logBox tr[data-log]').filter(r => /starszy zapis/.test(r.textContent)).length, restore: $$('#logBox button[data-r]').length, md: reportMD(), html: reportHTML() }));
     ok('oldfile report log: five rows, all older records, none restorable', d.rows === 5 && d.old === 5 && d.restore === 0, JSON.stringify([d.rows, d.old, d.restore]));
@@ -2350,6 +2380,95 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('oldfile normTeam: of the old vision fields only the test views and the reveal survive', n.vk === 'excl,fit,hidden,n,opened,pick,poolOk,revealed,rounds,testViews,thr' && n.vv === '2,true,,false', JSON.stringify(n));
     ok('oldfile normTeam: only base === true is a baseline entry; junk methods fall back to the model', n.ids === 'y,z' && n.cm === 'llm' && n.rg === 'llm' && !n.dec, JSON.stringify(n));
     ok('oldfile no page errors', !p.errs.length, p.errs.join('|')); await p.close(); }
+  // ─── Forecast and machine failures as wizard tracks (fcwiz, mtwiz) ───
+  // A fresh team walks the whole path through the app's own controls: the company-drive audit on the Data page, the Proces demos
+  // (questions unlock after the demo; a task ticks only once the team moved the controls), lab station 2 with the traps in the raw
+  // exports, three TF.js experiments (one change at a time) and the version pick, the architecture, the go-live dashboard, the
+  // final test in Wyniki (which locks the lab settings) and the report. Model numbers are checked as ranges.
+  for (const k of ['forecast', 'maint']) { if (!run(k === 'forecast' ? 'fcwiz' : 'mtwiz')) continue;
+    const fc = k === 'forecast', P = fc ? 'fc' : 'mt', W = fc ? 'fcwiz' : 'mtwiz', p = await fresh('#/home');
+    const nx = () => p.evaluate(() => (pathState(team()).next || { id: null }).id);
+    const st = (fn, arg) => p.evaluate(`(${fn})(${JSON.stringify(arg)}); save(); render();`);
+    const range = (id, v) => p.$eval(id, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+    await st(k => { const t = team(); t.onboardedAt = 'x'; t.site.newsRead = true; setTrack(t, k); t.goal = 'Kryterium zespołu.'; }, k);
+    ok(`${W} path: ten steps with the go-live, the lifecycle next`, await p.evaluate(() => PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,deploy,report' && /^Wdrożenie: panel (planisty|alarmów)$/.test(PATH_STEPS().find(s => s.id === 'deploy').label)) && await nx() === 'cycle');
+    await st(() => { qz(team(), 'life'); });
+    ok(`${W} after the lifecycle the data audit is next`, await nx() === 'data');
+    // Data page: the company drive of this track; a stale folder fails the check, the two useful ones pass it.
+    await p.evaluate(() => go('data'));
+    const [use1, use2] = ({ forecast: ['fc_erp', 'fc_promo'], maint: ['mt_logs', 'mt_serv'] })[k], stale = fc ? 'fc_old' : 'mt_l1';
+    ok(`${W} data page is the drive audit of the track`, await p.$eval('.tree[data-drive]', e => e.dataset.drive) === k && !!(await p.$(`[data-folder=${use1}]`)));
+    await p.check(`[data-folder=${stale}]`); await p.check(`[data-folder=${use1}]`); await p.click('#dataCheck');
+    ok(`${W} a stale folder fails the folder check`, await p.evaluate(() => team().dataOk === false) && (await p.$eval('#dataFb', e => e.textContent.trim())).length > 10 && await nx() === 'data');
+    await p.uncheck(`[data-folder=${stale}]`); await p.check(`[data-folder=${use2}]`); await p.click('#dataCheck');
+    ok(`${W} the useful folders pass the check; Proces is next`, await p.evaluate(() => team().dataOk === true && JSON.stringify(team().dataFolders.slice().sort()) === JSON.stringify(PD_DEMO_DATA[team().track].folders.slice().sort())) && await nx() === 'demos');
+    // Proces: the split demo on a fresh team. Its questions wait for the demo, and its task ticks only after a green verdict the team set.
+    await p.evaluate(() => go('demos', 'split'));
+    ok(`${W} split demo: questions locked and the task not ticked on opening`, !!(await p.$('#quiz .quiz-locked')) && await p.evaluate(() => !team().seen['pd.split.green'] && !team().seen['demo.split']), await p.$eval('#pdSplitOut', e => e.dataset.verdict));
+    await range('#pdH', fc ? 2 : 60);
+    ok(`${W} split demo: a bad split is not green and does not tick the task; the questions unlock`, await p.evaluate(() => $('#pdSplitOut').dataset.verdict !== 'green' && !team().seen['pd.split.green'] && !$('#quiz .quiz-locked') && !!$('#quiz .quiz')));
+    await range('#pdH', fc ? 6 : 300);
+    ok(`${W} split demo: the team's green verdict ticks the task`, await p.evaluate(() => $('#pdSplitOut').dataset.verdict === 'green' && team().seen['pd.split.green'] === true));
+    await p.evaluate(() => go('demos', 'metr'));
+    ok(`${W} metrics demo: the task is not ticked on opening`, await p.evaluate(() => !team().seen['pd.metr.green']));
+    // Move the control to the first green setting (the forecast window: the best one; the alarm threshold: the first good trade-off).
+    const g = await p.evaluate(fc => { const s = $('#pdM'), set = v => { s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); return $('#pdMetrOut').dataset.verdict; };
+      const seq = []; for (let v = +s.min; v <= +s.max; v += +s.step) { const vd = set(v); seq.push(vd); if (vd === 'green') return { v, seq: seq.join(), seen: team().seen['pd.metr.green'] === true }; } return { seq: seq.join() }; }, fc);
+    ok(`${W} metrics demo: the team finds a green setting and that ticks the task`, g.seen === true && g.seq.split(',').some(x => x !== 'green'), JSON.stringify(g));
+    await st(() => { const t = team(); qz(t, 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; });
+    ok(`${W} Proces done: the lab is next`, await nx() === 'build');
+    // Lab station 2: the raw exports from the marked folders. Nothing trains before every file is read and added.
+    await p.evaluate(k => go('lab', k), k);
+    const sec = `#${P}SecData`, files = await p.$$eval(`${sec} [data-pd-row]`, a => a.map(x => x.dataset.pdRow));
+    const w0 = await p.evaluate(P => ({ dis: $(`#${P}Train`).disabled, tr: $(`#${P}Res`).dataset.trained, step: $('#labSteps li[data-step=data]').dataset.done, msg: $(`#${P}TrainMsg`).textContent }), P);
+    ok(`${W} station 2 lists the exports of the marked folders; training waits for them`, files.length === (fc ? 3 : 2) && w0.dis && w0.tr === 'false' && /stacji 2/.test(w0.msg), JSON.stringify([files, w0]));
+    ok(`${W} a file cannot be added before it is opened`, await p.$eval(`${sec} [data-pd-file="${files[0]}"]`, e => e.disabled));
+    for (const n of files) { await p.click(`${sec} [data-pd-open="${n}"]`); await p.check(`${sec} [data-pd-file="${n}"]`); }
+    const trap = fc ? 'promo' : 'repair', kinds = await p.$$eval(`${sec} .pd-issue`, a => a.map(x => x.dataset.pdKind));
+    ok(`${W} the added exports show their problems (the trap among them)`, kinds.includes(trap) && kinds.length >= 3 && await p.$eval(sec, e => e.dataset.ready === 'false'), JSON.stringify(kinds));
+    for (const kind of kinds) await p.check(`${sec} [data-pd-issue="${kind}"][value="${kind === trap ? 'keep' : (await p.evaluate(([k, kind]) => PD_DEMO_DATA[k].clean[kind], [k, kind]))}"]`);
+    ok(`${W} every problem decided, the trap kept: data ready but dirty`, await p.$eval(sec, e => e.dataset.ready === 'true' && e.dataset.dirty === 'true') && await p.$eval(`#labSteps li[data-step=data]`, e => e.dataset.done === 'true'));
+    // Experiment 1 on the data with the trap; the saved result carries the trap mark.
+    await pdTrain(p, k); const r1 = await p.$eval(`#${P}Res`, e => ({ ...e.dataset }));
+    await p.click('#sv');
+    ok(`${W} experiment 1 trained on the trap and saved with the trap mark`, await p.evaluate(() => team().log.length === 1 && team().log[0].res.trap === 1), JSON.stringify(r1));
+    // Experiment 2: the trap handled (a data change = a new model).
+    await p.check(`${sec} [data-pd-issue="${trap}"][value="${await p.evaluate(([k, t]) => PD_DEMO_DATA[k].clean[t], [k, trap])}"]`);
+    ok(`${W} handling the trap changes the data: the model must train again`, await p.$eval(sec, e => e.dataset.dirty === 'false') && await p.$eval(`#${P}Res`, e => e.dataset.trained === 'false'));
+    await pdTrain(p, k); await p.click('#sv');
+    // Experiment 3: one more change, from the experiment station's own copy of the settings.
+    // (The plain lab page; the wizard's experiment station with its comparison panel is covered by tests/rooms.mjs.)
+    if (fc) await p.click('#fcSecModel [data-fco="1"]'); else await range('#mthr', .7);
+    ok(`${W} one change against experiment 2${fc ? '' : ' (threshold: no new training)'}`, await p.evaluate(k => { const L = team().lab[k === 'forecast' ? 'fc' : 'mt'], r = pdlRuns(team(), k); return pdlCfgDiff(k, r[1].cfg, pdlCfgNow(k, L)).length === 1; }, k) && await p.$eval(`#${P}Res`, (e, fc) => e.dataset.trained === (fc ? 'false' : 'true'), fc));
+    if (fc) await pdTrain(p, k);
+    await p.fill('#expNote', 'Jedna zmiana względem eksperymentu 2.'); await p.click('#sv');
+    const runs = await p.evaluate(k => (k === 'forecast' ? fcLabRuns : mtLabRuns)(team()).map(l => l.res), k);
+    console.log(`  (${W} model results: ${JSON.stringify(runs.map(r => fc ? +(r.mape * 100).toFixed(2) : [r.ev.caught, r.ev.delay, r.fp]))})`);
+    // Forecast: the kept promotion month really hurts the model (experiment 1), the cleaned data gives a plausible error.
+    ok(`${W} three experiments saved; the TF.js results are in a plausible range`, runs.length === 3 && (fc ? runs.slice(1).every(r => r.mape > .02 && r.mape < .25 && r.mae > 1 && r.mae < 40) && runs[0].mape > runs[1].mape && runs[0].mape < 2 : runs.every(r => r.ev.total === 3 && r.ev.caught >= 2 && r.fp >= 0 && r.fp < 60)) && !runs[1].trap && !runs[2].trap, JSON.stringify(runs));
+    ok(`${W} step 7 asks for the version pick`, await p.evaluate(() => step7(team()) === 'pick') && await nx() === 'iterate');
+    const pickId = await p.evaluate(k => (k === 'forecast' ? fcLabRuns : mtLabRuns)(team())[2].id, k);
+    await p.click(`#${P}PickView [data-pd-pick="${pickId}"]`);
+    ok(`${W} the picked version closes the lab; the architecture is next`, await p.evaluate(([k, id]) => team().lab[k === 'forecast' ? 'fc' : 'mt'].pick === id && step7(team()) === 'done', [k, pickId]) && await nx() === 'risk');
+    await st(k => { const t = team(); t.arch.sel = Object.fromEntries([...PRESET[k], 'hitl'].map(x => [x, true])); GO_LIVE_DECISIONS(t).forEach(d => t.arch.decisions[d.id] = d.options[0].id); }, k);
+    ok(`${W} architecture done: the go-live is next`, await nx() === 'deploy');
+    // Wdrożenie: the picked model as a product.
+    await p.evaluate(() => go('golive'));
+    await p.waitForSelector(fc ? '#pdFcDash[data-ready]' : '#pdMtPanel #pdMtPlay', { timeout: 120000 });
+    if (fc) { await p.fill('#pdFcAdj', '15'); await p.selectOption('#pdFcM', { index: 4 }); await p.click('#pdFcAdd'); await p.check('#pdFcSafe'); }
+    else { await p.click('#pdMtPlay'); await p.waitForTimeout(600); await p.click('#pdMtSkip'); }
+    for (const q of await p.$$eval('#dpProbs [data-prob]', a => a.map(x => x.dataset.prob))) { await p.click(`[data-prob="${q}"] [data-pv="yes"]`); await p.fill(`#pdWhy_${q}`, 'Widać to w panelu wyżej.'); }
+    ok(`${W} go-live done: the planner's plan / the replay and the four memo problems rated`, await p.waitForSelector('#pdGoliveDone', { timeout: 5000 }).then(() => true, () => false) && await nx() === 'report');
+    // Wyniki: the case-by-case final test of the picked version, then the conclusion; the test locks the lab settings.
+    await p.click('#dpToReport'); await p.click('#pdRun'); await p.waitForSelector('#dpRes .dp-rows', { timeout: 120000 });
+    const rows = await p.$$eval('#dpRes .dp-row', a => a.map(x => x.dataset.why));
+    ok(`${W} final test: one row per case (${fc ? '6 hidden months' : 'every breakdown of minutes 300–599 and the false alarms'})`, fc ? rows.length === 6 : rows.length >= 3, JSON.stringify(rows));
+    ok(`${W} the final test locks the lab settings`, await p.evaluate(k => { const L = team().lab[k === 'forecast' ? 'fc' : 'mt'], b = JSON.stringify(L); go('lab', k); const s = document.querySelector(k === 'forecast' ? '#fcSecModel [data-fcw="18"]' : '#mtSecModel [data-mtw="10"]'); s.click(); return pdlLocked(team()) && JSON.stringify(team().lab[k === 'forecast' ? 'fc' : 'mt']) === b && /Test końcowy wdrożonej wersji/.test(toastEl.textContent); }, k));
+    await p.evaluate(() => go('deliver')); await p.check('[name=dpMeets][value=yes]'); await p.fill('#dpNote', 'Model spełnia nasze kryterium na danych, których nie widział.'); await p.click('#dpSave');
+    ok(`${W} final test saved: a deploy entry in the log`, await p.evaluate(() => team().deploy.done === true && team().log.at(-1).res.deploy === true && pdTestSaved(team())));
+    await Promise.all([p.waitForEvent('download'), p.click('#exp')]);
+    ok(`${W} report exported: the path is complete`, await p.evaluate(() => team().seen.report === true && pathState(team()).next === null && /Test końcowy|Final test/.test(reportMD())));
+    ok(`${W} no page errors`, !p.errs.length, p.errs.join('|')); await p.close(); }
 } catch (e) { fail++; console.log('ERROR', e.stack); }
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); srv.kill();
