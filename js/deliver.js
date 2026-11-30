@@ -88,6 +88,7 @@ function restoreRun(l){if(!l||!l.cfg||legacyRun(l))return;
   else if(l.track==='rag'){L.rag.docs=Array.isArray(c.docs)?[...c.docs]:L.rag.docs;L.rag.size=c.size;L.rag.overlap=c.overlap;L.rag.k=c.k;L.rag.min=c.min;L.rag.ins=typeof c.ins==='string'?c.ins:null;L.rag.judge=!!c.judge;L.rag.revealed=false;if(c.lang==='pl'||c.lang==='en')S.lang=c.lang}else return}
  // The trained model is not stored: the team trains it again on the restored settings.
  else if(l.track==='vision'){const V=L.vision;V.n=c.n;V.rounds=c.rounds;V.bright=c.bright?1:0;V.detail=c.detail?1:0;V.thr=c.thr;V.revealed=false;V.fit=null}
+ else if((l.track==='forecast'&&'win'in c||l.track==='maint'&&'hidden'in c)&&typeof pdlApply==='function'){if(pdlLocked(team())&&pdlPicked(team(),l.track)){toast(PDL_LOCK_MSG());return}pdlApply(l.track,L[PDL_LAB[l.track]],c)}
  else if(l.track==='forecast'){L.fc.p=c.p;L.fc.h=c.h;L.fc.trend=c.trend?1:0;L.fc.season=c.season?1:0;L.fc.fit=null}else if(l.track==='maint'){L.mt.f={...c.f};L.mt.thr=c.thr;L.mt.win=c.win;L.mt.fit=null}else return}catch(e){toast(T('Nie można przywrócić tego wpisu.'));return}setTeam(normTeam(team()));save();go('lab',l.track);toast(T('Przywrócono ustawienia eksperymentu.'))}
 // What the exported report would still show as empty: [text, target]; target is a route, 'name' (the team name field) or 'check'.
 function reportGaps(t){const k=t.track,g=[],rs=RISK_SCENARIOS(),gd=GO_LIVE_DECISIONS(t),{done,tot}=checkProgress(t);

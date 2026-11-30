@@ -234,13 +234,13 @@ function tryReveal(k,L,after){if(revealGate(k)){const msg=GATE_MSG(),gm=$('#gate
 // ─── Saved experiments of the track ───
 const OLD_RUN=()=>T('starszy zapis');
 // Entries from before the guided labs: rules runs on the model tracks, language-model and rules runs on vision (its model is trained now) and the forecast method table. They stay readable, nothing more.
-const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return l.track==='vision'?c.mode!=='train':AI_TRACKS.includes(l.track)?c.mode!=='llm'||l.track==='rag'&&!('size'in c):l.track==='forecast'&&!('trend'in c)};
+const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return l.track==='vision'?c.mode!=='train':AI_TRACKS.includes(l.track)?c.mode!=='llm'||l.track==='rag'&&!('size'in c):l.track==='forecast'&&!('trend'in c)&&!('win'in c)};
 // One line on an experiment's settings (the result is never part of it).
 function cfgText(l){const c=l.cfg||{};try{switch(l.track){
   case'vision':return c.mode==='train'?visCfgTxt(c):OLD_RUN();
   case'rag':{if(legacyRun(l))return OLD_RUN();const ds=Array.isArray(c.docs)?c.docs:[];return T(`dokumenty: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (z wersją archiwalną)':''}, fragment do ${c.size} słów, zakładka ${c.overlap} słów, k=${c.k}, próg ${num(c.min,2)}, polecenie ${c.ins?'zmienione':'domyślne'}`,`documents: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (with the archived version)':''}, fragment up to ${c.size} words, overlap ${c.overlap} sent., k=${c.k}, threshold ${num(c.min,2)}, ${c.ins?'changed':'default'} instruction`)+(c.lang?', '+String(c.lang).toUpperCase():'')}
   case'complaints':return c.mode==='llm'?`prompt ${c.ver}, ${cnt(c.shots,'example')}`:OLD_RUN();
-  case'forecast':{const p=PRODUCTS[c.p]?PRODUCTS[c.p][langIx()]:c.p;return legacyRun(l)?`${OLD_RUN()}: ${p}, h=${c.h}`:`${p}, ${T(`ukryte miesiące: ${c.h}`,`hidden months: ${c.h}`)}, ${T('model uczy się')}: ${[c.trend?T('trend'):'',c.season?T('sezonowość'):''].filter(Boolean).join(' + ')||T('tylko średni poziom')}`}
+  case'forecast':{if('win'in c&&typeof fcCfgTxt==='function')return fcCfgTxt(c);const p=PRODUCTS[c.p]?PRODUCTS[c.p][langIx()]:c.p;return legacyRun(l)?`${OLD_RUN()}: ${p}, h=${c.h}`:`${p}, ${T(`ukryte miesiące: ${c.h}`,`hidden months: ${c.h}`)}, ${T('model uczy się')}: ${[c.trend?T('trend'):'',c.season?T('sezonowość'):''].filter(Boolean).join(' + ')||T('tylko średni poziom')}`}
   case'maint':return mtCfgTxt(c)}}catch(e){}
  return T('ustawienia nieznane')}
 // The track's saved experiments, newest first, each with its plain result; above them the result that goes into the report, once it exists.
