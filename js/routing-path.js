@@ -166,7 +166,9 @@ function EXAMPLE_TEAM_FC(){const lab=defaultLab(),qa=k=>{const q=QUIZZES('foreca
    ex('ex3','2026-11-05T10:31:00.000Z',9,1,0.03999604622914333,6.005431875415086,1.0677655677655677,T('9 ukrytych miesięcy: model ma mniej danych do nauki, a błąd to 4,0%.'))],
   lab,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
 // The worked example follows the viewer's task: a wizard track sees its own reworked example, the other tracks the forecast one.
-function EXAMPLE_TEAM(k=team().track){return(typeof PD_EXAMPLE_TEAM==='function'&&PD_EXAMPLE_TEAM(k))||(wizTrack(k)?EXAMPLE_TEAM_RAG():EXAMPLE_TEAM_FC())}
+// Teams of a track without its own example (vision, complaints) see the forecast one: the old forecast example (EXAMPLE_TEAM_FC)
+// holds trend/season experiments the trained-model lab can no longer open.
+function EXAMPLE_TEAM(k=team().track){return(typeof PD_EXAMPLE_TEAM==='function'&&(PD_EXAMPLE_TEAM(k)||(!wizTrack(k)&&PD_EXAMPLE_TEAM('forecast'))))||(wizTrack(k)?EXAMPLE_TEAM_RAG():EXAMPLE_TEAM_FC())}
 // A fresh copy per entry; its badges are taken silently (nothing is announced in the example).
 function buildExample(){const t=normTeam(EXAMPLE_TEAM());t.badges=earnedBadges(t);badgeOwner=t;return t}
 function enterExample(){if(AIS.run)return guardRun(enterExample);badgeQ=[];hideToast();if(!S.example)exFrom={view:S.view,sub:{...S.sub},siteFrom};S.example=true;exTeam=buildExample();S.sub.lab=exTeam.track;go('deliver');announce(T('Podgląd przykładu zespołu. Wasza praca jest bezpieczna.'))}
