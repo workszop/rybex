@@ -121,7 +121,7 @@
       dark.box([0.42, 0.02, 0.13], at(0, 0.76, 0.1), [0, rotY, 0]);
       headset(...at(0.4, 0, 0.05).filter((_, i) => i !== 1), rotY + 0.4);
       paper.box([0.21, 0.004, 0.297], at(-0.38, 0.752, 0.08), [0, rotY + 0.15, 0]);
-      kit.prop.chair(chair, at(0.05, 0, 0.6), rotY + Math.PI + (si % 2 ? 0.2 : -0.25));
+      { const [cx, , cz] = at(0.05, 0, 0.6); kit.prop.chair(chair, [cx, cz], rotY + Math.PI + (si % 2 ? 0.2 : -0.25)); }
       si++;
     }
     kit.batch(g, M.feltY, { uv: 1 }).box([3.8, 0.5, 0.05], [POD[0], 1.0, POD[1]]).done();
