@@ -182,7 +182,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('reqDemos per track', await p.evaluate(() => JSON.stringify([reqDemos('forecast'), reqDemos('complaints'), reqDemos('rag')])) === '[["split","metr"],["split","metr","tok"],["split","metr","tok","rag"]]');
     const st = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'maint'; t.goal = 'g'; t.seen.data = true; return pathState(t); });
     ok('pathState picks the first open step', st.next.id === 'cycle' && st.steps.length === 9, JSON.stringify(st.next));
-    ok('PATH_STEPS order and minutes', await p.evaluate(() => PATH_STEPS().map(s => s.id).join() === 'join,cycle,task,data,demos,build,iterate,risk,report' && PATH_STEPS().every(s => s.label && s.min > 0)));
+    ok('PATH_STEPS order and minutes', await p.evaluate(() => PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,report' && PATH_STEPS().every(s => s.label && s.min > 0)));
     const rules = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'vision'; t.goal = 'g'; t.seen.data = true; qz(t, 'life', 'split', 'metr', 'tok');
       const a = pathState(t).next.id; t.log = [1, 2, 3].map(i => ({ id: 'l' + i, ts: '', track: 'vision', note: '', testViews: 0 })); const b = pathState(t).next.id; t.lab.vision.testViews = 1; const c = pathState(t).next.id; t.log.push({ id: 'lt', ts: '', track: 'vision', note: '', testViews: 1, res: { test: { f1: .5 } } }); const d = pathState(t).next.id; return [a, b, c, d, demoDone(t, 'tok'), demoDone(t, 'rag')]; });
     ok('pathState demos, build, iterate with test reveal', JSON.stringify(rules) === '["build","iterate","iterate","risk",true,false]', JSON.stringify(rules));
@@ -207,13 +207,15 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('lab jump bar sits below the path bar (1440)', await p.evaluate(() => { const j = document.querySelector('#labJump').getBoundingClientRect(), b = document.querySelector('#pathBar').getBoundingClientRect(); return b.top >= 0 && j.top >= b.bottom - 1; }));
     ok('path no page errors', !p.errs.length, p.errs.join('|'));
     await p.close();
-    const memoP = q => q.$eval('#siteOpen', e => { const r = e.getBoundingClientRect(), hb = document.querySelector('#pathBar').getBoundingClientRect().bottom; return { top: r.top, bottom: r.bottom, hb, vh: innerHeight }; });
+    // The home page now opens with the "Do zrobienia" box (rybex-lab rework), so at 1280x720 the button can sit just below the
+    // fold: it must be reachable with one scroll and never hide under the pinned path bar.
+    const memoP = q => q.$eval('#siteOpen', e => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), hb = document.querySelector('#pathBar').getBoundingClientRect().bottom; return { top: r.top, bottom: r.bottom, hb, vh: innerHeight }; });
     const w = await fresh('#/home', '', { width: 1280, height: 720 });
     ok('first visit: onboarding shown', !!(await w.$('#onboard')));
-    let r = await memoP(w); ok('first visit: the company site button visible at 1280x720', r.top >= r.hb && r.bottom <= r.vh, JSON.stringify(r));
+    let r = await memoP(w); ok('first visit: the company site button visible at 1280x720', r.top >= r.hb - 1 && r.bottom <= r.vh + 1, JSON.stringify(r));
     await w.fill('#onboardName', 'Zespół Szprot'); await w.click('#onboardGo'); await w.waitForTimeout(700);
     ok('Zaczynamy sends the first step to the company news', await w.$eval('#pathBar', e => e.dataset.next === 'join' && e.querySelector('#pathNext').dataset.go === 'rybex/news'));
-    r = await memoP(w); ok('after Zaczynamy: the company site button visible at 1280x720', r.top >= r.hb && r.bottom <= r.vh, JSON.stringify(r));
+    r = await memoP(w); ok('after Zaczynamy: the company site button visible at 1280x720', r.top >= r.hb - 1 && r.bottom <= r.vh + 1, JSON.stringify(r));
     await w.click('#siteOpen'); await w.waitForFunction(() => S.view === 'rybex');
     ok('Zaczynamy and the news complete the first step in the bar', await w.$eval('#pathBar', e => e.dataset.next !== 'join' && +e.dataset.done >= 1));
     await w.close();
@@ -227,7 +229,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await o.close();
     // Review round 1: Next on its own page, fresh bar after lab actions, unavailable steps, sub-view aware current step.
     const f = await fresh('#/home');
-    const prep = { join: () => {}, cycle: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, task: t => { qz(t, 'life'); }, data: t => { t.track = 'forecast'; t.goal = 'g'; }, demos: t => { t.seen.data = true; },
+    const prep = { join: () => {}, task: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => { t.track = 'forecast'; t.goal = 'g'; }, data: t => { qz(t, 'life'); }, demos: t => { t.seen.data = true; },
       build: t => { qz(t, 'split', 'metr'); }, iterate: t => { t.log.push({ id: 'b1', ts: '', track: 'forecast', note: '', testViews: 0 }); }, risk: t => { for (const i of [2, 3]) t.log.push({ id: 'b' + i, ts: '', track: 'forecast', note: '', testViews: 0 }); }, report: t => { t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; } };
     let acc = [];
     for (const [id, fn] of Object.entries(prep)) { acc.push(fn.toString());
@@ -498,7 +500,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.close(); }
     // 4: Next on the step's own page says what to do.
     { const f = await fresh('#/home');
-      const prep = { join: () => {}, cycle: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, task: t => { qz(t, 'life'); }, data: t => { t.track = 'forecast'; t.goal = 'g'; }, demos: t => { t.seen.data = true; },
+      const prep = { join: () => {}, task: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => { t.track = 'forecast'; t.goal = 'g'; }, data: t => { qz(t, 'life'); }, demos: t => { t.seen.data = true; },
         build: t => { qz(t, 'split', 'metr'); }, iterate: t => { t.log.push({ id: 'b1', ts: '', track: 'forecast', note: '', testViews: 0 }); }, risk: t => { for (const i of [2, 3]) t.log.push({ id: 'b' + i, ts: '', track: 'forecast', note: '', testViews: 0 }); }, report: t => { t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.arch.decisions = { runWhere: 'local', stopAuthority: 'operator', monitor: 'falseAlarms', reviewEvery: 'quarterly' }; } };
       const txt = { join: 'Podajcie nazwę zespołu', cycle: 'Odpowiedzcie na pytania', task: 'Wybierzcie zadanie', data: 'Otwórzcie dane swojego zadania', demos: 'Odpowiedzcie na pytania', build: 'Wytrenujcie model', iterate: 'Zapiszcie eksperyment', risk: 'Odpowiedzcie na pytania o ryzyka', report: 'Wyeksportujcie raport' };
       const acc = [];
@@ -654,7 +656,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('persona quotes on their screens', Object.values(slots).every(Boolean), JSON.stringify(slots));
     ok('data view marks the team task file', await p.evaluate(() => { go('data'); return [...document.querySelectorAll('.tree button')].filter(b => b.querySelector('.task-chip')).map(b => b.dataset.f).join() === 'can_images/ (210)'; }));
     await p.evaluate(() => go('rybex', 'intranet')); ok('intranet links to all five labs and sets the flag', await p.$$eval('.rybex-frame [data-lab]', e => new Set(e.map(x => x.dataset.lab)).size) === 5 && await p.evaluate(() => team().site.intranetOpened));
-    ok('intranet shows five personas, procedures and the inbox count', await p.evaluate(() => { const f = document.querySelector('.rybex-frame'); return f.querySelectorAll('.persona-card').length === 5 && f.querySelectorAll('[data-doc]').length === DOCS.length && f.querySelector('[data-inbox]')?.dataset.inbox === String(team().inbox.length); }));
+    ok('intranet shows five personas, procedures and the inbox count', await p.evaluate(() => { const f = document.querySelector('.rybex-frame'); return f.querySelectorAll('.persona-card').length === 5 && f.querySelectorAll('[data-doc]').length === DOCS.filter(d => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(d.id)).length && f.querySelector('[data-inbox]')?.dataset.inbox === String(team().inbox.length); }));
     ok('intranet has no login fields', await p.evaluate(() => !document.querySelector('.rybex-frame input[type=password], .rybex-frame input[type=email]')));
     ok('staff entrance is a plain button to the intranet', await p.evaluate(() => { go('rybex', 'home'); const b = document.querySelector('.rybex-frame #rfStaff'); if (!b || b.tagName !== 'BUTTON') return false; b.click(); return S.sub.rybex === 'intranet'; }));
     await p.evaluate(() => go('rybex', 'intranet')); await p.click('.rybex-frame [data-lab=maint]'); ok('intranet maintenance entry opens the maintenance lab', await p.evaluate(() => S.view === 'lab' && S.sub.lab === 'maint'));
@@ -741,7 +743,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
   if (run('golive')) { const p = await fresh('#/arch');
     ok('four decisions rendered', await p.$eval('#goLive', e => e.dataset.total === '4' && e.dataset.answered === '0' && e.dataset.warn === ''));
     ok('decision ids and options', await p.evaluate(() => { const D = GO_LIVE_DECISIONS(), o = id => D.find(d => d.id === id).options.map(x => x.id).join(); return D.map(d => d.id).join() === 'runWhere,stopAuthority,monitor,reviewEvery' && o('runWhere') === INFRA.join() && o('stopAuthority') === 'system,operator,quality' && o('monitor') === 'falseAlarms,photoDrift,nothing' && o('reviewEvery') === 'weekly,quarterly,never' && D.every(d => d.q && d.options.every(x => x.t && x.fb.length > 40)); }));
-    ok('default hybrid of a fresh team is not an answer', await p.evaluate(() => { const t = defaultTeam(); t.track = 'complaints'; return t.arch.infra === 'hybrid' && !goLiveWarnings(t).length && team().arch.infra === 'hybrid'; }) && await p.$eval('#goLive [data-d=runWhere]', e => !e.querySelector('[aria-pressed=true]') && e.querySelector('.fb').textContent === ''));
+    ok('a fresh team has no infrastructure chosen and no answer', await p.evaluate(() => { const t = defaultTeam(); t.track = 'complaints'; return t.arch.infra === '' && !goLiveWarnings(t).length && team().arch.infra === ''; }) && await p.$eval('#goLive [data-d=runWhere]', e => !e.querySelector('[aria-pressed=true]') && e.querySelector('.fb').textContent === ''));
     ok('Hanna speaks in the go-live block', !!(await p.$('#goLive figure.persona[data-persona=hanna][data-slot=go_live]')));
     ok('static privacy hint replaced', !(await p.evaluate(() => document.querySelector('#main').textContent.includes('Wskazówka: dane wrażliwe'))));
     const svg0 = await p.evaluate(() => { team().arch.sel.cam = true; save(); render(); window.__svg = document.querySelector('#archOut svg'); return !!window.__svg; });
@@ -1110,9 +1112,9 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.evaluate(() => { S.teams[S.team] = defaultTeam(); team().onboardedAt = 'x'; save(); go('home'); });
       await p.click('#pathNext'); ok('exit2 the path leads to the news', await p.evaluate(() => location.hash) === '#/rybex/news');
       await p.click('#backToWs'); const want = await p.evaluate(() => '#/' + pathState(team()).next.go.join('/'));
-      ok('exit2 entered from the path bar: back goes to the next step', await p.evaluate(() => location.hash) === want && want === '#/demos/life', want);
+      ok('exit2 entered from the path bar: back goes to the next step', await p.evaluate(() => location.hash) === want && want === '#/brief', want);
       await p.goto(p.url().replace(/#.*/, '#/rybex/about')); await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
-      await p.click('#backToWs'); ok('exit2 deep link: back goes to the next step', await p.evaluate(() => location.hash) === '#/demos/life');
+      await p.click('#backToWs'); ok('exit2 deep link: back goes to the next step', await p.evaluate(() => location.hash) === '#/brief');
       ok('exit2 no page errors (5)', !p.errs.length, p.errs.join('|'));
       await p.close(); }
     // 6: go-live decision 2 says what the diagram has and follows the track.
@@ -1514,7 +1516,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
   // ─── Final review fixes ───
   if (run('final')) {
     // Each block runs on its own: an exception fails that block and the next one still runs.
-    const B = async f => { try { await f(); } catch (e) { fail++; console.log('  ERROR', e.message.split('\n')[0]); } };
+    const B = async f => { try { await f(); } catch (e) { fail++; console.log('  ERROR', e.message.split('\n')[0], (e.stack||'').split('\n').filter(l=>l.includes('guided.mjs')).slice(0,2).join(' ')); } };
     // A failed click is reported by the assertions that follow, not by aborting the section.
     const tap = (p, sel) => p.click(sel, { timeout: 3000 }).catch(() => console.log('  (click failed)', sel));
     // A team at step 7 on track k: path steps 1–6 done, three practice-set experiments saved, test never seen.
@@ -1525,7 +1527,12 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const testRun = (p, k) => p.evaluate(k => { const L = lab(); if (k === 'complaints') { L.compl.runs.push(mkComplRun('t1', 'test')); L.compl.rsel = 't1'; } else L.rag.mrun = mkRagRun('test'); save(); render(); }, k);
     const st7 = p => p.evaluate(() => { const s = pathState(team()); return { next: s.next && s.next.id, done: s.steps.find(x => x.id === 'iterate').done, lbl: document.querySelector('#pathNext .pb-lbl').textContent, hint: document.querySelector('#pathBar .pb-hint')?.textContent || '' }; });
     // 1. Step 7 needs the saved test result.
-    await B(async () => { for (const [k, rv] of [['complaints', '#rv'], ['vision', '#visRv'], ['rag', '#ragRv']]) {
+    // The knowledge assistant (a wizard track) no longer reveals its final test in the lab: step 7 is the version pick there.
+    await B(async () => { const p = await fresh('#/lab/rag'); await at7(p, 'rag');
+      const r = await p.evaluate(() => { const t = team(), a = step7(t), lbl = NEXT_HERE('iterate'); t.lab.rag.pick = 'e2'; return { a, lbl, b: step7(t) }; });
+      ok('final 1 rag: after three experiments step 7 asks for the version pick', r.a === 'pick' && r.lbl === 'Wybierzcie wersję do wdrożenia', JSON.stringify(r));
+      await p.close(); });
+    await B(async () => { for (const [k, rv] of [['complaints', '#rv'], ['vision', '#visRv']]) {
       const p = await fresh('#/lab/' + k); await at7(p, k); if (k === 'vision') await visTrainNow(p);
       await tap(p, rv); let s = await st7(p);
       ok(`final 1 ${k}: reveal without saving keeps step 7 open`, s.next === 'iterate' && !s.done, JSON.stringify(s));
@@ -1586,9 +1593,10 @@ ok('story site preview is a still picture with one working button', await p.$eva
       h = await hero(); ok('final 3 a team at step 6: hero leads to the lab', h.go === h.want && h.go === 'lab/maint' && h.txt === h.bar, JSON.stringify(h));
       await tap(p, '#heroNext'); ok('final 3 hero click goes there', await p.evaluate(() => S.view === 'lab' && S.sub.lab === 'maint'));
       await p.evaluate(() => go('home'));
-      const ag = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#agenda .g-row')].map(r => r.querySelector('.g-name').textContent), want: PATH_STEPS().map(s => s.label), last: document.querySelector('#agenda .g-row:last-child .g-time').textContent }));
+      const ag = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#agenda .g-row')].map(r => r.querySelector('.g-name').textContent), want: PATH_STEPS().map(s => s.label), times: document.querySelectorAll('#agenda .g-time').length }));
       ok('final 3 agenda has the nine path steps', ag.rows.length === 9 && ag.rows.join('|') === ag.want.join('|'), JSON.stringify(ag));
-      ok('final 3 agenda times run from 0:00', /^0:00–0:10$/.test(await p.$eval('#agenda .g-row .g-time', e => e.textContent)) && ag.last.endsWith('2:35'), ag.last);
+      // "Przebieg warsztatów" lists the steps without times (rybex-lab rework).
+      ok('final 3 agenda shows no times', ag.times === 0, String(ag.times));
       await seed(p, () => { const t = team(); t.log = [...[1, 2, 3].map(i => ({ id: 'e' + i, ts: '', track: 'maint', cfg: { i }, res: { primary: { m: 'F1', v: .4, base: .3, hi: true } }, note: 'n', testViews: 0 }))];
         RISK_SCENARIOS().forEach(s => t.risks[s.id] = 0); GO_LIVE_DECISIONS(t).forEach(d => t.arch.decisions[d.id] = d.options[0].id); t.seen.report = true; go('home'); });
       h = await hero(); ok('final 3 path complete: hero leads to the report', h.go === 'deliver' && !(await p.evaluate(() => pathState(team()).next)), JSON.stringify(h));
@@ -1596,10 +1604,10 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // 4. One name for the demos.
     await B(async () => { const p = await fresh('#/demos/split');
       const names = () => p.evaluate(() => ({ menu: document.querySelector('[data-v=demos]').textContent.trim(), step: PATH_STEPS().find(s => s.id === 'demos').label, h1: document.querySelector('#main h1').textContent.trim() }));
-      let n = await names(); ok('final 4 menu, path step and heading say "Demonstracje"', n.menu.endsWith('Demonstracje') && n.step === 'Demonstracje' && n.h1 === 'Demonstracje', JSON.stringify(n));
-      ok('final 4 quiz heading says "demonstracja"', /demonstracja/.test(await p.$eval('#quiz h3', e => e.textContent)));
+      let n = await names(); ok('final 4 menu, path step and heading say "Proces" (the heading names the tab)', n.menu.endsWith('Proces') && n.step === 'Proces' && n.h1 === 'Proces: Podział danych', JSON.stringify(n));
+      ok('final 4 quiz heading names the demonstration', /demonstracj/.test(await p.$eval('#quiz h3', e => e.textContent)));
       await p.evaluate(() => { S.lang = 'en'; render(); }); n = await names();
-      ok('final 4 English: "Demos" everywhere', n.menu.endsWith('Demos') && n.step === 'Demos' && n.h1 === 'Demos', JSON.stringify(n));
+      ok('final 4 English: "Process" everywhere', n.menu.endsWith('Process') && n.step === 'Process' && n.h1 === 'Process: Data split', JSON.stringify(n));
       await p.close(); });
     // 5. Go-live question 3 follows the track.
     await B(async () => { const p = await fresh('#/arch');
@@ -1696,7 +1704,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('final 12 vision bar uses the same words', (await st7(p)).lbl === 'Odsłońcie test końcowy');
       await p.evaluate(() => go('lab', 'rag')); await at7(p, 'rag');
       const r = await p.evaluate(() => ({ btn: document.querySelector('#ragRv').textContent.trim(), bar: document.querySelector('#pathNext .pb-lbl').textContent, rv: document.querySelector('#ragRv').dataset.reveal }));
-      ok('final 12 knowledge assistant: "Odsłońcie test końcowy" on the control and the bar', r.btn === 'Odsłońcie test końcowy' && r.bar === 'Odsłońcie test końcowy' && r.rv === 'rag', JSON.stringify(r));
+      // The knowledge assistant's final test moved out of the lab (rybex-lab rework): after three experiments the bar asks for the version pick.
+      ok('final 12 knowledge assistant: after three experiments the bar asks for the version to deploy', r.bar === 'Wybierzcie wersję do wdrożenia', JSON.stringify(r));
       ok('final 12 no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // ─── Re-review fixes ───
     // R1. Teams stored without the step-7 marker get it unless their log holds an entry saved after a test view.
@@ -1746,9 +1755,10 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // R4. The agenda heading states the total of the steps' minutes.
     await B(async () => { const p = await fresh('#/home'); await seed(p, () => { team().onboardedAt = 'x'; });
       const r = await p.evaluate(() => { const m = PATH_STEPS().reduce((a, s) => a + s.min, 0), h = [...document.querySelectorAll('#main h2')].find(e => /przebieg/i.test(e.textContent)); return { m, h: h && h.textContent, want: `ok. ${Math.floor(m / 60)} godz. ${m % 60} min` }; });
-      ok('final r4 agenda heading total equals the steps\' minutes', !!r.h && r.h.includes(r.want) && !/3 godz/.test(r.h), JSON.stringify(r));
+      // The agenda has no times any more (rybex-lab rework: "Przebieg warsztatów" without times); the steps still carry their minutes.
+      ok('final r4 agenda heading without times, every step with its minutes', r.h === 'Przebieg warsztatów' && r.m > 0, JSON.stringify(r));
       const en = await p.evaluate(() => { S.lang = 'en'; render(); const h = [...document.querySelectorAll('#main h2')].find(e => /flow/i.test(e.textContent)).textContent; S.lang = 'pl'; render(); return h; });
-      ok('final r4 English heading', /about 2 h 35 min/.test(en), en);
+      ok('final r4 English heading', en === 'Workshop flow', en);
       await p.close(); });
     // R5. Replayed answers keep their label after a reload.
     await B(async () => { const p = await fresh('#/lab/rag');
@@ -1851,7 +1861,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.close(); }
     // 8. A model button without a class code leads to the code field (in the knowledge assistant the first one builds the base).
     { const p = await fresh('#/lab/rag');
-      await p.evaluate(() => { save(); render(); }); await p.click('#ragBuildBtn'); await p.waitForTimeout(100);
+      // The base starts empty now: put the original twelve documents in, so the build button is live and asks for the code.
+      await p.evaluate(() => { const L = lab().rag; L.docs = DOCS.map(d => d.id).filter(id => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)); L.read = DOCS.map(d => d.id); save(); render(); }); await p.click('#ragBuildBtn'); await p.waitForTimeout(100);
       ok('fresh missing class code focuses the code field', await p.evaluate(() => document.activeElement.id === 'aiCode' && (r => r.top >= 0 && r.bottom <= innerHeight)(document.activeElement.getBoundingClientRect())));
       await p.fill('#aiCode', 'broke'); await p.keyboard.press('Enter'); await p.waitForFunction(() => AIS.state === 'ready');
       ok('fresh used-up budget is said at connect time', /budżet/.test(await p.$eval('#aiStatus', e => e.textContent)));
@@ -1880,7 +1891,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     { const p = await fresh('#/demos/split'); await seed(p, () => { const t = team(); t.track = 'forecast'; t.goal = 'g'; t.onboardedAt = 'x'; t.site.newsRead = true; t.seen.data = true; qz(t, 'life'); });
       const st = () => p.$$eval('#demoTabs button', a => Object.fromEntries(a.map(b => [b.dataset.s, b.dataset.state])));
       const a = await st(); ok('fresh demo tabs mark done and to-do', a.life === 'done' && a.split === 'todo' && a.metr === 'todo' && a.tok === '' && a.rag === '' && a.risk === 'todo', JSON.stringify(a));
-      ok('fresh demos hint names the remaining demos', /Zestaw do oceny, Miary jakości/.test(await p.$eval('#pathBar', e => e.textContent)));
+      ok('fresh demos hint names the remaining demos (forecast: the earlier split demo)', /Podział danych, Miary jakości/.test(await p.$eval('#pathBar', e => e.textContent)));
       await p.evaluate(() => { document.querySelectorAll('#quiz .qz-q').forEach((q, i) => q.querySelector(`[data-o="${QUIZZES().split[i].answer}"]`).click()); });
       ok('fresh a passed quiz marks its tab at once', (await st()).split === 'done');
       await p.close(); }
@@ -1899,7 +1910,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('fresh no page errors', !p.errs.length, p.errs.join('|')); await p.close(); }
   }
   if (run('ragdata')) { const p = await fresh('#/lab/rag');
-    const d = await p.evaluate(() => { const TYPES = ['direct', 'para', 'multi', 'version', 'context', 'oos'], docsOf = r => [].concat(r.doc || []), oksOf = r => [].concat(r.ok || []), byId = id => DOCS.find(x => x.id === id), cnt = (set, t) => set.filter(r => r.type === t).length, txt = JSON.stringify(DOCS.map(x => [x.t, x.p])) + JSON.stringify(RQ.map(r => r.q));
+    const d = await p.evaluate(() => { const TYPES = ['direct', 'para', 'multi', 'version', 'context', 'long', 'oos'], docsOf = r => [].concat(r.doc || []), oksOf = r => [].concat(r.ok || []), byId = id => DOCS.find(x => x.id === id), cnt = (set, t) => set.filter(r => r.type === t).length, txt = JSON.stringify(DOCS.map(x => [x.t, x.p])) + JSON.stringify(RQ.map(r => r.q));
       const out = { docs: DOCS.length, ids: DOCS.every(x => /^[A-Z]+-\d{2}$/.test(x.id)) && new Set(DOCS.map(x => x.id)).size === DOCS.length, old: ['PROCES-01', 'PROCES-02', 'PROCES-03', 'PROCES-04', 'PROCES-05'].every(byId),
         shape: DOCS.filter(x => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(x.id)).filter(x => !(x.t.length === 2 && x.p.length === 2 && x.p[0].length >= 8 && x.p[0].length === x.p[1].length && x.p.every(ps => ps.every(t => typeof t === 'string' && t.split(/(?<=[.!?])\s+/).length >= 2)))).map(x => x.id),
         n: RQ.length, counts: Object.fromEntries(TYPES.map(t => [t, cnt(RQ, t)])), typed: RQ.every(r => TYPES.includes(r.type) && !!r.oos === (r.type === 'oos') && r.q.length === 2 && r.q.every(q => q.trim())),
@@ -1926,7 +1937,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('ragdata question documents exist; multi needs two documents and two facts', d.docIds && d.multi && d.single);
     ok('ragdata every expected fact is in its document(s) in both languages', d.unmatched.length === 0, d.unmatched.join(' | '));
     ok('ragdata one archived document, marked in both languages; every version question has a wrong value that the archive contains', d.archived.length === 1 && d.version && d.badMiss.length === 0, JSON.stringify([d.archived, d.badMiss]));
-    ok('ragdata test set of about 8 with an out-of-scope, a version and a multi question', d.split && d.test.n >= 7 && d.test.n <= 9 && d.test.oos >= 1 && d.test.version >= 1 && d.test.multi >= 1 && d.dev >= 20, JSON.stringify(d.test));
+    ok('ragdata test set of about 10 (two longer questions since the rework) with an out-of-scope, a version and a multi question', d.split && d.test.n >= 7 && d.test.n <= 10 && d.test.oos >= 1 && d.test.version >= 1 && d.test.multi >= 1 && d.dev >= 20, JSON.stringify(d.test));
     ok('ragdata example chips and the challenge question stay in the tuning set', d.chips && d.firstOos);
     ok('ragdata no em-dash and no straight or English quotes in the Polish documents', !d.dash && d.plQuotes);
     ok('ragdata rqGood: all facts required, an archived value is wrong', d.good && d.rule.cur === true && d.rule.old === false && d.rule.both === false && d.rule.one === false && d.rule.all === true && d.rule.empty === false && d.rule.oos === false, JSON.stringify(d.rule));
@@ -1977,7 +1988,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const before = await p.evaluate(() => JSON.stringify(lab().rag.mrun));
     await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready')); await p.waitForSelector('#ragModelOut tbody tr');
     const sv = await p.evaluate(before => { const m = lab().rag.mrun, b = JSON.parse(before), rt = normTeam(JSON.parse(JSON.stringify(team()))).lab.rag.mrun, bad = cleanRagRun({ ...b, res: { ...b.res, byType: { para: { n: 'x', ok: -5, baseOk: 1e9, extOk: 2.6 }, evil: { n: 1 } } }, rows: [{ ...b.rows[0], type: '<img>' }] });
-      return { rows: m.rows.length, dev: RQ_DEV.length, types: m.rows.every((r, i) => r.type === RQ_DEV[i].type), byType: JSON.stringify(m.res.byType) === JSON.stringify(b.res.byType) && Object.keys(m.res.byType).length === 6, same: m.rows.every((r, i) => r.q === b.rows[i].q && r.a === b.rows[i].a && r.good === b.rows[i].good && r.doc === b.rows[i].doc) && m.res.ok === b.res.ok && m.res.n === b.res.n, trip: JSON.stringify(rt) === JSON.stringify(m), shown: document.querySelectorAll('#ragModelOut .tscroll.tall tbody tr').length, stale: document.querySelector('#ragModelRes').dataset.stale,
+      return { rows: m.rows.length, dev: RQ_DEV.length, types: m.rows.every((r, i) => r.type === RQ_DEV[i].type), byType: JSON.stringify(m.res.byType) === JSON.stringify(b.res.byType) && Object.keys(m.res.byType).length === RAG_TYPES.length, same: m.rows.every((r, i) => r.q === b.rows[i].q && r.a === b.rows[i].a && r.good === b.rows[i].good && r.doc === b.rows[i].doc) && m.res.ok === b.res.ok && m.res.n === b.res.n, trip: JSON.stringify(rt) === JSON.stringify(m), shown: document.querySelectorAll('#ragModelOut .tscroll.tall tbody tr').length, stale: document.querySelector('#ragModelRes').dataset.stale,
         clean: JSON.stringify(bad.res.byType) === '{"para":{"n":0,"ok":0}}' && !('type' in bad.rows[0]), oldShape: !('byType' in cleanRagRun({ ...b, res: { ...b.res, byType: undefined } }).res) }; }, before);
     ok('ragdata a saved model run keeps all tuning rows, their types and byType after a reload and through normTeam', sv.rows === sv.dev && sv.rows > 25 && sv.types && sv.byType && sv.same && sv.trip && sv.shown === sv.dev && sv.stale === 'false', JSON.stringify(sv));
     ok('ragdata saved per-type counts are sanitised; unknown types are dropped', sv.clean && sv.oldShape, JSON.stringify(sv));
@@ -2000,9 +2011,9 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await p.close(); }
   if (run('ragtypes')) { const p = await fresh('#/lab/rag');
     // Results by question type come from the model run: one table, visible without opening anything, in the order of RAG_TYPES, with the run's own counts.
-    const NAMES = { pl: ['pytanie wprost', 'inne słowa', 'dwa dokumenty', 'wersje procedury', 'kontekst w długim dokumencie', 'spoza dokumentów'], en: ['direct question', 'other words', 'two documents', 'procedure versions', 'context in a long document', 'out of scope'] };
+    const NAMES = { pl: ['pytanie wprost', 'inne słowa', 'dwa dokumenty', 'wersje procedury', 'kontekst w długim dokumencie', 'dłuższe pytanie', 'spoza dokumentów'], en: ['direct question', 'other words', 'two documents', 'procedure versions', 'context in a long document', 'longer question', 'out of scope'] };
     const sameCounts = t => t && t.rows.length === t.want.length && t.rows.every((r, i) => r.type === t.want[i].type && JSON.stringify(r.cells) === JSON.stringify(t.want[i].cells));
-    const named = (t, lang) => t && t.rows.length === 6 && t.rows.every((r, i) => r.name.includes(NAMES[lang][i])) && NAMES[lang].every(n => t.legend.includes(n));
+    const named = (t, lang) => t && t.rows.length === NAMES[lang].length && t.rows.every((r, i) => r.name.includes(NAMES[lang][i])) && NAMES[lang].every(n => t.legend.includes(n));
     ok('ragtypes before a model run: no per-type table, the retrieval view waits for a question', !(await p.$('#ragTypes, #ragModelTypes, #ragRes')) && await p.$eval('#ragRetr', e => e.dataset.state) === 'empty');
     let t;
     // Model run through the mock Worker; the table survives a language switch (the run is then shown as outdated).
@@ -2076,10 +2087,10 @@ ok('story site preview is a still picture with one working button', await p.$eva
   // Re-test fixes: templates keep the team's safeguards; rag box counts match the data.
   { const p = await fresh('#/arch');
     await p.evaluate(() => { const t = team(); t.track = 'vision'; t.arch.sel = { hitl: true, anon: true, erp: true }; save(); go('arch'); });
-    await p.selectOption('#tplSel','vision'); await p.click('#tplLoad');
-    const a = await p.evaluate(() => ({ ...team().arch.sel }));
-    ok('template keeps the team safeguards and drops other blocks', a.hitl && a.anon && !a.erp, JSON.stringify(a));
-    ok('vision template is built around a trained vision network: no language model, no rules block', a.cnn && !a.llm && !a.rules, JSON.stringify(a));
+    // The architecture has no template any more (rybex-lab rework): the team builds the diagram, PRESET only feeds the worked example.
+    ok('architecture: no template control, the team blocks stay as chosen', !(await p.$('#tplSel, #tplLoad')) && await p.evaluate(() => { const a = team().arch.sel; return a.hitl && a.anon && a.erp; }));
+    const a = await p.evaluate(() => Object.fromEntries(PRESET.vision.map(k => [k, true])));
+    ok('vision preset is built around a trained vision network: no language model, no rules block', a.cnn && !a.llm && !a.rules, JSON.stringify(a));
     const box = await p.evaluate(() => { team().track = 'rag'; save(); go('demos', 'split'); return $('#yourTask').textContent; });
     ok('rag split box counts come from the question sets', box.includes(`${await p.evaluate(() => RQ_DEV.length)} pytań w zestawie ćwiczeniowym`) && box.includes(`${await p.evaluate(() => RQ_TEST.length)} zakrytych`), box);
     ok('re-test fixes: no page errors', !p.errs.length, p.errs.join('|'));
@@ -2155,10 +2166,10 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('simplify2 complaints after the test: the final result is shown in the lab, in counts', c3.final === 'true' && /Test końcowy zrobiony\./.test(c3.fin) && /Test końcowy: kategorie 17 z 24 · groźne 6 z 6\./.test(c3.fin) && /Do raportu idzie ten wynik\./.test(c3.fin) && c3.mark && !/odniesieni|Dopiero teraz/.test(c3.fin), c3.fin);
     ok('simplify2 report headline in counts, criterion without instruction', /^Test końcowy: kategorie 17 z 24 · groźne 6 z 6/.test(c3.best) && /<dt>Kryterium sukcesu<\/dt><dd>Nic o zepsutej puszce nie ginie\.<\/dd><dt>Wynik końcowy<\/dt>/.test(c3.rep) && /\*\*Kryterium sukcesu:\*\* Nic o zepsutej puszce nie ginie\.\n- \*\*Wynik końcowy:\*\* Test końcowy: kategorie 17 z 24/.test(c3.md) && !/porównajcie z wynikiem/.test(c3.rep + c3.md), JSON.stringify({ crit: (c3.rep.match(/Kryterium sukcesu[^<]{0,70}/) || [''])[0], best: c3.best }));
     ok('simplify2 report: no baseline, method choice or justification anywhere', !/odniesieni|baseline|Wybór metody|Uzasadnienie wyboru/i.test(c3.rep + c3.md));
-    // 7b. The template is built around the language model; no warning about a diagram that contradicts a chosen method.
-    await c.evaluate(() => go('arch')); await c.selectOption('#tplSel','complaints'); await c.click('#tplLoad');
+    // 7b. A diagram built from the complaints components (no template any more) has the language model; no warning about a diagram that contradicts a chosen method.
+    await c.evaluate(() => { team().arch.sel = Object.fromEntries(PRESET.complaints.map(k => [k, true])); save(); go('arch'); });
     const c7 = await c.evaluate(() => { const a = team().arch.sel, w1 = goLiveWarnings(team()); return { llm: !!a.llm, rules: !!a.rules, w1, q: $('#main').textContent }; });
-    ok('simplify2 complaints template: the language model, no rules block, no method warning', c7.llm && !c7.rules && !c7.w1.includes('method'), JSON.stringify([c7.llm, c7.rules, c7.w1]));
+    ok('simplify2 complaints diagram: the language model, no rules block, no method warning', c7.llm && !c7.rules && !c7.w1.includes('method'), JSON.stringify([c7.llm, c7.rules, c7.w1]));
     ok('simplify2 complaints architecture quote fits the task', /Reklamacja to często imię/.test(c7.q));
     // 5. Badges: only the ones the track can earn are counted and shown.
     ok('simplify2 badge counter counts only this track', await c.evaluate(() => /odznaki \d\/6\b/.test($('#tbToggle').textContent) && !$('#badges [data-badge="noGuess"]')), await c.evaluate(() => $('#tbToggle').textContent));
@@ -2173,7 +2184,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await r.evaluate(() => go('lab', 'rag'));
     const r3 = await r.evaluate(() => { const m = $$('#chat .msg.a'), pos = (box, sel) => { const w = box.querySelector(sel); return !!w && w.compareDocumentPosition(box.querySelector('.meta')) & Node.DOCUMENT_POSITION_FOLLOWING && box.firstElementChild === w; }; return { arch: pos(m[0], '[data-archived]') && !m[0].querySelector('[data-weak]'), weak: pos(m[1], '[data-weak]') && !m[1].querySelector('[data-archived]'), tag: m[0].querySelector('[data-archived] .edu-chip').textContent, sl: [...$$('#proto .ctl label')].map(x => x.textContent).join('|'), t: $('#main').textContent.replace($('#ragFrags').textContent, '') }; });
     ok('simplify2 rag: archived source tag and weak warning sit above the answer', r3.arch && r3.weak && r3.tag === 'ŹRÓDŁO NIEOBOWIĄZUJĄCE', JSON.stringify(r3).slice(0, 300));
-    ok('simplify2 rag: plain slider labels and one vocabulary', /Najwyżej tyle słów w jednym fragmencie/.test(r3.sl) && /Zakładka: ile zdań powtarza następny fragment/.test(r3.sl) && /Ile najlepszych fragmentów czyta model \(k\)/.test(r3.sl) && /Próg podobieństwa: słabszych fragmentów model nie dostaje/.test(r3.sl) && !/kontroln|strojeni|deweloper/.test(r3.t), r3.sl + ' | ' + (r3.t.match(/.{30}(kontroln|strojeni|deweloper).{30}/) || [''])[0]);
+    ok('simplify2 rag: plain slider labels and one vocabulary', /Najwyżej tyle słów w jednym fragmencie/.test(r3.sl) && /Zakładka: ile słów z końca fragmentu powtarza następny/.test(r3.sl) && /Ile najlepszych fragmentów czyta model \(k\)/.test(r3.sl) && /Próg podobieństwa: słabszych fragmentów model nie dostaje/.test(r3.sl) && !/kontroln|strojeni|deweloper/.test(r3.t), r3.sl + ' | ' + (r3.t.match(/.{30}(kontroln|strojeni|deweloper).{30}/) || [''])[0]);
     ok('simplify2 rag: one way of building it, no method table', await r.evaluate(() => { const m = trMeta().rag; return !('methods' in m) && Array.isArray(m.build) && m.build.length >= 2 && !/embedding/i.test(m.build.join(' ')) && !$('#labMethod input, #labMethod table'); }));
     // 2. The final test on its own: the report gives the counts, an older file's baseline badges are not shown.
     await seed(r, () => { const t = team(), mk = (id, test, ok, n) => ({ id, ts: new Date().toISOString(), track: 'rag', cfg: { mode: 'llm', docs: DOCS.map(d => d.id), size: 40, overlap: 0, k: 3, min: .3, ins: null, lang: 'pl', model: 'x', emb: 'openai/text-embedding-3-small', judge: false }, res: { hit: ok, ok, ref: 1, n, nOos: 2, prec: .5, test, primary: { m: 'poprawne odpowiedzi', v: ok / n, hi: true, test } }, note: 'n', testViews: test ? 1 : 0 });
@@ -2187,7 +2198,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await r.evaluate(() => { save(); go('lab', 'rag'); });
     ok('simplify2 model panel: plain lead first, API and prices folded', await r.evaluate(() => { const b = $('#aiBar'), d = $('#aiAdv'); return /Koszt pokrywa prowadzący – nic nie zepsujecie\./.test($('.ai-lead', b).textContent) && !!d && !d.open && d.contains($('#aiSpend')) && /\$/.test(d.textContent) && ![...$$('#aiModel option')].some(o => /\$/.test(o.textContent)); }));
     // 7f. Quotes follow the task on the data and architecture pages.
-    await r.evaluate(() => { FSEL = 'PROCES-01.md'; go('data'); });
+    await r.evaluate(() => { FSEL = DOC_FILE['PROCES-01']; go('data'); });
     const q1 = await r.$eval('#viewer', e => e.textContent);
     await r.evaluate(() => go('arch')); const q2 = await r.$eval('#main', e => e.textContent);
     ok('simplify2 rag quotes: archive on the data page, documents on the architecture page', /W archiwum leży stara wersja/.test(q1) && !/kamera/.test(q1) && /Procedury to nie dane klientów/.test(q2) && !/Reklamacja to często imię/.test(q2));
@@ -2209,7 +2220,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     { const p = await fresh('#/home');
       const r = await p.evaluate(() => { const st = (k, f) => { const t = defaultTeam(); f(t); return Object.values(labStepState(k, t)).map(v => v ? 1 : 0).join(''); }, e = (k, test) => ({ id: 'x' + Math.random(), ts: '', track: k, cfg: { mode: 'llm', set: test ? 'test' : 'val' }, res: { val: test ? null : { r: .5, f1: .5 }, test: test ? { r: .5, f1: .5 } : null, primary: { m: 'x', v: .5, hi: true, test: !!test } }, note: '', testViews: test ? 1 : 0 });
         return { none: st('vision', () => {}), page: st('vision', t => { t.track = 'vision'; t.seen.data = true; }), otherTrack: st('vision', t => { t.track = 'rag'; t.seen.data = true; }), card: st('rag', t => { t.seen['lab.rag.data'] = true; }), room: st('maint', t => { t.seen['room.maint.data'] = true; }),
-          fcFit: st('forecast', t => { t.lab.fc.fit = fcSig(t.lab.fc); }), fcStale: st('forecast', t => { t.lab.fc.fit = '3|9|0|0'; }), mtFit: st('maint', t => { t.lab.mt.fit = mtSig(t.lab.mt); }), visFit: st('vision', t => { t.lab.vision.fit = visSig(t.lab.vision); }), visStale: st('vision', t => { t.lab.vision.fit = '90|300|1|1'; }), visThr: st('vision', t => { t.lab.vision.fit = visSig(t.lab.vision); t.lab.vision.thr = .2; }), ragFit: st('rag', t => { t.lab.rag.fit = ragBaseSig(t.lab.rag); }), ragStale: st('rag', t => { t.lab.rag.fit = ragBaseSig(t.lab.rag); t.lab.rag.size = 80; }), ragDocs: st('rag', t => { t.lab.rag.fit = ragBaseSig(t.lab.rag); t.lab.rag.docs = t.lab.rag.docs.slice(1); }), ragK: st('rag', t => { t.lab.rag.fit = ragBaseSig(t.lab.rag); t.lab.rag.k = 5; t.lab.rag.min = .5; t.lab.rag.ins = 'x'; }), ragRun: st('rag', t => { t.lab.rag.mrun = { set: 'dev' }; }),
+          fcFit: st('forecast', t => { t.lab.fc.fit = fcSig(t.lab.fc); }), fcStale: st('forecast', t => { t.lab.fc.fit = '3|9|0|0'; }), mtFit: st('maint', t => { t.lab.mt.fit = mtSig(t.lab.mt); }), visFit: st('vision', t => { t.lab.vision.fit = visSig(t.lab.vision); }), visStale: st('vision', t => { t.lab.vision.fit = '90|300|1|1'; }), visThr: st('vision', t => { t.lab.vision.fit = visSig(t.lab.vision); t.lab.vision.thr = .2; }), ragFit: st('rag', t => { t.lab.rag.fit = ragBaseSig(t.lab.rag); }), ragStale: st('rag', t => { t.lab.rag.fit = ragBaseSig(t.lab.rag); t.lab.rag.size = 80; }), ragDocs: st('rag', t => { t.lab.rag.docs = ['PROCES-01', 'PROCES-02']; t.lab.rag.fit = ragBaseSig(t.lab.rag); t.lab.rag.docs = t.lab.rag.docs.slice(1); }), ragK: st('rag', t => { t.lab.rag.fit = ragBaseSig(t.lab.rag); t.lab.rag.k = 5; t.lab.rag.min = .5; t.lab.rag.ins = 'x'; }), ragRun: st('rag', t => { t.lab.rag.mrun = { set: 'dev' }; }),
           one: st('vision', t => { t.log = [e('vision')]; }), three: st('vision', t => { t.log = [e('vision'), e('vision'), e('vision')]; }), final: st('vision', t => { t.log = [e('vision'), e('vision'), e('vision'), e('vision', true)]; }), early: st('vision', t => { t.log = [e('vision'), e('vision', true)]; }),
           fc3: st('forecast', t => { t.log = [1, 2, 3].map(() => ({ id: 'f', track: 'forecast' })); }), ids: LAB_STEPS('vision').map(s => s[0]).join(), labels: LAB_KEYS.map(k => LAB_STEPS(k).map(s => s[1]).join('|')) }; });
       ok('labsteps state: only the task is done on a new team; the data step has three sources, each for its own track', r.none === '10000' && r.page === '11000' && r.otherTrack === '10000' && r.card === '11000' && r.room === '11000', JSON.stringify(r));
@@ -2406,9 +2417,9 @@ ok('story site preview is a still picture with one working button', await p.$eva
         b = normTeam({ lab: { rag: { docs: ['PROCES-01', 'BOGUS', 'ARCH-01'], size: 55, overlap: 9, k: 9, min: 2, ins: '  własne polecenie ', fit: 'abc123', vec: [[1, 2, 3]], vectors: { a: [1] } } } }).lab.rag;
       return { old: [R.docs.length, R.size, R.overlap, R.k, R.min, R.ins, R.fit, R.mrun, R.msgs.length, R.testViews, R.judge, R.gen, 'chunk' in R].join(), legacy: legacyRun(a.log[0]), cfg: cfgText(a.log[0]), txt: logText(a.log[0]), built: ragBuilt(R),
         neu: [b.docs.join('+'), b.size, b.overlap, b.k, b.min, b.ins, b.fit, 'vec' in b, 'vectors' in b].join() }; });
-    ok('oldfile rag: the old search settings and run are dropped, the chat, the test views and the judge switch stay, the base is not built', og.old === '12,40,0,3,0.3,,,,1,2,true,llm,false' && og.built === false, og.old);
+    ok('oldfile rag: the old search settings and run are dropped (the base starts empty: the team picks the documents), the chat, the test views and the judge switch stay, the base is not built', og.old === '0,40,0,3,0.3,,,,1,2,true,llm,false' && og.built === false, og.old);
     ok('oldfile rag: an old model run in the log reads as an older record', og.legacy === true && og.cfg === 'starszy zapis' && /^\[starszy zapis\] .*poprawne odpowiedzi 3 z 10/.test(og.txt), og.txt);
-    ok('oldfile rag: new settings are clamped to the controls, unknown documents and any vectors are dropped', og.neu === 'ARCH-01+PROCES-01,60,2,6,0.8,własne polecenie,abc123,false,false', og.neu);
+    ok('oldfile rag: new settings are clamped to the controls (overlap in words, up to 30), unknown documents and any vectors are dropped', og.neu === 'ARCH-01+PROCES-01,60,9,6,0.8,własne polecenie,abc123,false,false', og.neu);
     const n = await p.evaluate(() => { const a = normTeam({ log: [{ id: 'x', track: 'vision', base: true }, { id: 'y', track: 'vision', base: 'true' }, { id: 'z', track: 'vision', base: false }], decision: 'junk', lab: { vision: { method: 5, prompts: 'x', mruns: [1], vshots: 4, vsel: 'q', th: null, active: 'v9', draft: 7, testViews: 2, revealed: true }, compl: { method: null }, rag: { gen: 'rules' } } }); return { ids: a.log.map(l => l.id).join(), vk: Object.keys(a.lab.vision).sort().join(), vv: [a.lab.vision.testViews, a.lab.vision.revealed, a.lab.vision.fit, visTrained(a.lab.vision)].join(), cm: a.lab.compl.method, rg: a.lab.rag.gen, dec: 'decision' in a }; });
     ok('oldfile normTeam: of the old vision fields only the test views and the reveal survive', n.vk === 'bright,detail,fit,n,revealed,rounds,testViews,thr' && n.vv === '2,true,,false', JSON.stringify(n));
     ok('oldfile normTeam: only base === true is a baseline entry; junk methods fall back to the model', n.ids === 'y,z' && n.cm === 'llm' && n.rg === 'llm' && !n.dec, JSON.stringify(n));

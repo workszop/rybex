@@ -29,7 +29,15 @@ async function fresh(hash = '#/lab/rag', q = '', vp = { width: 1440, height: 900
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) p.errs.push(m.text()); });
   await p.goto(APP(q) + hash);
   await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'), null, { timeout: 8000 });
+  if (/\/lab\/rag/.test(hash)) await ragSeed(p);
   return p;
+}
+// The reworked knowledge-assistant lab offers only documents from the folders marked on the Dane page, read first. These
+// probes test the lab, not the data audit: the team is on the RAG track with the useful folders plus the archive folder
+// marked (so the archived seam procedure ARCH-01 is in, as in the earlier lab) and every document read and in the base.
+async function ragSeed(p) {
+  await p.evaluate(() => { const t = team(); setTrack(t, 'rag'); S.sub.lab = 'rag'; t.dataFolders = DATA_FOLDERS.filter(g => g.kind === 'useful' || g.id === 'qold').map(g => g.id); t.dataOk = true;
+    const ids = DOCS.map(d => d.id).filter(id => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)); t.lab.rag.read = DOCS.map(d => d.id); t.lab.rag.docs = ids; save(); render(); });
 }
 // The three model labs always show the language-model bar (there is no method switch any more).
 async function modelOn(p) { await p.waitForSelector('#aiBar'); }
@@ -176,7 +184,7 @@ try {
     await p.click('#ragRun');
     await p.waitForSelector('#ragModelRes[data-ai-run="done"]', { timeout: 15000 });
     const d = await p.$eval('#ragModelRes', e => ({ ...e.dataset }));
-    ok('model evaluation on dev: 24 in-scope + 4 out-of-scope', d.n === '24' && d.nOos === '4' && +d.calls > 0 && +d.cost > 0 && d.ok !== undefined, JSON.stringify(d));
+    ok('model evaluation on dev: every in-scope practice question + 4 out-of-scope', d.n === String(await p.evaluate(() => RQ_DEV.filter(r => !r.oos).length)) && d.nOos === '4' && +d.calls > 0 && +d.cost > 0 && d.ok !== undefined, JSON.stringify(d));
     const er = (await emb()).calls - ec, mr = await p.evaluate(() => { const m = lab().rag.mrun; return { emb: m.emb, base: m.base === lab().rag.fit, ret: m.rows.every(r => Array.isArray(r.ret) && r.ret.length >= 5 && r.ret.every(x => typeof x.s === 'number' && typeof x.d === 'string')), line: document.querySelector('#ragModelOut .ai-cost').textContent }; });
     ok('scored run: one question vector per question not asked before, counted in the run', er === mr.emb.calls && er >= 25 && er <= 28 && mr.base && /w tym wektory pytań: text-embedding-3-small/.test(mr.line), JSON.stringify({ er, emb: mr.emb }));
     ok('scored run keeps the found fragments of every question', mr.ret);
@@ -190,7 +198,7 @@ try {
     await p.fill('#expNote', 'model test'); await p.click('#sv');
     const lg = await p.evaluate(() => { const l = team().log[team().log.length - 1]; return { cfg: l.cfg, calls: l.res.ai && l.res.ai.calls, txt: logText(l), cfgTxt: cfgText(l), legacy: legacyRun(l) }; });
     ok('save -> log entry with the whole configuration, model, calls and cost', lg.cfg.mode === 'llm' && lg.cfg.docs.length === 12 && lg.cfg.size === 40 && lg.cfg.overlap === 0 && lg.cfg.k === 3 && lg.cfg.min === 0.3 && lg.cfg.ins === null && lg.cfg.emb === 'openai/text-embedding-3-small' && !lg.legacy && lg.calls > 0 && /DeepSeek/.test(lg.txt) && /\$/.test(lg.txt), JSON.stringify(lg.cfg));
-    ok('the log line names documents, fragment size, overlap, k, threshold and instruction', /dokumenty: 12 \(z wersją archiwalną\), fragment do 40 słów, zakładka 0 zd\., k=3, próg 0,30, polecenie domyślne, PL/.test(lg.cfgTxt), lg.cfgTxt);
+    ok('the log line names documents, fragment size, overlap, k, threshold and instruction', /dokumenty: 12 \(z wersją archiwalną\), fragment do 40 słów, zakładka 0 słów, k=3, próg 0,30, polecenie domyślne, PL/.test(lg.cfgTxt), lg.cfgTxt);
     await p.$eval('#rk', e => { e.value = '4'; e.dispatchEvent(new Event('input', { bubbles: true })); });
     ok('changing k marks the model result stale but keeps the base', await p.$eval('#ragModelRes', e => e.dataset.stale) === 'true' && (await base(p)).built === 'true');
     // reload: the base comes back from the browser, without a call
@@ -238,6 +246,7 @@ try {
     q.on('pageerror', e => q.errs.push(e.message));
     await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
     await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
+    await ragSeed(q);
     await q.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; save(); render(); });
     await q.click('#ragBuildBtn');
     await q.waitForFunction(() => document.querySelector('#ragBase').dataset.built === 'true', null, { timeout: 15000 }).catch(() => {});
@@ -465,7 +474,7 @@ try {
     ok('cached run: same list cost, paid now 0', r1.cost > 0 && Math.abs(r2.cost - r1.cost) < 1e-12 && r2.paid === 0 && r2.cached === 36, JSON.stringify([r1, r2]));
     // RAG: moving a slider mid-run does not mix settings
     await mock('reset?delay=300');
-    await p.click('#trackTabs button[data-k=rag]');
+    await p.click('#trackTabs button[data-k=rag]'); await ragSeed(p);
     await p.evaluate(() => { const L = lab().rag; L.k = 2; L.judge = false; L.revealed = false; save(); render(); });
     await buildBase(p);
     await p.click('#ragRun'); await p.waitForTimeout(100);
@@ -649,6 +658,7 @@ try {
     for (const [k, runBtn] of [['rag', '#ragRun'], ['complaints', '#cRun']]) {
       const p = await fresh('#/lab/' + k);
       await p.evaluate(() => { S.team = 8; S.lang = 'pl'; save(); render(); });
+      if (k === 'rag') await ragSeed(p);
       ok(`record ${k}: the code field is there from the start, no method switch`, !!(await p.$('#aiBar #aiCode')) && !(await p.$('#ragGen, #cMethod, #visMethod')));
       await p.fill('#aiCode', 'test-code');
       ok(`record ${k}: the code field takes input and connect is enabled`, await p.$eval('#aiCode', e => e.value) === 'test-code' && await p.$eval('#aiConnect', e => !e.disabled), k);

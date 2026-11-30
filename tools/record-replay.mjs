@@ -53,7 +53,10 @@ try {
     await lab('rag'); await p.selectOption('#aiModel', model);
     // The knowledge base on the default settings first (documents, fragment size, overlap): the embedding requests are recorded
     // on the first model's pass; the second pass finds the vectors in the browser and asks for nothing.
-    await p.evaluate(() => { const L = lab().rag, d = defaultLab().rag; Object.assign(L, { docs: d.docs, size: d.size, overlap: d.overlap, k: d.k, min: d.min, ins: null, judge: true, revealed: false }); save(); render(); });
+    // The reworked lab offers only documents from the folders marked on the Dane page: the useful folders are marked (a passed
+    // data audit) and every document in force there is read and in the base.
+    await p.evaluate(() => { const t = team(); setTrack(t, 'rag'); t.dataFolders = DATA_FOLDERS.filter(g => g.kind === 'useful').map(g => g.id); t.dataOk = true; t.lab.rag.read = DOCS.map(d => d.id); save(); });
+    await p.evaluate(() => { const L = lab().rag, d = defaultLab().rag; Object.assign(L, { docs: DOCS.map(x => x.id).filter(id => ragDocVisible(id) && !/^(ARCH|OLD|PROJ|EMPTY|BROKEN)-/.test(id)), size: d.size, overlap: d.overlap, k: d.k, min: d.min, ins: null, judge: true, revealed: false }); save(); render(); });
     await run('#ragBuildBtn', model + ' rag build');
     await p.waitForFunction(() => document.querySelector('#ragBase').dataset.built === 'true', null, { timeout: 60000 });
     await run('#ragRun', model + ' rag dev');
