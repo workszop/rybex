@@ -126,7 +126,7 @@
       const at = kit.frameAt(x, z, rotY);
       kit.prop.monitor(g, dark, at(0, 0.75, -0.18), rotY, podScreens[i]);
       kb(x, z, rotY);
-      kit.prop.chair(chair, at(0.05, 0, 0.62), rotY + Math.PI + (i % 2 ? 0.25 : -0.3));
+      { const [cx, , cz] = at(0.05, 0, 0.62); kit.prop.chair(chair, [cx, cz], rotY + Math.PI + (i % 2 ? 0.25 : -0.3)); }
     });
     kit.batch(g, M.fabric, { uv: 1 }).box([2.4, 0.42, 0.04], [POD[0], 0.97, POD[1]]).done(); // divider above the desks
     // paper on desks, a mug, a desk plant
