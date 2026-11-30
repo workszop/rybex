@@ -170,7 +170,7 @@ const roomBar=()=>ROOMS_OFF?'':S.rooms===false?(roomCan()?`<p class="mt" style="
 const ROOM_TITLES=()=>({brief:{pl:'Zadanie',en:'Brief'},data:{pl:'Dane',en:'Data'},method:{pl:'Budowa',en:'Build'},experiment:{pl:'Eksperyment',en:'Experiment'},results:{pl:'Wyniki',en:'Results'}});
 // What the room shows of the real data: can photos (data: URLs only, safe on file://), document codes, categories,
 // products and one product's monthly sales, and a vibration window around the first sensor event.
-function roomData(k){const i=langIx();if(k==='vision'){visInit();return{vision:{photos:VIS.train.slice(0,6).map(x=>x.url).filter(u=>/^data:/.test(u)),brand:'Rybex'}}}
+function roomData(k){const i=langIx();if(k==='vision'){visInit();return{vision:{photos:VIS.train.filter(x=>!x.trap).slice(0,6).map(x=>x.url).filter(u=>/^data:/.test(u)),brand:'Rybex'}}}
  if(k==='rag')return{rag:{docs:DOCS.map(d=>d.id)}};if(k==='complaints')return{complaints:{categories:CK.map(c=>CAT[c][i])}};
  if(k==='forecast')return{forecast:{products:PRODUCTS.map(p=>p[i]),monthly:DATA.sales.filter(r=>r.product===PRODUCTS[0][0]).map(r=>r.units_k)}};
  const R=DATA.sensors,a=Math.max(0,R.findIndex(r=>r.anomaly)-90);return{maint:{series:R.slice(a,a+120).map(r=>r.vibration_mm_s)}}}
@@ -234,7 +234,7 @@ function tryReveal(k,L,after){if(revealGate(k)){const msg=GATE_MSG(),gm=$('#gate
 // ─── Saved experiments of the track ───
 const OLD_RUN=()=>T('starszy zapis');
 // Entries from before the guided labs: rules runs on the model tracks, language-model and rules runs on vision (its model is trained now) and the forecast method table. They stay readable, nothing more.
-const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return l.track==='vision'?c.mode!=='train':AI_TRACKS.includes(l.track)?c.mode!=='llm'||l.track==='rag'&&!('size'in c):l.track==='forecast'&&!('trend'in c)};
+const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return l.track==='vision'?c.mode!=='train'||!('hidden'in c):AI_TRACKS.includes(l.track)?c.mode!=='llm'||l.track==='rag'&&!('size'in c):l.track==='forecast'&&!('trend'in c)};
 // One line on an experiment's settings (the result is never part of it).
 function cfgText(l){const c=l.cfg||{};try{switch(l.track){
   case'vision':return c.mode==='train'?visCfgTxt(c):OLD_RUN();
