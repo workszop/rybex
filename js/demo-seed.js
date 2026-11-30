@@ -4,10 +4,10 @@
 // first empty team slot, and the page switches to it once. Other teams' work is never overwritten; ?demo=1 rebuilds the
 // demo team (found by its name) from scratch. Running the model live (chat, base, test) still needs the class code.
 const DEMO_NAME='Zespół Szprot (prezentacja)';
-function DEMO_TEAM(){const t=EXAMPLE_TEAM(),L=t.lab.rag,pick=t.log[2],cfg=pick.cfg,li=0,qa=k=>{const q=QUIZZES()[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:50:00.000Z'}};
+function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=pick.cfg,li=0,qa=k=>{const q=QUIZZES('rag')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:50:00.000Z'}};
  t.name=DEMO_NAME;t.goal='Asystent odpowiada poprawnie na co najmniej 8 z 10 pytań pracowników, zawsze podaje źródło i odmawia przy pytaniach spoza procedur.';
  // Proces: every quiz, the six lifecycle discussions, the demos gone through, the risk cards.
- t.quizzes=Object.fromEntries(Object.keys(QUIZZES()).map(k=>[k,qa(k)]));
+ t.quizzes=Object.fromEntries(Object.keys(QUIZZES('rag')).map(k=>[k,qa(k)]));
  t.disc={life0:'Pytają operatorzy i brygadziści linii 2, głównie na zmianie. Pomaga, jeśli odpowiedź ze źródłem dostają w minutę zamiast szukać w segregatorze – sprawdzimy to czasem odpowiedzi i ankietą po dwóch tygodniach.',
   life1:'Najszybciej zmieniają się procedury kontroli szwu i sterylizacji (komunikaty o zmianach). Za aktualność bazy odpowiada właściciel każdej procedury, a dział jakości przebudowuje bazę po każdej zmianie wersji.',
   life2:'Pytania o stany magazynowe, harmonogram zmian czy obliczenia dawek – tego nie ma w dokumentach. Asystent ma wtedy odmówić i wskazać system ERP albo kierownika zmiany.',

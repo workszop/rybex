@@ -69,7 +69,7 @@ function answerRisk(id,o){const t=team(),s=RISK_SCENARIOS().find(x=>x.id===id);i
 const RISK_H=()=>T('Ryzyka i ograniczenia'),RISK_NONE=()=>T('(nie udzielono odpowiedzi)'),riskCountTxt=rk=>T(`Zespół odpowiedział na ${rk.n} z ${rk.total} scenariuszy ryzyka.`,`The team answered ${rk.n} of ${rk.total} risk scenarios.`);
 function riskReport(){const t=team(),R=RISK_SCENARIOS();return{n:riskCount(t),total:R.length,rows:R.map(s=>{const a=riskChoice(t,s);return[s.title,a<0?null:s.options[a].t]})}}
 // ─── Demo quizzes: a demo counts as done on the path only after every question is answered correctly ───
-function QUIZZES(){const Q=QUIZ_BASE(),V=QZ_TRACK()[team().track];if(V){Q.split[0]={...Q.split[0],...V.s1,wrong:V.s1.wrong||{}};Q.metr[0]={...Q.metr[0],...V.m1,wrong:V.m1.wrong||{}}}return Q}
+function QUIZZES(k=team().track){const Q=QUIZ_BASE(k),V=QZ_TRACK()[k];if(V){Q.split[0]={...Q.split[0],...V.s1,wrong:V.s1.wrong||{}};Q.metr[0]={...Q.metr[0],...V.m1,wrong:V.m1.wrong||{}}}return Q}
 // The team-discussion question of each lifecycle stage; the answer is kept in team().disc['life'+i] and goes into the report.
 const LIFE_DISC=()=>[
  T('Kto w Rybex będzie zadawał asystentowi pytania i po czym poznacie, że asystent naprawdę mu pomaga?','Who at Rybex will ask the assistant questions, and how will you know it really helps them?'),
@@ -81,7 +81,7 @@ const LIFE_DISC=()=>[
 const lifeDiscOk=(t,i)=>String((t.disc||{})['life'+i]||'').trim().length>=10;
 const lifeRot=qs=>qs.map((x,n)=>{const r=[0,1,2,0,1,2][n]%x.options.length,o=[...x.options.slice(r),...x.options.slice(0,r)];return{...x,options:o,answer:(x.answer-r+o.length)%o.length}});
 // The question sets of a wizard track (its Proces rework); the other tracks keep the earlier sets (QUIZ_BASE0).
-function QUIZ_BASE(){return wizTrack(team().track)?QUIZ_WIZ[team().track]():QUIZ_BASE0()}
+function QUIZ_BASE(k=team().track){return wizTrack(k)?QUIZ_WIZ[k]():QUIZ_BASE0()}
 function QUIZ_RAG(){return{
  // One choice question per lifecycle stage (answered inside the stage, not at the end). Written with the right option second;
  // lifeRot moves it to A, B or C so the answer is not always in the same place.
@@ -113,7 +113,7 @@ const QZ_TRACK=()=>({
  rag:{s1:{q:T('Pytanie z testu końcowego znalazło się też w zestawie ćwiczeniowym, na którym stroiliście suwaki. Dlaczego wynik testu przestaje być wiarygodny?'),options:[T('Bo pytań testowych jest za mało.'),T('Bo ustawienia dopasowano już do tego pytania, więc test nie mówi, jak asystent poradzi sobie z nowymi pytaniami.'),T('Bo pytania testowe są krótsze.')],explain:T('Tak. Test ma pokazywać zachowanie na nowych pytaniach. Jeśli to samo pytanie służyło do strojenia, wynik jest zawyżony.')},
   m1:{q:T('Asystent odpowiada na wszystkie pytania, także na te, o których dokumenty nic nie mówią. Co to oznacza?'),options:[T('Asystent jest najlepszy, bo zawsze pomaga.'),T('Na pytania spoza dokumentów zgaduje – pracownik może dostać zmyśloną procedurę. Lepiej, gdy wtedy odmawia.'),T('Dokumenty są niepotrzebne.')],explain:T('Tak. Liczą się poprawne odpowiedzi i poprawne odmowy. System, który odpowiada na wszystko, częściej zmyśla.')}}});
 function quizOf(t,key){return Object.hasOwn(t.quizzes,key)?t.quizzes[key]:null}
-function quizDone(t,key){if(key==='life'&&wizTrack(t.track)&&!QUIZ_BASE().life.every((_,i)=>lifeDiscOk(t,i)))return false;const Q=QUIZZES(),qs=Object.hasOwn(Q,key)?Q[key]:null,z=quizOf(t,key);return!!(qs&&z)&&qs.every(x=>Object.hasOwn(z.answers,x.id)&&z.answers[x.id]===x.answer)}
+function quizDone(t,key){if(key==='life'&&wizTrack(t.track)&&!QUIZ_BASE(t.track).life.every((_,i)=>lifeDiscOk(t,i)))return false;const Q=QUIZZES(t.track),qs=Object.hasOwn(Q,key)?Q[key]:null,z=quizOf(t,key);return!!(qs&&z)&&qs.every(x=>Object.hasOwn(z.answers,x.id)&&z.answers[x.id]===x.answer)}
 function quizFb(x,a){return a<0?'':a===x.answer?x.explain:`${(x.wrong&&Object.hasOwn(x.wrong,a))?x.wrong[a]:T('To nie ta odpowiedź.')} ${T('Spróbujcie jeszcze raz.')}`}
 function paintQuiz(key){const box=$('#quiz .quiz');if(!box)return;const qs=QUIZZES()[key],z=quizOf(team(),key)||{answers:{}},ans=x=>Object.hasOwn(z.answers,x.id)?z.answers[x.id]:-1,score=qs.filter(x=>ans(x)===x.answer).length,done=score===qs.length;
  box.dataset.score=score;box.dataset.done=done;
@@ -159,7 +159,7 @@ function lifeStages(){const s=STORY(),pr=PRODUCTS[s.product];return[
 // Each stage has its own colour and icon. Inside each stage: a choice question and a team-discussion question; a stage is
 // finished (tick) when the choice is right and the discussion answer has at least 10 characters. Ocena carries the loop.
 const LIFE_LOOK=[['target','grape'],['database','blue'],['cpu','yellow'],['box','green'],['gauge','red'],['rocket','ink']];
-const lifeStageOk=(t,i)=>{const x=QUIZZES().life[i],z=quizOf(t,'life');return!!(x&&z&&z.answers[x.id]===x.answer)&&lifeDiscOk(t,i)};
+const lifeStageOk=(t,i)=>{const x=QUIZZES(t.track).life[i],z=quizOf(t,'life');return!!(x&&z&&z.answers[x.id]===x.answer)&&lifeDiscOk(t,i)};
 function dLife(){const st=lifeStages(),N=st.length;if(!(X.life>=0&&X.life<N))X.life=0;
  $('#demo').innerHTML=`<ol class="life-steps" id="lifeSteps" aria-label="${T('Etapy projektu')}">${st.map((s,i)=>`<li><button type="button" data-i="${i}" class="tone-${LIFE_LOOK[i][1]}"><span class="lf-n" aria-hidden="true"></span><span class="lf-t">${s[0]}</span></button></li>`).join('')}</ol><div class="mt" id="lifeOut"></div><div class="row mt life-nav"><button type="button" class="btn-ghost btn-sm" id="lifePrev">${ic('arrow-left')}${T('Poprzedni etap','Previous stage')}</button><button type="button" class="btn btn-sm" id="lifeNext">${T('Następny etap','Next stage')}${ic('arrow-right')}</button><span class="hint" id="lifeCount" style="margin:0"></span></div>`;
  const loop=()=>`<div class="callout tone-yellow edu-block mt life-loop"><p style="margin:0"><b>${ic('rotate-ccw')}${T('Pętla: słaby wynik oceny','The loop: a weak evaluation result')}.</b> ${T('Ocena pokazała, że asystent cytuje wersję archiwalną. Zespół nie wdraża i nie zamyka projektu: wraca do <b>Danych</b> (usuwa wersję archiwalną z bazy) albo do <b>Metody</b> (np. bierze więcej fragmentów), buduje prototyp ponownie i ocenia jeszcze raz.','The evaluation showed that the assistant cites the archived version. The team neither deploys nor closes the project: it goes back to <b>Data</b> (removes the archived version from the base) or to <b>Method</b> (e.g. takes more fragments), rebuilds the prototype and evaluates again.')}</p></div>`;

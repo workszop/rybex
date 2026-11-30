@@ -33,7 +33,7 @@ function PATH_STEPS(t=team()){const w=wizTrack(t.track),d=reqDemos(t.track).find
  {id:'task',label:T('Wybór zadania','Choosing the task'),min:10,go:['brief'],hint:T('wybierzcie zadanie i wpiszcie kryterium sukcesu')},
  {id:'cycle',label:T('Cykl projektu'),min:10,go:['demos','life'],hint:T('przejdźcie etapy cyklu projektu AI')},
  w?{id:'data',label:T('Dane zadania'),min:15,go:['data'],hint:T('przejrzyjcie dysk firmy i zaznaczcie foldery z danymi przydatnymi dla asystenta','audit the company drive and mark the folders with data useful for the assistant')}:{id:'data',label:T('Dane zadania'),min:15,go:['data'],hint:T('otwórzcie dane wybranego zadania')},
- w?{id:'demos',label:T('Proces','Process'),min:20,go:['demos',d],subs:[...reqDemos(t.track),'risk'],hint:T('przejdźcie wszystkie części procesu, łącznie z kartami ryzyk','go through every part of the process, the risk cards included')+(rem=>rem.length?': '+rem.join(', '):'')([...reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]),...(riskCount(t)<4?[DEMO_SUBS().find(x=>x[0]==='risk')[1]]:[])])}:{id:'demos',label:T('Demonstracje'),min:20,go:['demos',d],subs:reqDemos(t.track),hint:T('obejrzyjcie demonstracje wymagane dla waszego zadania')+(rem=>rem.length?': '+rem.join(', '):'')(reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]))},
+ w?{id:'demos',label:T('Proces','Process'),min:20,go:['demos',d],subs:[...reqDemos(t.track),'risk'],hint:T('przejdźcie wszystkie części procesu, łącznie z kartami ryzyk','go through every part of the process, the risk cards included')+(rem=>rem.length?': '+rem.join(', '):'')([...reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]),...(riskCount(t)<4?[DEMO_SUBS().find(x=>x[0]==='risk')[1]]:[])])}:{id:'demos',label:T('Proces','Process'),min:20,go:['demos',d],subs:reqDemos(t.track),hint:T('obejrzyjcie demonstracje wymagane dla waszego zadania')+(rem=>rem.length?': '+rem.join(', '):'')(reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]))},
  {id:'build',label:T('Laboratorium, runda 1'),min:25,go:lb,hint:T('zbudujcie pierwszą wersję rozwiązania, uruchomcie ją i zapiszcie wynik w dzienniku')},
  w?{id:'iterate',label:T('Rundy 2–3 i wybór wersji','Rounds 2–3 and the version to deploy'),min:30,go:lb,hint:step7(t)==='pick'?T('wybierzcie w kroku 5 laboratorium wersję asystenta, którą wdrażacie','pick in lab step 5 the assistant version you deploy'):T(`zapiszcie co najmniej ${MIN_EXPERIMENTS} ${plural(MIN_EXPERIMENTS,['eksperyment','eksperymenty','eksperymentów'],[])}, zmieniając jedną rzecz naraz (${ONE_THING(t.track)[0]})`,`save at least ${MIN_EXPERIMENTS} experiments, changing one thing at a time (${ONE_THING(t.track)[1]})`)}:{id:'iterate',label:T('Rundy 2–3 i test'),min:30,go:lb,hint:({reveal:T('odsłońcie test końcowy jeden raz i zapiszcie wynik'),save:T('zapiszcie wynik testu w dzienniku – trafi do raportu jako ocena końcowa'),run:T('uruchomcie model na teście końcowym, a potem zapiszcie wynik'),again:T('nie zapisaliście wyniku testu: odsłońcie test ponownie i zapiszcie wynik (ponowne odsłonięcie liczy się jako kolejne oglądanie testu)')})[step7(t)]||T(`zapiszcie co najmniej ${MIN_EXPERIMENTS} ${plural(MIN_EXPERIMENTS,['eksperyment','eksperymenty','eksperymentów'],[])}, zmieniając jedną rzecz naraz (${ONE_THING(t.track)[0]})`,`save at least ${MIN_EXPERIMENTS} experiments, changing one thing at a time (${ONE_THING(t.track)[1]})`)},
  // Risk cards first (the risk tab), then the four go-live decisions on the architecture view.
@@ -133,7 +133,7 @@ function renderPathBar(ps){if(typeof paintTaskBoxes==='function')paintTaskBoxes(
 // The log entries copy the shapes the knowledge-assistant lab saves (ragCfg, ragResOut) on the practice set (24 questions, 4 out of scope):
 // the default base with the archived procedure in it, the same base without the archived version, then 5 fragments per answer.
 // Gaps on purpose: final test not revealed, 2 of 4 go-live decisions, 3 of 5 risks, about half the checklist, notes for sections 1-3 only, the RAG quiz not done.
-function EXAMPLE_TEAM(){const lab=defaultLab(),all=DOCS.map(d=>d.id).filter(id=>!/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)),cur=all.filter(id=>id!=='ARCH-01'),qa=k=>{const q=QUIZZES()[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
+function EXAMPLE_TEAM_RAG(){const lab=defaultLab(),all=DOCS.map(d=>d.id).filter(id=>!/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)),cur=all.filter(id=>id!=='ARCH-01'),qa=k=>{const q=QUIZZES('rag')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
   sum=cost=>({model:AI_MODELS.deepseek.id,calls:24,inTok:26400,outTok:3300,cost,paid:cost,ms:1400,cached:0}),
   ex=(id,ts,docs,k,ok,hit,ref,prec,cost,note)=>({id,ts,track:'rag',cfg:{mode:'llm',docs,size:40,overlap:0,k,min:.3,ins:null,lang:'pl',model:AI_MODELS.deepseek.id,emb:AI_EMBED.id,judge:false},
    res:{hit,ok,ref,n:24,nOos:4,prec,test:false,ai:sum(cost),primary:{m:T('poprawne odpowiedzi modelu'),v:ok/24,hi:true,test:false}},note,testViews:0});
@@ -148,9 +148,26 @@ function EXAMPLE_TEAM(){const lab=defaultLab(),all=DOCS.map(d=>d.id).filter(id=>
    ex('ex2','2026-11-05T10:20:00.000Z',cur,3,19,21,3,.8,.0038,T('Bez archiwalnej wersji kontroli szwu: 19 z 24. Pytania o szew mają teraz aktualne liczby.')),
    ex('ex3','2026-11-05T10:31:00.000Z',cur,5,20,22,4,.74,.0052,T('5 fragmentów zamiast 3: 20 z 24 i wszystkie pytania spoza zakresu odrzucone, ale odpowiedzi kosztują więcej.'))],
   lab,dataFolders:DATA_FOLDERS.filter(g=>g.kind==='useful').map(g=>g.id),dataOk:true,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr'),tok:qa('tok')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
+// The forecast example of the earlier app (Szprot w oleju: trend and seasonality at 6 hidden months, trend alone, then 9 hidden
+// months), shown to teams on the tracks not yet reworked; same gaps on purpose.
+function EXAMPLE_TEAM_FC(){const lab=defaultLab(),qa=k=>{const q=QUIZZES('forecast')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
+  ex=(id,ts,h,season,mape,mae,slope,note)=>({id,ts,track:'forecast',cfg:{p:0,h,trend:1,season},res:{mape,mae,slope,trained:true,primary:{m:'MAPE',v:mape,hi:false,test:true}},note,testViews:0});
+ lab.fc={p:0,h:9,trend:1,season:1,fit:'0|9|1|1'};
+ return{name:T('Przykład: prognoza Szprotu'),track:'forecast',goal:T('Prognoza sprzedaży Szprotu w oleju na 6 miesięcy z błędem (MAPE) poniżej 5%.'),
+  checks:Object.fromEntries(['1.0','1.1','1.2','2.0','2.1','2.3','3.0','3.2','3.5','4.0','4.2','5.0'].map(k=>[k,true])),
+  notes:{1:T('Problem: planowanie produkcji Szprotu w sezonie, dla działu planowania. Sukces: błąd prognozy poniżej 5% na 6 miesięcy.'),
+   2:T('Dane: sales_history.csv, 36 miesięcy sprzedaży. Ostatnie miesiące to test (podział chronologiczny). Brak danych o promocjach i cenach.'),
+   3:T('Model: trend i sezonowość, bo sprzedaż ma wyraźny sezon. Infrastruktura hybrydowa: dane sprzedaży z ERP zostają w zakładzie.')},
+  arch:{sel:Object.fromEntries(PRESET.forecast.map(k=>[k,true])),infra:'hybrid',decisions:{runWhere:'hybrid',reviewEvery:'quarterly'}},
+  log:[ex('ex1','2026-11-05T10:12:00.000Z',6,1,0.04232415277446049,6.444299833761529,1.0375973303670745,T('Model z trendem i sezonowością myli się średnio o 4,2% na 6 ukrytych miesiącach.')),
+   ex('ex2','2026-11-05T10:20:00.000Z',6,0,0.07899797965914232,11.590767519466075,1.0375973303670745,T('Bez sezonowości błąd rośnie do 7,9%: model nie wie, że niektóre miesiące są mocniejsze.')),
+   ex('ex3','2026-11-05T10:31:00.000Z',9,1,0.03999604622914333,6.005431875415086,1.0677655677655677,T('9 ukrytych miesięcy: model ma mniej danych do nauki, a błąd to 4,0%.'))],
+  lab,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
+// The worked example follows the viewer's task: a wizard track sees its own reworked example, the other tracks the forecast one.
+function EXAMPLE_TEAM(k=team().track){return wizTrack(k)?EXAMPLE_TEAM_RAG():EXAMPLE_TEAM_FC()}
 // A fresh copy per entry; its badges are taken silently (nothing is announced in the example).
 function buildExample(){const t=normTeam(EXAMPLE_TEAM());t.badges=earnedBadges(t);badgeOwner=t;return t}
-function enterExample(){if(AIS.run)return guardRun(enterExample);badgeQ=[];hideToast();if(!S.example)exFrom={view:S.view,sub:{...S.sub},siteFrom};S.example=true;exTeam=buildExample();S.sub.lab='forecast';go('deliver');announce(T('Podgląd przykładu zespołu. Wasza praca jest bezpieczna.'))}
+function enterExample(){if(AIS.run)return guardRun(enterExample);badgeQ=[];hideToast();if(!S.example)exFrom={view:S.view,sub:{...S.sub},siteFrom};S.example=true;exTeam=buildExample();S.sub.lab=exTeam.track;go('deliver');announce(T('Podgląd przykładu zespołu. Wasza praca jest bezpieczna.'))}
 function exitExample(){if(AIS.run)return guardRun(exitExample);badgeQ=[];hideToast();const f=exFrom||{view:S.view,sub:{...S.sub},siteFrom};S.example=false;exTeam=null;exFrom=null;S.sub=f.sub;go(f.view);siteFrom=f.siteFrom||null;announce(T('Wróciliście do swojej pracy.'))}
 // Takes the path bar's sticky slot while the example is shown.
 function renderExampleBar(){const el=$('#pathBar');el.setAttribute('aria-label',T('Podgląd przykładu'));
@@ -159,8 +176,8 @@ function renderExampleBar(){const el=$('#pathBar');el.setAttribute('aria-label',
 
 // ─── Render: shell ───
 const nm=id=>T(...NAV.find(n=>n[0]===id)[2]);
-// The top menu: Wdrożenie (the product view) exists only for the wizard tracks; a team on another task does not see it.
-const navList=()=>{const k=team().track;return NAV.filter(n=>n[0]!=='golive'||!k||wizTrack(k))};
+// The top menu: Wdrożenie (the product view) exists only for the wizard tracks; it appears once the team picked one.
+const navList=()=>NAV.filter(n=>n[0]!=='golive'||wizTrack(team().track));
 function renderSaveWarn(){const w=$('#saveWarn');w.hidden=!saveFailed;if(saveFailed)w.textContent=T('Uwaga: przeglądarka nie zapisuje danych. Pobierzcie plik zespołu, zanim zamkniecie kartę.')}
 function teamLabel(i){const n=S.teams[i]&&S.teams[i].name;return`${T('Zespół')} ${i}${n?' – '+n:''}`}
 function renderTeamOptions(){$('#teamSel').innerHTML=Array.from({length:TEAM_COUNT},(_,k)=>k+1).map(i=>`<option value="${i}" ${i==S.team?'selected':''}>${esc(teamLabel(i))}</option>`).join('')}
