@@ -26,7 +26,7 @@ const TRACK_FILE={vision:'can_images/ (210)',rag:DOC_FILE['PROCES-01'],complaint
 const trackFileOk=(k,f)=>!!k&&(k==='rag'?Object.entries(DOC_FILE).some(([id,n])=>/^PROCES-0\d$/.test(id)&&n===f)||/^PROCES-0\d\.md$/.test(f):Object.hasOwn(TRACK_FILE,k)&&TRACK_FILE[k]===f);
 function hasWork(t){return!!(t.name.trim()||t.log.length||Object.values(t.checks).some(Boolean))}
 function demoDone(t,key){return quizDone(t,key)}
-function reqDemos(track){return['split','metr',...(AI_TRACKS.includes(track)?['tok']:[]),...(track==='rag'?['rag']:[])]}
+function reqDemos(track){return PD_REQ_DEMOS(track)||['split','metr',...(AI_TRACKS.includes(track)?['tok']:[]),...(track==='rag'?['rag']:[])]}
 function PATH_STEPS(t=team()){const w=wizTrack(t.track),d=reqDemos(t.track).find(k=>!demoDone(t,k))||(w&&riskCount(t)<4?'risk':'split'),lb=['lab',t.track||S.sub.lab],nw=newsDue(t);return[
  {id:'join',label:T('Przydział i strona firmy'),min:10,go:nw?['rybex','news']:['home'],hint:nw?T('przeczytajcie na stronie firmy komunikat o zwrocie partii'):T('podajcie nazwę zespołu i otwórzcie stronę firmową')},
  // The task comes before the lifecycle: the lifecycle's content and questions follow the chosen track.
