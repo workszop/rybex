@@ -412,7 +412,7 @@ body.in-room #pathNext { display: none; }
 
 /* Top menu on one line: scrolls sideways on narrow screens, arrows at the ends */
 .nav-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
-.edu-header .nav{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-behavior:smooth;min-width:0}
+.edu-header .nav{flex:1 1 auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-behavior:smooth;min-width:0}
 .edu-header .nav::-webkit-scrollbar{display:none}
 .edu-header .nav button{flex:none;white-space:nowrap}
 .nav-arr{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid var(--line-strong,#857C69);border-radius:50%;background:var(--surface,#fff);color:var(--ink,#1C1917);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 0 0 6px var(--paper,#fff)}
