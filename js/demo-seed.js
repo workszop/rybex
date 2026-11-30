@@ -2,7 +2,8 @@
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // It is created only in the local copy (the page opened from disk, file://) or with ?demo=1 in the address, in the
 // first empty team slot, and the page switches to it once. Other teams' work is never overwritten; ?demo=1 rebuilds the
-// demo team (found by its name) from scratch. Running the model live (chat, base, test) still needs the class code.
+// demo team (found by its name) from scratch. ?demo=forecast and ?demo=maint do the same with the demo team of that track
+// (js/tasks-predict.js). Running the model live (chat, base, test) still needs the class code.
 const DEMO_NAME='Zespół Szprot (prezentacja)';
 function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=pick.cfg,li=0,qa=k=>{const q=QUIZZES('rag')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:50:00.000Z'}};
  t.name=DEMO_NAME;t.goal='Asystent odpowiada poprawnie na co najmniej 8 z 10 pytań pracowników, zawsze podaje źródło i odmawia przy pytaniach spoza procedur.';
@@ -44,10 +45,10 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=p
   5:'Test końcowy: 6 z 8 poprawnych odpowiedzi i 2 z 2 poprawne odmowy. Błędy: dłuższe pytania (reklamacja i próbka archiwalna, dostawa świeżej i mrożonej ryby) dostały odpowiedź tylko na część. Wniosek: poprawić polecenie, dopisać takie pytania do zestawu.',
   6:'Koszt ok. 15–20 USD miesięcznie przy 80 pracownikach. Dokumenty zostają w zakładzie (hybrydowo). Co tydzień przegląd odpowiedzi bez źródła, raz na kwartał ocena na zestawie testowym; właściciel: dział jakości.'});
  return t}
-function demoSeed(){const p=new URLSearchParams(location.search),force=p.get('demo')==='1';if(location.protocol!=='file:'&&!force)return;
+function demoSeed(){const p=new URLSearchParams(location.search),dk=typeof pdTrack==='function'&&pdTrack(p.get('demo'))?p.get('demo'):'',force=p.get('demo')==='1'||!!dk,nm=dk?PD_DEMO_NAME(dk):DEMO_NAME;if(location.protocol!=='file:'&&!force)return;
  const slots=Array.from({length:TEAM_COUNT},(_,i)=>i+1),has=k=>Object.hasOwn(S.teams,k),pristine=k=>{if(!has(k))return true;const t=S.teams[k];return!t.name.trim()&&!t.log.length&&!t.onboardedAt&&!t.goal.trim()},
-  mine=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME);
+  mine=slots.find(k=>has(k)&&S.teams[k].name===nm);
  if(mine&&!force)return;const slot=mine||slots.find(pristine);if(!slot)return;
- const t=normTeam(DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;save();
- // ?demo=1 works once: without the parameter a reload keeps what the presenter changed.
+ const t=normTeam(dk?PD_DEMO_TEAM(dk):DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;save();
+ // ?demo=1 (and ?demo=forecast / ?demo=maint) works once: without the parameter a reload keeps what the presenter changed.
  if(force){p.delete('demo');history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:'')+location.hash)}}
