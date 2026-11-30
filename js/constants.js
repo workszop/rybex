@@ -149,7 +149,7 @@ const DEMO_KEYS=['life','tok','rag','split','metr','risk'],LAB_KEYS=['vision','r
 // Tracks reworked as guided wizards (rybex-lab): lab wizard in the room and in 2D, company-drive data audit, Proces with
 // per-stage questions, Wdrożenie (the product) and the final test in Wyniki. The other tracks keep the earlier flow:
 // the long lab page or the free room, the data folder, the final test revealed in the lab.
-const WIZ_TRACKS=['rag'],wizTrack=k=>WIZ_TRACKS.includes(k);
+const WIZ_TRACKS=['rag','complaints'],wizTrack=k=>WIZ_TRACKS.includes(k);
 // The company drive the team audits on the Data page. kind: useful = holds documents in force, stale = only old versions,
 // drafts, empty or broken files, other = no company procedures at all (marketing, HR, finance). Files are documents
 // ('doc:ID', also in the lab) or other files ('x:NAME', described in XFILES, never in the lab).

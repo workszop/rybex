@@ -82,7 +82,7 @@ if (run('ai')) {
 if (run('deck')) {
   const { spawn } = await import('node:child_process');
   const { chromium } = await import('./node_modules/playwright/index.mjs');
-  const PORT = 8795, URL_ = `http://127.0.0.1:${PORT}/prezentacja.html`;
+  const PORT = +process.env.P_PORT || 8795, URL_ = `http://127.0.0.1:${PORT}/prezentacja.html`;
   const mfp = path.join(DIR, 'manifest.json');
   const ids = new Set((fs.existsSync(mfp) ? JSON.parse(fs.readFileSync(mfp, 'utf8')).shots : []).map(s => s.id));
   const srv = await startServer(spawn, PORT);

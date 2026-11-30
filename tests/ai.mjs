@@ -8,7 +8,7 @@ import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PORT = 8796, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
+const PORT = +process.env.A_PORT || 8796, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
 // rooms=0: the lab as the plain page (the walk-in 3D rooms have their own suite, tests/rooms.mjs integration).
 const APP = (q = '') => `${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
 const want = process.argv.slice(2);
@@ -54,6 +54,8 @@ const visNums = d => [d.found, d.total, d.fp, d.typeok].join('/');
 const base = p => p.$eval('#ragBase', e => ({ ...e.dataset }));
 const buildBase = async p => { await p.click('#ragBuildBtn'); await p.waitForFunction(() => document.querySelector('#ragBase').dataset.built === 'true' && !RAGB.busy, null, { timeout: 20000 }); };
 const aiState = async p => { await modelOn(p); return p.$eval('#aiBar', e => e.dataset.aiState); };
+// The complaints lab sends nothing before its example pool and anonymisation are done (station 2 of the wizard).
+const cmReady = p => p.evaluate(() => { const t = team(), L = lab().compl; t.cmFolders = ['cs09', 'cs10', 'qual']; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; save(); render(); });
 async function connect(p, code = 'test-code') {
   await modelOn(p);
   await p.fill('#aiCode', code); await p.click('#aiConnect');
@@ -268,56 +270,60 @@ try {
     ok('no page errors (rag, no code)', !p.errs.length, p.errs.join(' | '));
     await p.close();
   }
-  // ─── Task 4: complaints ───
+  // ─── Task 4: complaints (the wizard track: example pool, anonymisation, k examples, practice set 21–36) ───
   if (run('compl')) {
     console.log('compl');
     await mock('reset?delay=5');
-    const p = await fresh('#/lab/complaints', '&trainer=1'); // trainer mode: the test opens without a saved experiment
+    const p = await fresh('#/lab/complaints');
     await connect(p);
     const nc = await p.evaluate(() => [normCategory('Damaged can'), normCategory('xyz'), normCategory(' SMELL '), normCategory('Dostawa / faktura'), normCategory(null)]);
     ok('normCategory maps names and synonyms, else other', JSON.stringify(nc) === JSON.stringify(['damage', 'other', 'smell', 'delivery', 'other']), JSON.stringify(nc));
     ok('no method switch; the default instruction mentions PROCES-04', await p.evaluate(() => !document.querySelector('#cMethod, [id^=kw_], #kwSafety, #cStats') && lab().compl.method === 'llm') && /PROCES-04/.test(await p.$eval('#cPrompt', e => e.value)));
+    // The pool: the inbox exports' good tickets (read first); the folders are marked as on the Data page.
+    await p.evaluate(() => { const t = team(), L = lab().compl; t.cmFolders = ['cs09', 'cs10', 'qual']; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 10).map(x => x.id); L.read = L.pool.slice(); save(); render(); });
     let c0 = (await mock('calls')).calls;
-    await p.click('#cRun');
-    await p.waitForSelector('#cRes[data-ai-run="done"]', { timeout: 20000 });
+    await p.click('#cRun'); await p.waitForTimeout(400);
+    ok('anonymisation not done -> nothing is sent and the team is told', (await mock('calls')).calls === c0 && await p.evaluate(() => !lab().compl.runs.length && /anonimizacj/i.test(toastEl.textContent)));
+    await p.check('[data-cm-anon="num"]');
+    ok('masking every number is not enough: personal data stays out, but batch codes and quantities are lost', await p.$eval('#cmAnonOut', e => e.dataset.ok === 'false'));
+    await p.uncheck('[data-cm-anon="num"]'); for (const k of ['name', 'phone', 'mail', 'addr']) await p.check(`[data-cm-anon="${k}"]`);
+    ok('anonymisation ready: no personal data left in the practice set', await p.$eval('#cmAnonOut', e => e.dataset.ok === 'true' && e.dataset.left === '0'));
+    c0 = (await mock('calls')).calls;
+    await p.click('#cRun'); await p.waitForSelector('#cRes[data-ai-run="done"]', { timeout: 20000 });
     let d = await p.$eval('#cRes', e => ({ ...e.dataset }));
-    ok('dev run, 0 examples -> 36 complaints, 36 calls', d.n === '36' && d.shots === '0' && (await mock('calls')).calls - c0 === 36 && +d.acc > 0 && d.safety !== undefined, JSON.stringify(d));
-    ok('list shows model predictions for 36 rows', await p.$$eval('#cList tbody tr', t => t.length) === 36);
+    ok('practice run, 0 examples -> complaints 21-36, 16 calls', d.n === '16' && d.shots === '0' && d.set === 'dev16' && (await mock('calls')).calls - c0 === 16 && +d.acc > 0, JSON.stringify(d));
+    let last = (await mock('calls')).last, sent = JSON.stringify(last.messages);
+    ok('the model gets no personal data, only the tags', !/poczta\.pl|\d{3} \d{3} \d{3}|ul\. [A-Z]/.test(sent) && /\[OSOBA\]/.test(sent), sent.slice(-300));
+    const s0 = +d.safety;
+    ok('list shows model predictions for 16 rows', await p.$$eval('#cList tbody tr', t => t.length) === 16);
     await p.click('#cList tbody tr:nth-child(3)');
     ok('draft panel shows the model reply', /mock/.test(await p.$eval('#cDraft', e => e.textContent)));
-    await p.click('#cShots button[data-s="5"]');
+    await p.$eval('#cmK', e => { e.value = 5; e.dispatchEvent(new Event('input', { bubbles: true })); });
     c0 = (await mock('calls')).calls;
-    await p.click('#cRun');
-    await p.waitForSelector('#cRes[data-ai-run="done"][data-shots="5"]', { timeout: 20000 });
+    await p.click('#cRun'); await p.waitForSelector('#cRes[data-ai-run="done"][data-shots="5"]', { timeout: 20000 });
+    last = (await mock('calls')).last;
+    ok('5 examples -> 16 calls, each with 5 example pairs', (await mock('calls')).calls - c0 === 16 && last.messages.length === 12 && last.messages[1].role === 'user' && last.messages[2].role === 'assistant', String(last.messages.length));
+    const ex = await p.evaluate(() => complExamples(5).map(x => [x.id, x.trap, x.n]));
+    ok('examples come only from the team\'s pool (complaints 1-20, no trap)', ex.length === 5 && ex.every(([id, trap, n]) => !trap && n >= 1 && n <= 20) && new Set(ex.map(x => x[0])).size === 5, JSON.stringify(ex));
+    const accGood = await p.$eval('#cRes', e => +e.dataset.acc);
+    // Traps in the pool reach the model as examples and cost accuracy (the mock is confused by contradicting examples).
+    await p.evaluate(() => { const L = lab().compl; L.pool = CM_POOL.map(x => x.id); L.read = L.pool.slice(); save(); X.labRedraw(); });
+    ok('with every ticket in the pool the examples hold traps', await p.evaluate(() => complExamples(5).some(x => x.trap)));
+    await p.click('#cRun'); await p.waitForFunction(() => { const r = complSel(lab().compl); return !AIS.run && r && (r.ex || []).some(id => cmTicket(id).trap); }, null, { timeout: 20000 });
+    const accTrap = await p.$eval('#cRes', e => +e.dataset.acc);
+    ok('trap examples are named on the result and lower the accuracy', /pułapk/i.test(await p.$eval('#cRes', e => e.textContent)) && accTrap < accGood, `${accGood} -> ${accTrap}`);
+    // The full hazard list in the instruction: every dangerous ticket caught.
+    await p.evaluate(() => { const L = lab().compl; L.pool = CM_POOL.filter(x => !x.trap).map(x => x.id); L.draft += '\n' + COMPL_HINT_LINE({ hazard: true }); save(); X.labRedraw(); });
+    await p.click('#cRun'); await p.waitForFunction(() => !AIS.run && cmRanNow(lab().compl), null, { timeout: 20000 });
     d = await p.$eval('#cRes', e => ({ ...e.dataset }));
-    const last = (await mock('calls')).last;
-    ok('5 examples -> evaluated on complaints 21-36 (16) with 5 example pairs', d.n === '16' && (await mock('calls')).calls - c0 === 16 && last.messages.length === 12 && last.messages[1].role === 'user' && last.messages[2].role === 'assistant', `${d.n} ${last.messages.length}`);
-    const exIds = await p.evaluate(() => complExamples(5).map(r => r.id));
-    ok('examples come only from complaints 1-20', exIds.every(i => i >= 1 && i <= 20) && new Set(exIds).size === 5, JSON.stringify(exIds));
-    await p.fill('#cPrompt', (await p.$eval('#cPrompt', e => e.value)) + '\nKategoria to pierwszy problem opisany w zgłoszeniu.');
-    await p.click('#cSaveVer');
-    ok('save as new version -> v2 active', await p.$$eval('#cVer option', o => o.length) === 2 && await p.evaluate(() => lab().compl.active) === 'v2');
-    await p.click('#cRun');
-    await p.waitForSelector('#cRes[data-ai-run="done"][data-ver="v2"]', { timeout: 20000 });
-    ok('history lists runs with prompt version', await p.$$eval('#cHist tbody tr', t => t.length) === 3 && /v2/.test(await p.$eval('#cHist tbody tr:last-child', e => e.textContent)));
-    c0 = (await mock('calls')).calls;
-    await p.click('#cCurve');
-    await p.waitForSelector('#cCurveOut[data-points="5"]', { timeout: 30000 });
-    ok('learning curve: 5 points x 16 complaints = 80 calls, chart drawn', (await mock('calls')).calls - c0 === 80 && !!(await p.$('#cCurveOut svg')));
-    ok('no model-versus-model comparison in the lab', !(await p.$('#cCmp, #cCmpOut')) && !/Porównajcie modele|Compare models/.test(await p.$eval('#proto', e => e.textContent)));
-    await p.fill('#expNote', 'llm complaints'); await p.click('#sv');
-    const lg = await p.evaluate(() => { const l = team().log[team().log.length - 1]; return { mode: l.cfg.mode, txt: logText(l) }; });
-    ok('save -> log entry readable with model and cost', lg.mode === 'llm' && /DeepSeek|Haiku/.test(lg.txt) && !/nieczytelny|unreadable/.test(lg.txt), lg.txt);
-    await p.click('#rv');
-    await p.click('#cRun');
-    await p.waitForSelector('#cRes[data-ai-run="done"][data-set="test"]', { timeout: 20000 });
-    d = await p.$eval('#cRes', e => ({ ...e.dataset }));
-    ok('test revealed -> run on 24 test complaints, view counted', d.n === '24' && await p.evaluate(() => lab().compl.testViews) === 1, JSON.stringify(d));
-    ok('prompt editing locked while test visible', await p.$eval('#cPrompt', e => e.disabled));
+    ok('the hazard rule in the instruction catches every dangerous ticket', +d.safety === 1 && s0 < 1, `${s0} -> ${d.safety}`);
+    await p.fill('#expNote', 'Pełna lista objawów zagrożenia'); await p.click('#sv');
+    const lg = await p.evaluate(() => { const l = team().log[team().log.length - 1]; return { mode: l.cfg.mode, k: l.cfg.k, pool: l.cfg.pool.length, ins: !!l.cfg.ins, txt: logText(l) }; });
+    ok('save -> log entry with k, the pool and the instruction, readable with model and cost', lg.mode === 'llm' && lg.k === 5 && lg.pool === 20 && lg.ins && /DeepSeek|Haiku/.test(lg.txt) && !/nieczytelny|unreadable/.test(lg.txt), JSON.stringify(lg));
+    await p.evaluate(() => { lab().compl.k = 2; save(); X.labRedraw(); }); await p.click('#sv');
+    ok('changed settings since the run -> the save is refused', await p.evaluate(() => team().log.length === 1 && /uruchomcie model ponownie/i.test(toastEl.textContent)));
     await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
-    ok('runs, versions and curve survive reload', await p.$$eval('#cHist tbody tr', t => t.length) === 4 && await p.$$eval('#cVer option', o => o.length) === 2 && !!(await p.$('#cCurveOut svg')));
-    await p.click('#rv');
-    ok('after hiding the test the instruction is editable again; still no rules view', await p.evaluate(() => !lab().compl.revealed && !document.querySelector('#cPrompt').disabled && !document.querySelector('#kw_damage, #cMethod')));
+    ok('pool, anonymisation, k and runs survive reload', await p.evaluate(() => { const L = lab().compl; return L.pool.length === 20 && cmAnonOk(L) && L.k === 2 && L.runs.length === 4; }));
     ok('no page errors (compl)', !p.errs.length, p.errs.join(' | '));
     await p.close();
   }
@@ -376,13 +382,13 @@ try {
     await mock('reset?delay=5');
     const p = await fresh('#/lab/complaints');
     await connect(p);
-    await p.evaluate(() => { const L = lab().compl; L.shots = 2; L.kw.damage = 'custom'; save(); render(); });
+    await p.evaluate(() => { const L = lab().compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.k = 2; L.kw.damage = 'custom'; save(); render(); });
     await p.click('#cRun'); await p.waitForSelector('#cRes[data-ai-run="done"]', { timeout: 20000 });
     await p.click('#sv');
-    await p.evaluate(() => { const L = lab().compl; L.shots = 0; save(); });
+    await p.evaluate(() => { const L = lab().compl; L.k = 0; save(); });
     await p.click('#nav button[data-v=deliver]');
     await p.click('#logBox button[data-r]');
-    let st = await p.evaluate(() => ({ m: lab().compl.method, s: lab().compl.shots, kw: lab().compl.kw.damage, view: S.view }));
+    let st = await p.evaluate(() => ({ m: lab().compl.method, s: lab().compl.k, kw: lab().compl.kw.damage, view: S.view }));
     ok('restore complaints model entry -> 2 examples again, stored keywords of older files untouched', st.m === 'llm' && st.s === 2 && st.kw === 'custom' && st.view === 'lab', JSON.stringify(st));
     // Vision: a saved experiment of the trained model (no model calls), restored from the log; an entry of the old language-model lab is an older record.
     await p.goto(APP() + '#/lab/vision'); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
@@ -436,6 +442,7 @@ try {
     ok('food-safety complaints in both parts (9 practice, 6 final test); "smelled normal" is no hazard', d.hazards.join() === '9,6' && d.trap, JSON.stringify(d.hazards));
     ok('the keyword-rule engine is gone', d.engine.length === 0, d.engine.join());
     ok('hidden fields not exported (id, product, text, category only)', JSON.stringify(d.keys) === JSON.stringify(['id', 'product', 'text', 'category']));
+    await cmReady(p); // the guide sits in the quality folder: the lab shows it once that folder is marked
     ok('labelling guideline available and shown in the lab', d.guide && /transpor/i.test(await p.$eval('#proto', e => e.textContent)));
     await p.close();
   }
@@ -455,12 +462,12 @@ try {
     // failed calls are retried once, then left out of the metrics
     await mock('reset?delay=5&fail=' + encodeURIComponent('opóźnieniem'));
     await p.click('#trackTabs button[data-k=complaints]');
-    await p.evaluate(() => { const L = lab().compl; L.shots = 0; L.revealed = false; save(); render(); });
-    const nFail = await p.evaluate(() => DATA.compl.slice(0, 36).filter(r => r.text.includes('opóźnieniem')).length);
+    await p.evaluate(() => { const L = lab().compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.k = 0; L.revealed = false; save(); render(); });
+    const nFail = await p.evaluate(() => CM_DEV().filter(r => r.text.includes('opóźnieniem')).length);
     let c0 = (await mock('calls')).calls;
     await p.click('#cRun'); await p.waitForSelector('#cRes[data-ai-run="done"]', { timeout: 20000 });
     let d = await p.$eval('#cRes', e => ({ ...e.dataset }));
-    ok('failed calls retried once, excluded from metrics and reported', nFail > 0 && d.failed === String(nFail) && d.n === String(36 - nFail) && (await mock('calls')).calls - c0 === 36 + nFail, `nFail=${nFail} ${JSON.stringify(d)} calls=${(await mock('calls')).calls - c0}`);
+    ok('failed calls retried once, excluded from metrics and reported', nFail > 0 && d.failed === String(nFail) && d.n === String(16 - nFail) && (await mock('calls')).calls - c0 === 16 + nFail, `nFail=${nFail} ${JSON.stringify(d)} calls=${(await mock('calls')).calls - c0}`);
     const runs0 = await p.evaluate(() => lab().compl.runs.length);
     await mock('reset?delay=5&fail=' + encodeURIComponent('Zgłoszenie'));
     await p.click('#cRun'); await p.waitForTimeout(300); await p.waitForFunction(() => !AIS.run, null, { timeout: 40000 });
@@ -471,7 +478,7 @@ try {
     const r1 = await p.evaluate(() => { const r = complSel(lab().compl); return { cost: r.sum.cost, paid: r.sum.paid }; });
     await p.click('#cRun'); await p.waitForSelector('#cRes[data-ai-run="done"]', { timeout: 20000 });
     const r2 = await p.evaluate(() => { const r = complSel(lab().compl); return { cost: r.sum.cost, paid: r.sum.paid, cached: r.sum.cached }; });
-    ok('cached run: same list cost, paid now 0', r1.cost > 0 && Math.abs(r2.cost - r1.cost) < 1e-12 && r2.paid === 0 && r2.cached === 36, JSON.stringify([r1, r2]));
+    ok('cached run: same list cost, paid now 0', r1.cost > 0 && Math.abs(r2.cost - r1.cost) < 1e-12 && r2.paid === 0 && r2.cached === 16, JSON.stringify([r1, r2]));
     // RAG: moving a slider mid-run does not mix settings
     await mock('reset?delay=300');
     await p.click('#trackTabs button[data-k=rag]'); await ragSeed(p);
@@ -623,8 +630,8 @@ try {
     ok('?ai= pointing outside localhost is ignored', await q.evaluate(() => AI_URL === AI_DEFAULT_URL));
     await ctx2.close();
 
-    await mock('reset?delay=800'); // 36 calls / 4 in parallel ≈ 7 s: long enough for the interruptions below
-    p = await fresh('#/lab/complaints'); await connect(p);
+    await mock('reset?delay=1600'); // 16 calls / 4 in parallel ≈ 6 s: long enough for the interruptions below
+    p = await fresh('#/lab/complaints'); await connect(p); await cmReady(p);
     await p.click('#cRun'); await p.waitForTimeout(400);
     await p.click('#langSeg button[data-l=en]');
     ok('language switch during a run asks instead of cancelling', await p.evaluate(() => !!AIS.run && S.lang === 'pl') && !(await p.$eval('#toast', e => e.hidden)));
@@ -667,7 +674,7 @@ try {
       ok(`record ${k}: connect -> ready, run control present`, await p.$eval('#aiBar', e => e.dataset.aiState) === 'ready' && !!(await p.$(runBtn)), await p.$eval('#aiBar', e => e.dataset.aiState));
       ok(`record ${k}: #aiModel is a select offering both models`, await p.$eval('#aiModel', e => e.tagName === 'SELECT' && ['deepseek', 'haiku'].every(v => [...e.options].some(o => o.value === v))));
       if (k === 'rag') ok('record rag: the build button the tool presses first is there and enabled once connected', await p.$eval('#ragBuildBtn', e => !e.disabled) && await p.$eval('#ragBase', e => e.dataset.built) === 'false');
-      if (k === 'complaints') ok('record complaints: the learning-curve control exists, the model comparison is gone', !!(await p.$('#cCurve')) && !(await p.$('#cCmp')));
+      if (k === 'complaints') ok('record complaints: the examples slider exists, the model comparison is gone', !!(await p.$('#cmK')) && !(await p.$('#cCmp')));
       ok(`record ${k}: no page errors`, !p.errs.length, p.errs.join(' | '));
       await p.close();
     }

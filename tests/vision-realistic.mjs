@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PORT = 8797;
+const PORT = +process.env.V_PORT || 8797;
 const BASE = `http://127.0.0.1:${PORT}`;
 const MOCK = `${BASE}/mock`;
 const srv = spawn('node', [path.join(HERE, 'mock-server.mjs'), String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });

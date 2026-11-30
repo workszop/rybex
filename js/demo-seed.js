@@ -47,7 +47,10 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=p
 function demoSeed(){const p=new URLSearchParams(location.search),force=p.get('demo')==='1';if(location.protocol!=='file:'&&!force)return;
  const slots=Array.from({length:TEAM_COUNT},(_,i)=>i+1),has=k=>Object.hasOwn(S.teams,k),pristine=k=>{if(!has(k))return true;const t=S.teams[k];return!t.name.trim()&&!t.log.length&&!t.onboardedAt&&!t.goal.trim()},
   mine=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME);
- if(mine&&!force)return;const slot=mine||slots.find(pristine);if(!slot)return;
+ // The complaints demo team (js/cm-deploy.js) goes into the next empty slot the same way; the page stays on the RAG one.
+ const cmMine=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_CM),cmSlot=cmMine||(!cmMine||force?slots.find(k=>pristine(k)&&k!==(mine||slots.find(pristine))):null);
+ if(typeof DEMO_TEAM_CM==='function'&&cmSlot&&(force||!cmMine)){const c=normTeam(DEMO_TEAM_CM());c.badges=earnedBadges(c);S.teams[cmSlot]=c}
+ if(mine&&!force){save();return}const slot=mine||slots.find(pristine);if(!slot)return;
  const t=normTeam(DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;save();
  // ?demo=1 works once: without the parameter a reload keeps what the presenter changed.
  if(force){p.delete('demo');history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:'')+location.hash)}}

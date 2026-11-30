@@ -545,3 +545,4 @@ body.in-room .room-panel .room-panel-foot{padding-right:max(88px,calc((100% - 12
 .task-box .task-chip{margin-left:0}
 /* Stacked grids (e.g. two rows of stat tiles under the token slider) keep the same air as inside a grid */
 :is(.grid2,.grid3,.grid4)+:is(.grid2,.grid3,.grid4){margin-top:18px}
+#lifeCount .linkbtn{color:var(--ink,#1C1917)}

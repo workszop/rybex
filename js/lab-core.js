@@ -22,7 +22,7 @@ function labBuilt(t,k){const L=t.lab;if(expOf(t,k)>0)return true;
 function labStepState(k,t=team()){const n=expOf(t,k),tl=testLabOf(t,k);
  return{task:true,data:!!(t.track===k&&t.seen.data||t.seen['room.'+k+'.data']||t.seen['lab.'+k+'.data']),build:labBuilt(t,k),experiment:n>=MIN_EXPERIMENTS,result:tl?finalSaved(t,k):n>=MIN_EXPERIMENTS}}
 // The step strip in the lab hero. A safe no-op when the strip is not on the page; lab files call it after a training, a run or a save.
-function renderLabSteps(k=S.sub.lab){if(k==='rag')ragExpSettingsRender();const el=$('#labSteps');if(!el||!LAB_KEYS.includes(k))return;const st=labStepState(k),L5=LAB_STEPS(k),cur=(L5.find(s=>!st[s[0]])||[])[0];
+function renderLabSteps(k=S.sub.lab){if(k==='rag')ragExpSettingsRender();if(k==='complaints'&&typeof cmExpSettingsRender==='function')cmExpSettingsRender();const el=$('#labSteps');if(!el||!LAB_KEYS.includes(k))return;const st=labStepState(k),L5=LAB_STEPS(k),cur=(L5.find(s=>!st[s[0]])||[])[0];
  el.dataset.track=k;el.dataset.done=L5.filter(s=>st[s[0]]).length;el.setAttribute('aria-label',T('Kroki ćwiczenia'));
  if(setHTML(el,L5.map(([id,l],i)=>`<li data-step="${id}" data-done="${!!st[id]}"${id===cur?' aria-current="step"':''}><span class="ls-n">${st[id]?ic('check'):i+1}</span><span class="ls-t">${l}<span class="sr-only"> ${st[id]?T('(zrobione)'):id===cur?T('(teraz)'):''}</span></span></li>`).join('')))icons(el)}
 function vLab(){X.aiHook=null;const M=trMeta(),k=S.sub.lab,m=M[k],t=team(),tone=TONE[k],compact=!!(t.track&&t.track===k&&!X.showAllTracks);
@@ -192,7 +192,7 @@ function roomGuide(k,seen){const t=team(),n=expOf(t,k),M=MIN_EXPERIMENTS,tags={e
 const ROOM_STATIONS=['brief','data','method','experiment','results'],roomSeen=k=>{const t=team(),s=ROOM_STATIONS.filter(x=>t.seen['room.'+k+'.'+x]);if(t.track===k&&t.seen.data){if(!s.includes('brief'))s.push('brief');if(!s.includes('data'))s.push('data')}return s};
 // Wizard tracks (WIZ_TRACKS): their gate (stations done/todo), their panes (the lab's own section wrappers moved onto
 // the stations) and what to refresh after the room mounts. Other tracks keep the free room built from the long lab page.
-const WIZ_GATE={rag:()=>ragGate()},WIZ_PANES={rag:pane=>ragPanes(pane)},WIZ_SYNC={rag:()=>{ragExpRender();ragPickRender()}};
+const WIZ_GATE={rag:()=>ragGate(),complaints:()=>cmGate()},WIZ_PANES={rag:pane=>ragPanes(pane),complaints:pane=>cmPanes(pane)},WIZ_SYNC={rag:()=>{ragExpRender();ragPickRender()},complaints:()=>{cmExpRender();cmPickRender()}};
 const wizSync=k=>{if(wizTrack(k)&&WIZ_SYNC[k])WIZ_SYNC[k]()};
 function roomSync(k){const wz=wizTrack(k),flat=wz&&!ROOMS_OFF&&!roomWant();
  if(flat&&!window.Rooms)roomSrc('rooms/engine.js').then(()=>{if(S.view==='lab'&&S.sub.lab===k)render()},()=>{});
@@ -239,7 +239,7 @@ const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return l.track==='vi
 function cfgText(l){const c=l.cfg||{};try{switch(l.track){
   case'vision':return c.mode==='train'?visCfgTxt(c):OLD_RUN();
   case'rag':{if(legacyRun(l))return OLD_RUN();const ds=Array.isArray(c.docs)?c.docs:[];return T(`dokumenty: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (z wersją archiwalną)':''}, fragment do ${c.size} słów, zakładka ${c.overlap} słów, k=${c.k}, próg ${num(c.min,2)}, polecenie ${c.ins?'zmienione':'domyślne'}`,`documents: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (with the archived version)':''}, fragment up to ${c.size} words, overlap ${c.overlap} sent., k=${c.k}, threshold ${num(c.min,2)}, ${c.ins?'changed':'default'} instruction`)+(c.lang?', '+String(c.lang).toUpperCase():'')}
-  case'complaints':return c.mode==='llm'?`prompt ${c.ver}, ${cnt(c.shots,'example')}`:OLD_RUN();
+  case'complaints':return c.mode!=='llm'?OLD_RUN():'k'in c?T(`przykłady w poleceniu: ${c.k} (pula ${(c.pool||[]).length}), polecenie ${c.ins?'zmienione':'domyślne'}, ${aiModelName(c.model)}`,`examples in the instruction: ${c.k} (pool ${(c.pool||[]).length}), ${c.ins?'changed':'default'} instruction, ${aiModelName(c.model)}`):`prompt ${c.ver}, ${cnt(c.shots,'example')}`;
   case'forecast':{const p=PRODUCTS[c.p]?PRODUCTS[c.p][langIx()]:c.p;return legacyRun(l)?`${OLD_RUN()}: ${p}, h=${c.h}`:`${p}, ${T(`ukryte miesiące: ${c.h}`,`hidden months: ${c.h}`)}, ${T('model uczy się')}: ${[c.trend?T('trend'):'',c.season?T('sezonowość'):''].filter(Boolean).join(' + ')||T('tylko średni poziom')}`}
   case'maint':return mtCfgTxt(c)}}catch(e){}
  return T('ustawienia nieznane')}

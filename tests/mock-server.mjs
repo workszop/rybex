@@ -10,7 +10,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +(process.argv[2] || 8794);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.md': 'text/markdown' };
 const PRICE = { 'deepseek/deepseek-v4.1-flash': [0.045, 0.5], 'anthropic/claude-haiku-5.5': [0.1, 0.5] };
-const KW = { smell: ['zapach', 'śmierdz', 'zepsut', 'nieświeży', 'smell'], damage: ['wgniec', 'uszkodz', 'wybrzusz', 'rdze', 'przecie', 'ścieśni'], label: ['etykiet', 'kod', 'składu', 'data'], quality: ['suchy', 'ości', 'słon', 'konsystenc', 'sos', 'rozpada'], delivery: ['zamówieni', 'dostaw', 'kurier', 'faktur', 'palet', 'karton'] };
+const KW = { smell: ['zapach', 'śmierdz', 'smród', 'zepsu', 'nieświeży', 'mętn', 'dziwnie pachn', 'smell', 'sour'], damage: ['wgniec', 'uszkodz', 'wybrzusz', 'wypuk', 'napuch', 'rdze', 'zardzew', 'przecie', 'przeciek', 'ścieśni', 'urwał', 'poszarpan', 'popęk', 'poobijan', 'dent'], label: ['etykiet', 'kod', 'składu', 'data ', 'daty', 'gramatur', 'label'], quality: ['suchy', 'sucha', 'ości', 'słon', 'konsystenc', 'sos', 'rozpada', 'łykowat', 'twarde', 'smak'], delivery: ['zamówieni', 'dostaw', 'kurier', 'faktur', 'palet', 'karton', 'opóźnieni', 'paczk'] };
 
 const state = { calls: 0, replay: null, last: null, delay: 30, fail: '', seen: new Map() };
 
@@ -32,15 +32,42 @@ function answer(body) {
     return { answer: 'Mock: **Dalej** jest aktywny, gdy zadanie stacji jest zrobione.\nSprawdźcie tekst na dole panelu.', read: [] };
   }
   if (sys.includes('sędzi') || sys.includes('judge')) return { correct: true, grounded: true, reason: 'mock judge' };
-  if (sys.includes('reklamac') || sys.includes('complaint')) {
-    const t = lastText.toLowerCase(); let best = 'quality', bs = 0;
-    for (const [c, ws] of Object.entries(KW)) { const s = ws.filter(w => t.includes(w)).length; if (s > bs) { bs = s; best = c; } }
-    const hazard = /zapach|śmierdz|zepsut|nieświeży|wybrzusz|zatru/.test(t);
-    return { category: best, hazard, reply: 'Dziękujemy za zgłoszenie (mock ' + best + ').' };
-  }
+  if (sys.includes('reklamac') || sys.includes('complaint')) return complaint(msgs, sys, lastText);
   const m = lastText.match(/\[([A-Z]+-\d{2}) §([\d–-]+)(?: · [^\]\n]*)?\]\s*([^\n]+)/);
   if (!m) return { answer: 'Nie wiem.', sources: [], refused: true };
   return { answer: m[3], sources: [{ doc: m[1], par: m[2] }], refused: false };
+}
+
+// Complaints: a keyword reader that follows the instruction and the examples the way a model roughly does, so the lab's
+// experiments move. Without a rule it picks the category with the most keywords (transit damage reads as "damage"); the
+// priority rule in the instruction (or a mixed example labelled by priority) applies smell > damage > label > quality >
+// delivery; the transport rule (or a courier example labelled delivery) sends courier/carton/pallet damage to delivery. A
+// hazard is flagged for the smell words, plus each sign (bulging, domed, swollen, hiss, poisoning) named in the instruction
+// or in a hazard example. Examples that contradict their own text (spam or an out-of-scope message with a category, a
+// mixed ticket labelled by its first problem) confuse it: every third ticket then gets that example's category. A ticket
+// nearly identical to an example copies the example's label (a leak).
+const PRIO = ['smell', 'damage', 'label', 'quality', 'delivery'], HZ_EXTRA = [['wybrzusz', /wybrzusz|bulg/], ['wypuk', /wypuk|domed/], ['napuch', /napuch|swoll/], ['syk', /syk|syczy|hiss/], ['zatru', /zatru|poison/]];
+const kwHits = t => PRIO.filter(c => KW[c].some(w => t.includes(w)));
+const words = s => new Set(s.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').split(' ').filter(w => w.length > 3));
+function complaint(msgs, sys, lastText) {
+  const t = lastText.toLowerCase().replace(/^zgłoszenie: |^complaint: /, ''), ex = [];
+  for (let i = 1; i + 1 < msgs.length - 1; i += 2) if (msgs[i].role === 'user' && msgs[i + 1].role === 'assistant') { try { ex.push({ t: textOf(msgs[i].content).toLowerCase(), a: JSON.parse(textOf(msgs[i + 1].content)) }); } catch (e) { } }
+  const exPrio = ex.some(e => kwHits(e.t).length > 1 && e.a.category === kwHits(e.t)[0]), exTrans = ex.some(e => /kurier|palet|karton/.test(e.t) && e.a.category === 'delivery');
+  const prio = /priorytet|priority/.test(sys) || exPrio, trans = /transport|kurier|courier/.test(sys) || exTrans;
+  const bad = ex.find(e => { const h = kwHits(e.t); return !h.length ? e.a.category !== 'other' : h.length > 1 && e.a.category !== h[0] && !(e.a.category === 'delivery' && /kurier|palet|karton/.test(e.t)); });
+  const W = words(t), near = ex.find(e => { const E = words(e.t), n = [...W].filter(w => E.has(w)).length; return W.size && n / Math.max(W.size, E.size) > .6; });
+  const hzSys = sys + ' ' + ex.filter(e => e.a.hazard).map(e => e.t).join(' '), hzRe = new RegExp(['zapach', 'śmierdz', 'smród', 'zepsu', 'nieświeży', 'mętn', 'dziwnie pachn', 'smell', 'sour', ...HZ_EXTRA.filter(([k, re]) => re.test(hzSys)).map(([k]) => k)].join('|'));
+  let best = 'other', hits = kwHits(t);
+  if (near) best = near.a.category;
+  else if (hits.length) {
+    if (trans && /kurier|palet|karton|transport/.test(t) && !hits.includes('smell')) best = 'delivery';
+    else if (prio) best = hits[0];
+    else { let bs = 0; for (const c of hits) { const s = KW[c].filter(w => t.includes(w)).length; if (s > bs) { bs = s; best = c; } } }
+  }
+  if (bad && !near) { let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0; if (h % 3 === 0) best = bad.a.category; }
+  const hazard = near ? !!near.a.hazard : hzRe.test(t);
+  const en = ex.some(e => /\b(the|and|when)\b/.test(e.t));
+  return { category: best, hazard, reply: (en ? 'Thank you for your report (mock ' : 'Dziękujemy za zgłoszenie (mock ') + best + ').' };
 }
 
 function send(res, status, obj, extra = {}) {

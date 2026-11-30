@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analiza reklamacji – ilustracja</title>
+<meta name="description" content="Jak działa analiza reklamacji: zgłoszenie, anonimizacja, model z poleceniem i przykładami, sprawdzenie przez człowieka (Rybex).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@1.27.0/dist/umd/lucide.min.js"></script>
+<style>
+/* ─── Tokens ─── */
+:root {
+  --page-bg: #ffffff;
+  --ink: #111827;
+  --soft-fg: #374151;
+  --on-ink: #ffffff;
+  --decision: #e8590c;
+  --on-decision: #ffffff;
+  /* nest layers: one hue per layer (strong = contour + label, bg = fill) */
+  --layer-produkt: #2563eb;
+  --layer-produkt-bg: #eff5ff;
+  --layer-api: #7c3aed;
+  --layer-api-bg: #f6f1ff;
+  --layer-ster: #15803d;
+  --layer-ster-bg: #ecf8f0;
+  --layer-model: #111827;
+
+  --font-title: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Space Grotesk", system-ui, sans-serif;
+  --font-label: "JetBrains Mono", ui-monospace, monospace;
+  --title-size: clamp(22px, 2.2vw, 28px);
+  --node-title-size: 16px;
+  --label-size: 11px;
+  --meta-size: 13px;
+  --body-size: 14.5px;
+  --q-open: "\201E";
+  --q-close: "\201D";
+
+  --stroke: 1.5px;
+  --fig-radius: 14px;
+  --fig-pad: clamp(20px, 2.4vw, 32px);
+  --node-radius: 10px;
+  --badge-radius: 6px;
+  --link-w: 76px;
+  --gutter: clamp(16px, 4vw, 56px);
+}
+:root:lang(en) { --q-open: "\201C"; --q-close: "\201D"; }
+
+/* ─── Base ─── */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page-bg); color: var(--ink); font-family: var(--font-body); font-size: var(--body-size); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h2, h3, p { margin: 0; }
+main { padding: var(--gutter); display: flex; flex-direction: column; gap: clamp(40px, 6vw, 80px); }
+.icon { width: 18px; height: 18px; flex: none; stroke-width: 1.75; color: currentColor; }
+
+/* ─── Figure ─── */
+.fig { margin: 0; background: var(--page-bg); border: var(--stroke) solid var(--ink); border-radius: var(--fig-radius); padding: var(--fig-pad); }
+.fig-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 26px; flex-wrap: wrap; }
+.fig-no, .step-no { font-family: var(--font-label); font-size: var(--label-size); font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
+.fig-title { font-family: var(--font-title); font-size: var(--title-size); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.fig-note { margin-top: 18px; font-size: calc(var(--body-size) - 2px); color: var(--soft-fg); }
+.caption { font-size: calc(var(--body-size) - 1.5px); color: var(--soft-fg); max-width: 80ch; }
+
+/* ─── Nodes ─── */
+.node { background: var(--page-bg); border: var(--stroke) solid var(--ink); border-radius: var(--node-radius); padding: 18px 18px 16px; min-width: 0; }
+.node.alt { border-style: dashed; }
+.node > h3:first-child { margin-top: 0; }
+.step-no { display: inline-flex; align-items: center; gap: 8px; }
+.step-no::after { content: ""; width: 26px; height: var(--stroke); background: currentColor; }
+.node h3 { font-family: var(--font-title); font-size: var(--node-title-size); font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; margin: 10px 0 6px; display: flex; align-items: center; gap: 9px; }
+.quote { font-size: calc(var(--body-size) - 1px); line-height: 1.55; }
+.quote::before { content: var(--q-open); }
+.quote::after { content: var(--q-close); }
+.checks { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; }
+.check { display: flex; align-items: flex-start; gap: 8px; font-size: var(--meta-size); line-height: 1.5; }
+.check .icon, .badge .icon { width: 13px; height: 13px; margin-top: 2px; }
+.badge { margin-top: 10px; display: inline-flex; align-items: flex-start; gap: 7px; font-size: var(--meta-size); line-height: 1.5; padding: 6px 10px; background: var(--ink); color: var(--on-ink); border-radius: var(--badge-radius); }
+.node.alt .badge { background: var(--page-bg); color: var(--ink); border: 1px dashed var(--ink); }
+
+/* ─── Flow: steps left to right, optional branch at the end ─── */
+/* --cols is written by renderFlows(): 1fr for the first node, 1.15fr for later nodes, --link-w for arrows */
+.flowz { display: grid; grid-template-columns: var(--cols, 1fr); align-items: center; }
+.link { width: 100%; height: 14px; display: block; }
+.link line { stroke: var(--ink); stroke-width: 1.5; }
+.link path { fill: var(--ink); }
+
+/* ─── Branch: decision diamond, bus line, one arrow per alternative outcome ─── */
+.branch-links { position: relative; display: flex; flex-direction: column; align-self: stretch; justify-content: space-around; }
+.branch-links .link { margin-left: 22px; width: calc(100% - 22px); }
+.branch-links::before { content: ""; position: absolute; left: 21px; border-left: var(--stroke) solid var(--ink); top: calc(50% / var(--n, 2)); bottom: calc(50% / var(--n, 2)); }
+.decision { display: grid; place-items: center; position: absolute; z-index: 1; left: 6px; top: 50%; width: 32px; height: 32px; margin-top: -16px; background: var(--decision); color: var(--on-decision); transform: rotate(45deg); border-radius: 4px; font-family: var(--font-title); font-weight: 700; font-size: 17px; }
+.decision b { transform: rotate(-45deg); }
+.branch-targets { display: flex; flex-direction: column; gap: 18px; }
+.cond { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; font-family: var(--font-label); font-size: 11px; color: var(--decision); border: var(--stroke) solid var(--decision); border-radius: 999px; padding: 2px 9px; }
+.or { display: flex; align-items: center; gap: 10px; margin: -10px 0; font-family: var(--font-label); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--decision); }
+.or::before, .or::after { content: ""; flex: 1; border-top: var(--stroke) dashed var(--decision); }
+
+/* ─── Parallel outputs: every outcome is produced (fork dot, "i"/"and" separators, "dla …" pills) ─── */
+.fork { position: absolute; z-index: 1; left: 0; top: 50%; width: 22px; border-top: var(--stroke) solid var(--ink); }
+.fork::after { content: ""; position: absolute; right: -7px; top: -8px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); }
+.and { display: flex; align-items: center; gap: 10px; margin: -10px 0; font-family: var(--font-label); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink); }
+.and::before, .and::after { content: ""; flex: 1; border-top: var(--stroke) dashed var(--ink); }
+.for { display: inline-flex; align-items: center; margin: 0 0 8px; font-family: var(--font-label); font-size: 11px; color: var(--decision); border: var(--stroke) solid var(--decision); border-radius: 999px; padding: 2px 9px; }
+
+/* ─── Compare: before → after ─── */
+.compare { display: grid; grid-template-columns: 1fr var(--link-w) 1fr; align-items: stretch; }
+.compare .link-cell { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; }
+.compare .link-cell span { font-family: var(--font-label); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; writing-mode: vertical-rl; }
+.letter { font-size: var(--body-size); line-height: 1.65; margin: 4px 0 14px; }
+.stats { font-size: var(--meta-size); margin-bottom: 8px; }
+.bars { display: flex; flex-direction: column; gap: 4px; }
+.bars i { display: block; height: 8px; background: currentColor; width: var(--w); border-radius: 3px; }
+.node.alt .bars i { background: repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 5px); border: 1px solid currentColor; }
+.swaps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.swap { font-size: var(--meta-size); border: var(--stroke) solid var(--ink); border-radius: var(--badge-radius); display: inline-flex; overflow: hidden; }
+.swap s, .swap b { padding: 5px 10px; }
+.swap s { background: var(--page-bg); color: var(--ink); }
+.swap b { background: var(--ink); color: var(--on-ink); font-weight: 600; }
+
+/* ─── Nest: layers drawn one inside another (outer = closest to the user, core = model) ─── */
+.nest { border: var(--stroke) solid var(--ink); border-radius: var(--node-radius); padding: 18px; background: var(--page-bg); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.nest-outer { border-width: calc(var(--stroke) * 1.5); border-radius: var(--fig-radius); padding: clamp(18px, 2vw, 26px); gap: 20px; }
+.nest-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-label); font-size: var(--label-size); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.nest-label span { font-weight: 500; letter-spacing: 0.04em; text-transform: none; font-family: var(--font-body); font-size: var(--meta-size); }
+.nest-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.nest h3 { font-family: var(--font-title); font-size: var(--node-title-size); font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 6px; display: flex; align-items: center; gap: 9px; }
+.nest .node { padding: 14px 16px; }
+.nest .node.core { background: var(--ink); color: var(--on-ink); margin-top: auto; }
+.nest .node.core .nest-label { color: var(--on-ink); }
+
+.nest[data-layer] { border-color: var(--layer); background: var(--layer-bg); }
+.nest[data-layer] > .nest-label { color: var(--layer); }
+[data-layer="produkt"] { --layer: var(--layer-produkt); --layer-bg: var(--layer-produkt-bg); }
+[data-layer="api"] { --layer: var(--layer-api); --layer-bg: var(--layer-api-bg); }
+[data-layer="sterowanie"] { --layer: var(--layer-ster); --layer-bg: var(--layer-ster-bg); }
+.nest[data-layer] > .nest-row > .node:not(.core) { border-color: var(--layer); }
+.nest .node.core { background: var(--layer-model); border-color: var(--layer-model); }
+
+.nest-row.nest-cores { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: auto; }
+.nest > .nest { flex: 1; }
+
+/* ─── Responsive ─── */
+@media (max-width: 768px) {
+  .flowz { grid-template-columns: 1fr; }
+  .compare { grid-template-columns: 1fr; }
+  .link { height: 34px; width: 14px; margin: 0 auto; transform: rotate(90deg); }
+  .branch-links { flex-direction: row; justify-content: center; gap: 60px; }
+  .branch-links::before, .decision, .fork { display: none; }
+  .branch-links .link { margin: 0 auto; width: 14px; }
+  .compare .link-cell { flex-direction: row; padding: 4px 0; }
+  .compare .link-cell span { writing-mode: horizontal-tb; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ─── Przy każdym zgłoszeniu ─── -->
+<figure class="fig" id="reklamacje_przy_zgloszeniu">
+  <div class="fig-head"><h2 class="fig-title">Przy każdym zgłoszeniu: od skrzynki do człowieka</h2></div>
+  <div class="flowz">
+    <div class="node">
+      <h3><i data-lucide="mail" class="icon"></i>Zgłoszenie ze skrzynki</h3>
+      <p class="quote">Puszka wybrzuszona, syknęła przy otwieraniu. Anna Nowak, tel. 512&nbsp;908&nbsp;776</p>
+    </div>
+    <svg class="link" viewBox="0 0 58 14" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="7" x2="47" y2="7"/><path d="M47 2 L57 7 L47 12 Z"/></svg>
+    <div class="node">
+      <h3><i data-lucide="shield-check" class="icon"></i>Anonimizacja</h3>
+      <div class="checks">
+        <div class="check"><i data-lucide="user-x" class="icon"></i>imię, telefon, e-mail, adres → znaczniki</div>
+        <div class="check"><i data-lucide="hash" class="icon"></i>numery partii zostają</div>
+      </div>
+    </div>
+    <svg class="link" viewBox="0 0 58 14" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="7" x2="47" y2="7"/><path d="M47 2 L57 7 L47 12 Z"/></svg>
+    <div class="node">
+      <h3><i data-lucide="cpu" class="icon"></i>Model językowy</h3>
+      <div class="checks">
+        <div class="check"><i data-lucide="file-text" class="icon"></i>polecenie z zasadami działu</div>
+        <div class="check"><i data-lucide="list" class="icon"></i>k przykładów z poprawną kategorią</div>
+      </div>
+      <span class="badge"><i data-lucide="braces" class="icon"></i>kategoria, zagrożenie, projekt odpowiedzi</span>
+    </div>
+    <div class="branch-links" aria-hidden="true">
+      <span class="decision"><b>?</b></span>
+      <svg class="link" viewBox="0 0 58 14" preserveAspectRatio="none"><line x1="0" y1="7" x2="47" y2="7"/><path d="M47 2 L57 7 L47 12 Z"/></svg>
+      <svg class="link" viewBox="0 0 58 14" preserveAspectRatio="none"><line x1="0" y1="7" x2="47" y2="7"/><path d="M47 2 L57 7 L47 12 Z"/></svg>
+    </div>
+    <div class="branch-targets">
+      <div class="node">
+        <h3><i data-lucide="siren" class="icon"></i>Pilne: dział jakości</h3>
+        <p class="cond">zagrożenie (PROCES-04)</p>
+        <span class="badge"><i data-lucide="clock" class="icon"></i>człowiek w ciągu 24 godzin</span>
+      </div>
+      <div class="or">albo</div>
+      <div class="node alt">
+        <h3><i data-lucide="user-check" class="icon"></i>Konsultant zatwierdza</h3>
+        <p class="cond">zwykła reklamacja</p>
+        <span class="badge"><i data-lucide="send" class="icon"></i>odpowiedź wychodzi po sprawdzeniu</span>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<p class="caption">Ilustracja poglądowa do warsztatu – analiza reklamacji. Przykład: fikcyjny zakład Rybex; dane klientów są zmyślone.</p>
+
+</main>
+
+<script>
+// ─── Constants ───
+const WORD_RE = /[\p{L}\p{N}]+(?:[.,\/\-][\p{L}\p{N}]+)*/gu;
+const SENTENCE_SPLIT_RE = /(?<=[.?!])\s+/;
+const EM_DASH = String.fromCharCode(8212);
+const LIMITS = { nodeWords: 30, stepsPerFlow: 4, outcomes: 4 };
+const T = {
+  pl: {
+    stats: (n, avg) => `${n} ${plural(n, "zdanie", "zdania", "zdań")} · średnio ${fmt(avg)} ${Number.isInteger(avg) ? plural(avg, "słowo", "słowa", "słów") : "słowa"} na zdanie`,
+    words: (n) => `${n} ${plural(n, "słowo", "słowa", "słów")}`
+  },
+  en: {
+    stats: (n, avg) => `${n} sentence${n === 1 ? "" : "s"} · ${fmt(avg)} words per sentence on average`,
+    words: (n) => `${n} word${n === 1 ? "" : "s"}`
+  }
+};
+
+// ─── DOM refs ───
+const el = {
+  root: document.documentElement,
+  body: document.body,
+  main: document.querySelector("main"),
+  figs: [...document.querySelectorAll("figure.fig")]
+};
+
+// ─── Helpers ───
+const lang = () => (T[el.root.lang] ? el.root.lang : "pl");
+const fmt = (x) => x.toLocaleString(lang(), { maximumFractionDigits: 1 });
+const countWords = (s) => (s.match(WORD_RE) || []).length;
+const plural = (n, one, few, many) => {
+  if (n === 1) return one;
+  const r10 = n % 10, r100 = n % 100;
+  return r10 >= 2 && r10 <= 4 && (r100 < 12 || r100 > 14) ? few : many;
+};
+const analyse = (text) => {
+  const lengths = text.trim().split(SENTENCE_SPLIT_RE).map(countWords);
+  const total = lengths.reduce((a, b) => a + b, 0);
+  return { lengths, total, avg: total / lengths.length };
+};
+
+// ─── Render ───
+function renderFlows() {
+  document.querySelectorAll(".flowz").forEach((flow) => {
+    // A title-only node (no quote, checks or badge) shrinks to its content instead of taking a full column
+    const titleOnly = (c) => c.classList.contains("node") && !c.querySelector(".quote, .checks, .badge, .cond");
+    const cols = [...flow.children].map((c, i) =>
+      c.classList.contains("link") || c.classList.contains("branch-links") ? "var(--link-w)" : titleOnly(c) ? "max-content" : i === 0 ? "1fr" : "1.15fr");
+    flow.style.setProperty("--cols", cols.join(" "));
+  });
+}
+
+function renderBranches() {
+  document.querySelectorAll(".branch-links").forEach((b) => b.style.setProperty("--n", b.querySelectorAll(".link").length));
+}
+
+function renderCompare() {
+  const data = {};
+  document.querySelectorAll("[data-text]").forEach((p) => { data[p.dataset.text] = analyse(p.textContent); });
+  if (!Object.keys(data).length) return;
+  const max = Math.max(...Object.values(data).flatMap((d) => d.lengths));
+  Object.entries(data).forEach(([key, d]) => {
+    const stats = document.querySelector(`[data-stats="${key}"]`);
+    const bars = document.querySelector(`[data-bars="${key}"]`);
+    if (stats) stats.textContent = T[lang()].stats(d.lengths.length, d.avg);
+    if (bars) bars.innerHTML = d.lengths.map((len) => `<i style="--w:${(len / max) * 100}%" title="${T[lang()].words(len)}"></i>`).join("");
+  });
+}
+
+// Layout-dependent, so it runs after fonts load. Publishes data-diagram-ok / data-diagram-errors on <body>; export.mjs reads them.
+function checkContract() {
+  const errors = [];
+  const ids = new Set();
+  el.figs.forEach((fig, i) => {
+    const name = fig.id || `figure ${i + 1}`;
+    if (!fig.id) errors.push(`${name}: missing id (used as PNG file name)`);
+    else if (ids.has(fig.id)) errors.push(`${name}: duplicate id`);
+    ids.add(fig.id);
+    const title = fig.querySelector(".fig-title");
+    const no = fig.querySelector(".fig-no");
+    if (!title) errors.push(`${name}: needs .fig-title`);
+    else if ((no && title.offsetTop > no.offsetTop + 8) || title.offsetHeight > parseFloat(getComputedStyle(title).lineHeight) * 1.5) errors.push(`${name}: title wraps at this width, shorten it`);
+    fig.querySelectorAll(".flowz").forEach((flow) => {
+      const steps = flow.querySelectorAll(":scope > .node").length;
+      if (steps > LIMITS.stepsPerFlow) errors.push(`${name}: ${steps} steps before the outcome, max ${LIMITS.stepsPerFlow}`);
+    });
+    fig.querySelectorAll(".flowz .node").forEach((node) => {
+      const label = node.querySelector(".step-no, h3")?.textContent.trim() || "?";
+      if (!node.querySelector("h3")) errors.push(`${name} ${label}: node needs h3`);
+      const words = countWords(node.textContent);
+      if (words > LIMITS.nodeWords) errors.push(`${name} ${label}: ${words} words, max ${LIMITS.nodeWords}`);
+    });
+    fig.querySelectorAll(".branch-links").forEach((links) => {
+      const targets = links.nextElementSibling;
+      if (!targets || !targets.classList.contains("branch-targets")) { errors.push(`${name}: .branch-links must be followed by .branch-targets`); return; }
+      const nodes = targets.querySelectorAll(":scope > .node");
+      const arrows = links.querySelectorAll(".link").length;
+      if (arrows !== nodes.length) errors.push(`${name}: ${arrows} arrows for ${nodes.length} outcomes`);
+      if (nodes.length < 2 || nodes.length > LIMITS.outcomes) errors.push(`${name}: ${nodes.length} outcomes, use 2-${LIMITS.outcomes}`);
+      const label = (n) => n.querySelector(".step-no, h3")?.textContent.trim();
+      const parallel = !!targets.querySelector(":scope > .and");
+      const sep = parallel ? "and" : "or";
+      if (targets.querySelector(":scope > .and") && targets.querySelector(":scope > .or")) errors.push(`${name}: mixes .or and .and, pick one mode`);
+      if (targets.querySelectorAll(`:scope > .${sep}`).length !== nodes.length - 1) errors.push(`${name}: put one .${sep} between each pair of outcomes`);
+      if (parallel) {
+        if (!links.querySelector(".fork") || links.querySelector(".decision")) errors.push(`${name}: parallel outputs need .fork, not .decision`);
+        nodes.forEach((n) => { if (n.querySelector(".cond")) errors.push(`${name} ${label(n)}: .cond on a parallel output, use .for`); });
+      } else {
+        if (!links.querySelector(".decision")) errors.push(`${name}: branch without .decision diamond`);
+        nodes.forEach((n) => { if (!n.hasAttribute("data-no-cond") && !n.querySelector(".cond")?.textContent.trim()) errors.push(`${name} ${label(n)}: outcome without .cond (mark a self-evident one with data-no-cond)`); });
+      }
+    });
+  });
+  if (el.main.textContent.includes(EM_DASH)) errors.push("em dash in content, use – or -");
+  el.body.dataset.figures = el.figs.length;
+  el.body.dataset.diagramOk = String(errors.length === 0);
+  el.body.dataset.diagramErrors = errors.join(" | ");
+  errors.forEach((e) => console.warn("[diagram]", e));
+}
+
+// ─── Init ───
+renderFlows();
+renderBranches();
+renderCompare();
+document.fonts.ready.then(checkContract);
+if (window.lucide) lucide.createIcons();
+</script>
+</body>
+</html>
