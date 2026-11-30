@@ -1,29 +1,10 @@
-# RAG Lab – Rybex
-
-A copy of the Rybex workshop app (branch `simple` of `workszop/rybex`) cut down to one track: the **company knowledge assistant (RAG)**. Participants build a RAG pipeline on 12 Rybex documents (choose documents, fragment size and overlap, build the vector base, ask questions, run the practice set, reveal the final test once) inside the same nine-step guided path, company website, demos, risk cards, architecture and report.
-
-Removed from the upstream app:
-
-- the vision inspection, complaints, demand-forecast and machine-failure labs (`js/lab-vision.js`, `js/lab-complaints.js`, `js/lab-forecast.js`, `js/lab-maint.js`, `js/vision-engine.js`) and their 3D rooms (`rooms/room-*.js` except `room-rag.js`);
-- the can photo sets (`assets/vision-generated/`, `assets/vision-realistic/`), the photo bundler and the vision test suites;
-- the synthetic sales, sensor and complaint datasets, the track picker, the other tracks' memos, quiz variants, go-live wording, challenges and persona lines;
-- `CNAME` (the upstream app owns `rybex.warsztaty-ai.com`); the git remote is renamed to `upstream`.
-
-Changed: every team works on the knowledge assistant from the start (`track:'rag'`), step 3 of the path is "Zadanie i kryterium" (read the memo, write a success criterion), and the "Pokażcie przykład zespołu" preview is a knowledge-assistant project. Team files from the full app load, with entries of the other tracks dropped.
-
-Not yet adapted: `tests/guided.mjs`, `tests/ai.mjs`, `tests/rooms.mjs`, `prezentacja.html`, `tools/record-replay.mjs` and `replay.json` still cover all five tracks. `tests/i18n.mjs` passes; in `guided.mjs` the `ragdata` and `ragtypes` sections pass, and sections that drive the removed labs fail in their own test code.
-
-The cost demo ("Tokeny i koszt") fetches live prices of the newest Claude Sonnet and GPT Terra models from OpenRouter's public model list; the last good result is cached in localStorage for use offline. In the 3D room the experiment station opens full window on screens wider than 900 px (`fullStations` in `Rooms.mount`).
-
-The rest of this file is the upstream README and still describes the five-track app.
-
----
-
-## Upstream README: AI Project Lab – Rybex
+# AI Project Lab – Rybex
 
 Workshop app for running an AI project end to end for Rybex, a canned-fish manufacturer: task choice, data, building a prototype, evaluation and report. It is built as a guided simulation for non-technical participants: an incident to solve, a recommended nine-step path, a company website and short checks along the way. Polish and English.
 
 **Open:** https://workszop.github.io/rybex/
+
+**RAG rework (branch `rag-port`).** The knowledge-assistant track runs the reworked flow of the separate RAG Lab app (`workszop/rybex-rag`, https://rybex-rag.workszop.org): a data audit of the company drive, Proces demos with per-stage questions, the lab as a wizard in the 3D room and in 2D (unlimited experiments, a version pick in step 5), Wdrożenie (the picked assistant as a real chat checked against the memo) and the final test in Wyniki i raport. Tracks in `WIZ_TRACKS` (`js/constants.js`, now only `rag`) get that flow; vision, complaints, forecast and machine failures keep the earlier flow described below (data folder, can-line demos, the long lab page or the free 3D room, final test revealed in the lab) until each is reworked. For every track: the class code only (no own API key), a Reset button, the menu item "Proces", an architecture without a template, a one-line scrolling menu and the helper robot. The path now asks for the task before the project lifecycle, because the lifecycle follows the chosen track.
 
 The vision lab now loads the separately generated can dataset from `assets/vision-generated/web/`; the previous dataset remains in `assets/vision-realistic/web/`. Its defect classes are generation-prompt labels and have not been visually verified, so experiment scores are provisional and a perfect score is not expected. Rebuild the local-file bundle with `node tools/vision-bundle.mjs` after changing the new dataset. The photos are WebP re-encodes of the earlier JPEGs (git history), 2.9 MB instead of 7.5 MB.
 

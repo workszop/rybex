@@ -20,25 +20,26 @@ function applyRoute(){const r=parseHash();if(!r){normHash();return}const changed
  else if((!document.activeElement||document.activeElement===document.body)&&(JSON.stringify(S.sub[r.v])!==sub0||(f0&&f0!==document.body&&!f0.isConnected)))mainEl.focus({preventScroll:true})}
 function go(v,sub){if(AIS.run)return guardRun(()=>go(v,sub));clearInterval(X.ragTimer);aiAbort();if(sub)S.sub[v]=sub;const h=hashFor(v);if(location.hash!==h){try{history.pushState(null,'',h)}catch(e){location.hash=h;return}}applyRoute()}
 // ─── Path ───
-const TEST_TRACKS={rag:'rag'};
+const TEST_TRACKS={vision:'vision',rag:'rag',complaints:'compl'};
 // Each track's own file in the data view; for RAG any process document counts as the team's data.
-const TRACK_FILE={rag:DOC_FILE['PROCES-01']};
-const trackFileOk=(k,f)=>!!k&&(k==='rag'?Object.entries(DOC_FILE).some(([id,n])=>/^PROCES-0\d$/.test(id)&&n===f):Object.hasOwn(TRACK_FILE,k)&&TRACK_FILE[k]===f);
+const TRACK_FILE={vision:'can_images/ (210)',rag:DOC_FILE['PROCES-01'],complaints:'complaints.csv',forecast:'sales_history.csv',maint:'sensors.csv'};
+const trackFileOk=(k,f)=>!!k&&(k==='rag'?Object.entries(DOC_FILE).some(([id,n])=>/^PROCES-0\d$/.test(id)&&n===f)||/^PROCES-0\d\.md$/.test(f):Object.hasOwn(TRACK_FILE,k)&&TRACK_FILE[k]===f);
 function hasWork(t){return!!(t.name.trim()||t.log.length||Object.values(t.checks).some(Boolean))}
 function demoDone(t,key){return quizDone(t,key)}
 function reqDemos(track){return['split','metr',...(AI_TRACKS.includes(track)?['tok']:[]),...(track==='rag'?['rag']:[])]}
-function PATH_STEPS(t=team()){const d=reqDemos(t.track).find(k=>!demoDone(t,k))||(riskCount(t)<4?'risk':'split'),lb=['lab',t.track||S.sub.lab],nw=newsDue(t);return[
+function PATH_STEPS(t=team()){const w=wizTrack(t.track),d=reqDemos(t.track).find(k=>!demoDone(t,k))||(w&&riskCount(t)<4?'risk':'split'),lb=['lab',t.track||S.sub.lab],nw=newsDue(t);return[
  {id:'join',label:T('Przydział i strona firmy'),min:10,go:nw?['rybex','news']:['home'],hint:nw?T('przeczytajcie na stronie firmy komunikat o zwrocie partii'):T('podajcie nazwę zespołu i otwórzcie stronę firmową')},
+ // The task comes before the lifecycle: the lifecycle's content and questions follow the chosen track.
+ {id:'task',label:T('Wybór zadania','Choosing the task'),min:10,go:['brief'],hint:T('wybierzcie zadanie i wpiszcie kryterium sukcesu')},
  {id:'cycle',label:T('Cykl projektu'),min:10,go:['demos','life'],hint:T('przejdźcie etapy cyklu projektu AI')},
- {id:'task',label:T('Zadanie i kryterium','Task and criterion'),min:10,go:['brief'],hint:T('przeczytajcie notatkę i wpiszcie kryterium sukcesu','read the memo and write a success criterion')},
- {id:'data',label:T('Dane zadania'),min:15,go:['data'],hint:T('przejrzyjcie dysk firmy i zaznaczcie foldery z danymi przydatnymi dla asystenta','audit the company drive and mark the folders with data useful for the assistant')},
- {id:'demos',label:T('Proces','Process'),min:20,go:['demos',d],subs:[...reqDemos(t.track),'risk'],hint:T('przejdźcie wszystkie części procesu, łącznie z kartami ryzyk','go through every part of the process, the risk cards included')+(rem=>rem.length?': '+rem.join(', '):'')([...reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]),...(riskCount(t)<4?[DEMO_SUBS().find(x=>x[0]==='risk')[1]]:[])])},
+ w?{id:'data',label:T('Dane zadania'),min:15,go:['data'],hint:T('przejrzyjcie dysk firmy i zaznaczcie foldery z danymi przydatnymi dla asystenta','audit the company drive and mark the folders with data useful for the assistant')}:{id:'data',label:T('Dane zadania'),min:15,go:['data'],hint:T('otwórzcie dane wybranego zadania')},
+ w?{id:'demos',label:T('Proces','Process'),min:20,go:['demos',d],subs:[...reqDemos(t.track),'risk'],hint:T('przejdźcie wszystkie części procesu, łącznie z kartami ryzyk','go through every part of the process, the risk cards included')+(rem=>rem.length?': '+rem.join(', '):'')([...reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]),...(riskCount(t)<4?[DEMO_SUBS().find(x=>x[0]==='risk')[1]]:[])])}:{id:'demos',label:T('Demonstracje'),min:20,go:['demos',d],subs:reqDemos(t.track),hint:T('obejrzyjcie demonstracje wymagane dla waszego zadania')+(rem=>rem.length?': '+rem.join(', '):'')(reqDemos(t.track).filter(k=>!demoDone(t,k)).map(k=>DEMO_SUBS().find(x=>x[0]===k)[1]))},
  {id:'build',label:T('Laboratorium, runda 1'),min:25,go:lb,hint:T('zbudujcie pierwszą wersję rozwiązania, uruchomcie ją i zapiszcie wynik w dzienniku')},
- {id:'iterate',label:T('Rundy 2–3 i wybór wersji','Rounds 2–3 and the version to deploy'),min:30,go:lb,hint:step7(t)==='pick'?T('wybierzcie w kroku 5 laboratorium wersję asystenta, którą wdrażacie','pick in lab step 5 the assistant version you deploy'):T(`zapiszcie co najmniej ${MIN_EXPERIMENTS} ${plural(MIN_EXPERIMENTS,['eksperyment','eksperymenty','eksperymentów'],[])}, zmieniając jedną rzecz naraz (${ONE_THING(t.track)[0]})`,`save at least ${MIN_EXPERIMENTS} experiments, changing one thing at a time (${ONE_THING(t.track)[1]})`)},
+ w?{id:'iterate',label:T('Rundy 2–3 i wybór wersji','Rounds 2–3 and the version to deploy'),min:30,go:lb,hint:step7(t)==='pick'?T('wybierzcie w kroku 5 laboratorium wersję asystenta, którą wdrażacie','pick in lab step 5 the assistant version you deploy'):T(`zapiszcie co najmniej ${MIN_EXPERIMENTS} ${plural(MIN_EXPERIMENTS,['eksperyment','eksperymenty','eksperymentów'],[])}, zmieniając jedną rzecz naraz (${ONE_THING(t.track)[0]})`,`save at least ${MIN_EXPERIMENTS} experiments, changing one thing at a time (${ONE_THING(t.track)[1]})`)}:{id:'iterate',label:T('Rundy 2–3 i test'),min:30,go:lb,hint:({reveal:T('odsłońcie test końcowy jeden raz i zapiszcie wynik'),save:T('zapiszcie wynik testu w dzienniku – trafi do raportu jako ocena końcowa'),run:T('uruchomcie model na teście końcowym, a potem zapiszcie wynik'),again:T('nie zapisaliście wyniku testu: odsłońcie test ponownie i zapiszcie wynik (ponowne odsłonięcie liczy się jako kolejne oglądanie testu)')})[step7(t)]||T(`zapiszcie co najmniej ${MIN_EXPERIMENTS} ${plural(MIN_EXPERIMENTS,['eksperyment','eksperymenty','eksperymentów'],[])}, zmieniając jedną rzecz naraz (${ONE_THING(t.track)[0]})`,`save at least ${MIN_EXPERIMENTS} experiments, changing one thing at a time (${ONE_THING(t.track)[1]})`)},
  // Risk cards first (the risk tab), then the four go-live decisions on the architecture view.
- {id:'risk',label:T('Architektura i decyzje','Architecture and decisions'),min:20,pages:[['arch']],go:['arch'],hint:T('złóżcie schemat rozwiązania i podejmijcie cztery decyzje wdrożeniowe','build the solution diagram and take the four go-live decisions')},
- {id:'deploy',label:T('Wdrożenie: czat z asystentem','Go-live: chat with the assistant'),min:20,go:['golive'],hint:T('zadawajcie asystentowi własne pytania i sprawdźcie, czy rozwiąże problemy z notatki o zwrocie partii','ask the assistant your own questions and check whether it solves the problems from the memo about the returned lot')},
- {id:'report',label:T('Test końcowy i raport','Final test and report'),min:20,go:['deliver'],hint:T('zróbcie test końcowy, zapiszcie wnioski i wyeksportujcie raport','run the final test, save your conclusions and export the report')}]}
+ w?{id:'risk',label:T('Architektura i decyzje','Architecture and decisions'),min:20,pages:[['arch']],go:['arch'],hint:T('złóżcie schemat rozwiązania i podejmijcie cztery decyzje wdrożeniowe','build the solution diagram and take the four go-live decisions')}:{id:'risk',label:T('Ryzyka i wdrożenie'),min:20,pages:[['demos','risk'],['arch']],go:riskCount(t)>=4?['arch']:['demos','risk'],hint:T('odpowiedzcie na co najmniej cztery karty ryzyk i podejmijcie cztery decyzje wdrożeniowe')},
+ ...(w?[{id:'deploy',label:T('Wdrożenie: czat z asystentem','Go-live: chat with the assistant'),min:20,go:['golive'],hint:T('zadawajcie asystentowi własne pytania i sprawdźcie, czy rozwiąże problemy z notatki o zwrocie partii','ask the assistant your own questions and check whether it solves the problems from the memo about the returned lot')}]:[]),
+ w?{id:'report',label:T('Test końcowy i raport','Final test and report'),min:20,go:['deliver'],hint:T('zróbcie test końcowy, zapiszcie wnioski i wyeksportujcie raport','run the final test, save your conclusions and export the report')}:{id:'report',label:T('Raport i wystąpienie'),min:15,go:['deliver'],hint:T('uzupełnijcie listę i wyeksportujcie raport')}]}
 // One place changes the team's task: go-live decision 3 (what is monitored) has per-track answers, so it is cleared.
 function setTrack(t,k){if(t.track!==k)delete t.arch.decisions.monitor;t.track=k}
 const testLabOf=(t,k)=>Object.hasOwn(TEST_TRACKS,k)?t.lab[TEST_TRACKS[k]]:null;
@@ -50,9 +51,9 @@ const finalSaved=(t,k)=>t.log.some(l=>l.track===k&&(testSaved(l)||!t.seen.testSa
 // 'save' test visible and not saved, 'run' test visible but the model run on screen is a practice-set run,
 // 'again' test seen, hidden again and not saved; 'done'. Forecast and machine failures are done with the experiments:
 // their check is already on data the model did not see.
-// Where the lab's last step stands: 'exp' fewer than MIN_EXPERIMENTS, 'pick' no version chosen to deploy, 'done'.
-// The final test is no longer in the lab: it runs on the deployed assistant (view golive).
-function step7(t){const k=t.track;if(!k||expOf(t,k)<MIN_EXPERIMENTS)return'exp';return ragPickOk(t)?'done':'pick'}
+// On a wizard track (WIZ_TRACKS) the lab's last step is the version pick: 'exp', then 'pick' no version chosen to deploy, 'done';
+// its final test is not in the lab but runs on the deployed system (view golive, then Wyniki).
+function step7(t){const k=t.track;if(!k||expOf(t,k)<MIN_EXPERIMENTS)return'exp';if(wizTrack(k))return ragPickOk(t)?'done':'pick';const tl=testLabOf(t,k);if(!tl||finalSaved(t,k))return'done';return tl.revealed?(pendingTest(k,t)?'save':'run'):tl.testViews<1?'reveal':'again'}
 // Lab experiments that can go live: every saved run of the track except the go-live final test (res.deploy). Runs saved
 // while an old lab reveal was on (res.test) count too: the earlier lab flow ran them on the test questions.
 // Entries from before the guided lab (legacyRun: old search, old similarity scale) are readable only, never deployable.
@@ -64,14 +65,14 @@ const realWork=t=>t.log.length>0||Object.values(t.checks).some(Boolean);
 const pastOnboarding=t=>!!t.onboardedAt||hasWork(t);
 const newsDue=t=>pastOnboarding(t)&&!t.site.newsRead&&!realWork(t);
 function pathState(t){const k=t.track,ne=k?expOf(t,k):0,tl=k?testLabOf(t,k):null,
- done={join:pastOnboarding(t)&&(t.site.newsRead||realWork(t)),cycle:demoDone(t,'life'),task:!!(k&&t.goal.trim()),data:!!t.dataOk,demos:reqDemos(k).every(x=>demoDone(t,x))&&riskCount(t)>=4,
-  build:!!k&&(ne>=1||!!(tl&&(tl.revealed||tl.testViews>0))),iterate:ne>=MIN_EXPERIMENTS&&ragPickOk(t),risk:riskDone(t),deploy:!!k&&dpChatDone(t),report:!!t.seen.report&&!!(t.deploy&&t.deploy.done)};
+ w=wizTrack(k),done={join:pastOnboarding(t)&&(t.site.newsRead||realWork(t)),cycle:demoDone(t,'life'),task:!!(k&&t.goal.trim()),data:w?!!t.dataOk:!!t.seen.data,demos:reqDemos(k).every(x=>demoDone(t,x))&&(!w||riskCount(t)>=4),
+  build:!!k&&(ne>=1||!!(tl&&(tl.revealed||tl.testViews>0))),iterate:ne>=MIN_EXPERIMENTS&&(w?ragPickOk(t):!tl||finalSaved(t,k)),risk:riskDone(t),deploy:w&&dpChatDone(t),report:!!t.seen.report&&(!w||!!(t.deploy&&t.deploy.done))};
  const all=PATH_STEPS(t),steps=all.map(s=>({id:s.id,done:!!done[s.id]})),isDone=s=>steps.find(x=>x.id===s.id).done,
   nx=all.find(s=>!done[s.id]),here=all.filter(onStep),last=[...all].reverse().find(isDone);
  const cur=(here.find(s=>!isDone(s))||here[here.length-1]||last||all[0]).id;
  return{steps,cur,next:nx?{id:nx.id,label:nx.label,go:nx.go}:null,doneCount:steps.filter(s=>s.done).length}}
-// Risk step: at least four risk cards answered and all four go-live decisions taken.
-function riskDone(t){return goLiveCount(t)===GO_LIVE_DECISIONS(t).length&&Object.values(t.arch.sel||{}).some(Boolean)}
+// Risk step: all four go-live decisions taken, plus a diagram (wizard tracks: the risk cards are in Proces) or at least four risk cards.
+function riskDone(t){return goLiveCount(t)===GO_LIVE_DECISIONS(t).length&&(wizTrack(t.track)?Object.values(t.arch.sel||{}).some(Boolean):riskCount(t)>=4)}
 const riskCount=t=>RISK_SCENARIOS().filter(s=>riskChoice(t,s)>=0).length;
 // The step's target matches the current view and, where the step has one, the sub view.
 function onStep(s){if(s.pages)return s.pages.some(g=>g[0]===S.view&&(g.length<2||g[1]===S.sub[S.view]));if(s.go[0]!==S.view)return false;const sub=S.sub[S.view];return s.subs?s.subs.includes(sub):s.go.length<2||s.go[1]===sub}
@@ -80,11 +81,11 @@ function atTarget(s){return s.go[0]===S.view&&(s.go.length<2||s.go[1]===S.sub[S.
 // Next on the step's own page: bring its working element into view instead of a no-op navigation.
 // On a demo page the working element is the first quiz question not yet answered correctly.
 // While a tab's questions are still hidden (demo not gone through yet), the bar points at the demo's first control.
-const quizFocus=()=>S.view==='demos'&&S.sub.demos==='life'?(()=>{const t=team(),i=QUIZ_BASE().life.findIndex((_,j)=>!lifeStageOk(t,j));if(i<0)return $('#lifeNext');if(X.life!==i){X.life=i;dLife()}const z=quizOf(t,'life')||{answers:{}},x=QUIZZES().life[i];return z.answers[x.id]===x.answer?$('#lifeDisc'):$('#lifeQ [data-lo]')})():S.view==='demos'&&typeof demoLocked==='function'&&demoLocked(S.sub.demos)?demoStartEl(S.sub.demos):$('#quiz .qz-q:not([data-state=right]) [data-o]');
+const quizFocus=()=>S.view==='demos'&&S.sub.demos==='life'&&wizTrack(team().track)?(()=>{const t=team(),i=QUIZ_BASE().life.findIndex((_,j)=>!lifeStageOk(t,j));if(i<0)return $('#lifeNext');if(X.life!==i){X.life=i;dLife()}const z=quizOf(t,'life')||{answers:{}},x=QUIZZES().life[i];return z.answers[x.id]===x.answer?$('#lifeDisc'):$('#lifeQ [data-lo]')})():S.view==='demos'&&typeof demoLocked==='function'&&demoLocked(S.sub.demos)?demoStartEl(S.sub.demos):$('#quiz .qz-q:not([data-state=right]) [data-o]');
 const quizLabel=()=>S.view==='demos'&&typeof demoLocked==='function'&&demoLocked(S.sub.demos)?T('Przejdźcie demonstrację','Go through the demo'):T('Odpowiedzcie na pytania');
 // Next on the data page opens the team's own file first, then focuses its entry in the folder tree.
 function pathFocus(id){const t=team();if(id==='data'&&t.track&&!trackFileOk(t.track,FSEL)){FSEL=TRACK_FILE[t.track];vData();icons(mainEl)}
- const el=({data:()=>$('.tree button[aria-current]'),join:()=>{if(S.view==='rybex'){siteVisit();renderPathBar();return $('.rybex-frame .rf-page h2')}return $('#onboardName')||$('#siteOpen')},task:()=>t.track?$('#goal'):$('#main [data-t]'),build:()=>t.track==='rag'&&!expOf(t,'rag')?$(({build:'#ragBuildBtn',run:'#ragRun',save:'#sv'})[ragNext(t.lab.rag)]):labBuilt(t,t.track)?$('#sv'):$(BUILD_BTNS),iterate:()=>({reveal:()=>revealTarget(t.track),save:()=>$('#sv'),run:()=>$(RUN_BTNS),again:()=>$(`[data-reveal="${t.track}"]`)})[step7(t)]?.()||$('#expNote'),report:()=>$('#expH'),cycle:quizFocus,demos:quizFocus,risk:()=>S.view==='arch'?$('#goLive [data-d]:not([data-choice]) [data-o]')||$('#goLive [data-o]'):$('#riskDemo [data-r]:not([data-choice]) [data-o]')||$('#riskDemo [data-o]')})[id]?.()||mainEl;
+ const el=({data:()=>$('.tree button[aria-current]'),join:()=>{if(S.view==='rybex'){siteVisit();renderPathBar();return $('.rybex-frame .rf-page h2')}return $('#onboardName')||$('#siteOpen')},task:()=>t.track?$('#goal'):$('#main [data-t]'),build:()=>t.track==='rag'&&!expOf(t,'rag')?$(({build:'#ragBuildBtn',run:'#ragRun',save:'#sv'})[ragNext(t.lab.rag)]):labBuilt(t,t.track)?$('#sv'):$(BUILD_BTNS),iterate:()=>({reveal:()=>revealTarget(t.track),save:()=>$('#sv'),run:()=>$(t.track==='vision'?'#visTrain':RUN_BTNS),again:()=>$(`[data-reveal="${t.track}"]`)})[step7(t)]?.()||$('#expNote'),report:()=>$('#expH'),cycle:quizFocus,demos:quizFocus,risk:()=>S.view==='arch'?$('#goLive [data-d]:not([data-choice]) [data-o]')||$('#goLive [data-o]'):$('#riskDemo [data-r]:not([data-choice]) [data-o]')||$('#riskDemo [data-o]')})[id]?.()||mainEl;
  const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
  // An action button the bar names (train the model, save the result, export the report) is pressed, not
  // only focused: the bar's label already says what it does, so a second, identical button click is not needed. Fields,
@@ -100,18 +101,18 @@ function revealTarget(k){return revealGate(k)?$('#sv'):$(`[data-reveal="${k}"]`)
 function setHdrH(){const hd=$('.edu-header'),pb=$('#pathBar'),cb=$('#caseBar'),hh=e=>e?e.getBoundingClientRect().height:0,h=hd&&getComputedStyle(hd).position==='sticky'?hh(hd):0,p=h+hh(pb),r=document.documentElement.style;r.setProperty('--hdr-top',h+'px');r.setProperty('--cb-top',p+'px');r.setProperty('--hdr-h',p+(cb&&!cb.hidden?hh(cb):0)+'px')}
 // Case bar (spec 4.2): the incident stays in view on the working screens once the team has a task.
 const CASE_VIEWS=['data','lab','arch','deliver'];
-const caseLine=()=>{const s=STORY(),k=team().track,tail=T('pracownicy szukają w procedurach, co robić z taką partią');
+const caseLine=()=>{const s=STORY(),k=team().track,tail=({rag:T('pracownicy szukają w procedurach, co robić z taką partią'),complaints:T('do skrzynki reklamacji wpływa więcej zgłoszeń niż zwykle'),forecast:T('zabrakło towaru zastępczego: ile produkować w kolejnych miesiącach'),maint:T('zamykarka i retorta stają: awarie trzeba wykrywać szybciej')})[k]||T('kontrola jakości na linii');
  return T(`Sprawa: partia ${s.lot}, ${PRODUCTS[s.product][0]} – zwrot z sieci, ${tail}.`,`Case: lot ${s.lot}, ${PRODUCTS[s.product][1]} – returned by a retail chain, ${tail}.`)};
 function renderCaseBar(){const el=$('#caseBar'),t=team(),on=!!t.track&&CASE_VIEWS.includes(S.view);el.hidden=!on;
  if(!on){el.innerHTML='';delete el.dataset.lot;delete el.dataset.track;return}
  Object.assign(el.dataset,{lot:STORY().lot,track:t.track});el.innerHTML=`<p class="cb-in">${ic('folder-open')}<span class="cb-txt">${caseLine()} <span class="cb-task">${S.example?T('Zadanie przykładu'):T('Wasze zadanie')}: ${trMeta()[t.track].title}</span></span></p>`}
 // Next's text when the next step's target is the current page: the step's action, not a link elsewhere.
 const NEXT_HERE=id=>{const t=team();return({join:()=>S.view==='rybex'?T('Przeczytajcie komunikat o zwrocie partii'):$('#onboardName')?T('Podajcie nazwę zespołu'):T('Otwórzcie stronę firmową'),cycle:quizLabel,demos:quizLabel,
- task:()=>t.track?T('Wpiszcie kryterium sukcesu'):T('Wybierzcie zadanie'),data:()=>T('Zaznaczcie foldery przydatne dla asystenta','Mark the folders useful for the assistant'),build:()=>t.track==='rag'&&!expOf(t,'rag')?({build:T('Zbudujcie bazę wiedzy'),run:T('Uruchomcie model na zestawie ćwiczeniowym'),save:T('Zapiszcie wynik w dzienniku')})[ragNext(t.lab.rag)]:labBuilt(t,t.track)?T('Zapiszcie wynik w dzienniku'):AI_TRACKS.includes(t.track)?T('Uruchomcie model na zestawie ćwiczeniowym'):T('Wytrenujcie model'),
- iterate:()=>step7(t)==='pick'?T('Wybierzcie wersję do wdrożenia','Pick the version to deploy'):T('Zapiszcie eksperyment'),risk:()=>T('Podejmijcie cztery decyzje wdrożeniowe'),deploy:()=>T('Zadawajcie asystentowi własne pytania','Ask the assistant your own questions'),report:()=>t.deploy&&t.deploy.done?T('Wyeksportujcie raport'):T('Zróbcie test końcowy','Run the final test')})[id]?.()||T('Dalej')};
+ task:()=>t.track?T('Wpiszcie kryterium sukcesu'):T('Wybierzcie zadanie'),data:()=>wizTrack(t.track)?T('Zaznaczcie foldery przydatne dla asystenta','Mark the folders useful for the assistant'):T('Otwórzcie dane swojego zadania'),build:()=>t.track==='rag'&&!expOf(t,'rag')?({build:T('Zbudujcie bazę wiedzy'),run:T('Uruchomcie model na zestawie ćwiczeniowym'),save:T('Zapiszcie wynik w dzienniku')})[ragNext(t.lab.rag)]:labBuilt(t,t.track)?T('Zapiszcie wynik w dzienniku'):AI_TRACKS.includes(t.track)?T('Uruchomcie model na zestawie ćwiczeniowym'):T('Wytrenujcie model'),
+ iterate:()=>wizTrack(t.track)?step7(t)==='pick'?T('Wybierzcie wersję do wdrożenia','Pick the version to deploy'):T('Zapiszcie eksperyment'):({reveal:revealGate(t.track)?T('Zapiszcie eksperyment'):T('Odsłońcie test końcowy'),save:T('Zapiszcie wynik testu'),run:t.track==='vision'?T('Wytrenujcie model'):T('Uruchomcie model na teście końcowym'),again:T('Odsłońcie test ponownie i zapiszcie wynik')})[step7(t)]||T('Zapiszcie eksperyment'),risk:()=>wizTrack(t.track)?T('Podejmijcie cztery decyzje wdrożeniowe'):S.view==='arch'?T('Podejmijcie cztery decyzje wdrożeniowe'):T('Odpowiedzcie na pytania o ryzyka'),deploy:()=>T('Zadawajcie asystentowi własne pytania','Ask the assistant your own questions'),report:()=>wizTrack(t.track)?t.deploy&&t.deploy.done?T('Wyeksportujcie raport'):T('Zróbcie test końcowy','Run the final test'):T('Wyeksportujcie raport')})[id]?.()||T('Dalej')};
 // The path bar's Next label for a step (also the start page's main button): the action here, else where it leads.
 const nextLabel=(n,st=pathState(team()))=>{const s=PATH_STEPS().find(x=>x.id===n.id);return atTarget(s)?NEXT_HERE(s.id):`${T('Dalej')}: ${s.id===st.cur?NEXT_WHERE(s):s.label}`};
-const NEXT_WHERE=s=>({join:s.go[0]==='rybex'?T('strona firmy Rybex'):'',demos:T('następna demonstracja')})[s.id]||s.label;
+const NEXT_WHERE=s=>({join:s.go[0]==='rybex'?T('strona firmy Rybex'):'',risk:s.go[0]==='arch'&&!wizTrack(team().track)?T('decyzje wdrożeniowe'):'',demos:T('następna demonstracja')})[s.id]||s.label;
 // A redraw keeps keyboard focus on the bar's control it was on (a run can end while the participant sits on Next);
 // not while Next itself navigates (pathNav), where the target page decides focus.
 function closePathMap(){const m=$('#pathMap'),b=$('#pathMapBtn');if(m)m.hidden=true;if(b)b.setAttribute('aria-expanded','false')}
@@ -149,7 +150,7 @@ function EXAMPLE_TEAM(){const lab=defaultLab(),all=DOCS.map(d=>d.id).filter(id=>
   lab,dataFolders:DATA_FOLDERS.filter(g=>g.kind==='useful').map(g=>g.id),dataOk:true,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr'),tok:qa('tok')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
 // A fresh copy per entry; its badges are taken silently (nothing is announced in the example).
 function buildExample(){const t=normTeam(EXAMPLE_TEAM());t.badges=earnedBadges(t);badgeOwner=t;return t}
-function enterExample(){if(AIS.run)return guardRun(enterExample);badgeQ=[];hideToast();if(!S.example)exFrom={view:S.view,sub:{...S.sub},siteFrom};S.example=true;exTeam=buildExample();S.sub.lab='rag';go('deliver');announce(T('Podgląd przykładu zespołu. Wasza praca jest bezpieczna.'))}
+function enterExample(){if(AIS.run)return guardRun(enterExample);badgeQ=[];hideToast();if(!S.example)exFrom={view:S.view,sub:{...S.sub},siteFrom};S.example=true;exTeam=buildExample();S.sub.lab='forecast';go('deliver');announce(T('Podgląd przykładu zespołu. Wasza praca jest bezpieczna.'))}
 function exitExample(){if(AIS.run)return guardRun(exitExample);badgeQ=[];hideToast();const f=exFrom||{view:S.view,sub:{...S.sub},siteFrom};S.example=false;exTeam=null;exFrom=null;S.sub=f.sub;go(f.view);siteFrom=f.siteFrom||null;announce(T('Wróciliście do swojej pracy.'))}
 // Takes the path bar's sticky slot while the example is shown.
 function renderExampleBar(){const el=$('#pathBar');el.setAttribute('aria-label',T('Podgląd przykładu'));
@@ -158,6 +159,8 @@ function renderExampleBar(){const el=$('#pathBar');el.setAttribute('aria-label',
 
 // ─── Render: shell ───
 const nm=id=>T(...NAV.find(n=>n[0]===id)[2]);
+// The top menu: Wdrożenie (the product view) exists only for the wizard tracks; a team on another task does not see it.
+const navList=()=>{const k=team().track;return NAV.filter(n=>n[0]!=='golive'||!k||wizTrack(k))};
 function renderSaveWarn(){const w=$('#saveWarn');w.hidden=!saveFailed;if(saveFailed)w.textContent=T('Uwaga: przeglądarka nie zapisuje danych. Pobierzcie plik zespołu, zanim zamkniecie kartę.')}
 function teamLabel(i){const n=S.teams[i]&&S.teams[i].name;return`${T('Zespół')} ${i}${n?' – '+n:''}`}
 function renderTeamOptions(){$('#teamSel').innerHTML=Array.from({length:TEAM_COUNT},(_,k)=>k+1).map(i=>`<option value="${i}" ${i==S.team?'selected':''}>${esc(teamLabel(i))}</option>`).join('')}
@@ -209,7 +212,7 @@ function renderProg(bar=true){if(typeof paintTaskBoxes==='function')paintTaskBox
 function navArrows(){const n=$('#nav'),l=$('#navL'),r=$('#navR');if(!n||!l)return;const over=n.scrollWidth>n.clientWidth+2;l.hidden=!over||n.scrollLeft<=2;r.hidden=!over||n.scrollLeft+n.clientWidth>=n.scrollWidth-2;
  l.setAttribute('aria-label',T('Przewiń menu w lewo','Scroll the menu left'));r.setAttribute('aria-label',T('Przewiń menu w prawo','Scroll the menu right'))}
 function renderShell(){if(typeof helpSync==='function')helpSync();
- $('#nav').innerHTML=NAV.map((n,i)=>`<button type="button" data-v="${n[0]}" class="${S.view===n[0]?'on':''}" ${S.view===n[0]?'aria-current="page"':''} aria-keyshortcuts="${i+1}">${ic(n[1])}${nm(n[0])}</button>`).join('');{const n=$('#nav'),on=$('#nav button.on');if(on&&n.scrollWidth>n.clientWidth){const l=on.offsetLeft-n.offsetLeft;if(l<n.scrollLeft||l+on.offsetWidth>n.scrollLeft+n.clientWidth)n.scrollLeft=Math.max(0,l-40)}requestAnimationFrame(navArrows)}
+ $('#nav').innerHTML=navList().map((n,i)=>`<button type="button" data-v="${n[0]}" class="${S.view===n[0]?'on':''}" ${S.view===n[0]?'aria-current="page"':''} aria-keyshortcuts="${i+1}">${ic(n[1])}${nm(n[0])}</button>`).join('');{const n=$('#nav'),on=$('#nav button.on');if(on&&n.scrollWidth>n.clientWidth){const l=on.offsetLeft-n.offsetLeft;if(l<n.scrollLeft||l+on.offsetWidth>n.scrollLeft+n.clientWidth)n.scrollLeft=Math.max(0,l-40)}requestAnimationFrame(navArrows)}
  $('#skip').textContent=T('Przejdź do treści');$('#lblTeam').textContent=T('Zespół');$('#lblName').innerHTML=T('Nazwa zespołu / projektu')+(S.example?` <span class="edu-chip tone-yellow" id="exChip">${T('przykład')}</span>`:'');
  renderTeamOptions();['#teamSel','#teamExport','#teamImport','#teamReset'].forEach(s=>{const e=$(s);e.disabled=S.example;if(S.example)e.setAttribute('aria-describedby','exLock');else e.removeAttribute('aria-describedby')});const xl=$('#exLock');xl.hidden=!S.example;xl.textContent=S.example?T('W podglądzie przykładu nie można zmienić zespołu ani wczytać lub pobrać pliku zespołu. Wróćcie do swojej pracy przyciskiem na górze.'):'';const tn=$('#teamName');tn.value=team().name;tn.placeholder=T('Np. Zespół Szprot');
  $('#teamExport').innerHTML=ic('download')+T('Pobierzcie plik zespołu');$('#teamImport').innerHTML=ic('upload')+T('Wczytajcie plik zespołu');$('#teamReset').innerHTML=ic('trash-2')+'Reset';$('#teamReset').title=T('Wyczyśćcie pracę zespołu (najpierw pojawi się ostrzeżenie)','Clear the team’s work (a warning comes first)');
@@ -217,6 +220,6 @@ function renderShell(){if(typeof helpSync==='function')helpSync();
  $('#langSeg').setAttribute('aria-label',T('Język'));$$('#langSeg button').forEach(b=>{const on=b.dataset.l===S.lang;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
  renderProg(false);renderSaveWarn();
  const d=document.body.dataset;d.example=String(S.example);d.view=S.view;d.team=S.team;d.lang=S.lang;d.sub=S.view==='demos'||S.view==='lab'||S.view==='rybex'?S.sub[S.view]:'';
- document.documentElement.lang=S.lang;document.title='RAG Lab – Rybex'}
+ document.documentElement.lang=S.lang;document.title='AI Project Lab – Rybex';publishVisionContract()}
 function render(){clearInterval(X.ragTimer);aiAbort();const key=`${S.team}|${S.view}|${S.sub.lab}`,keep=key===X.formKey?['expNote','qi'].map(id=>{const e=$('#'+id);return e?[id,e.value]:null}).filter(Boolean):[];X.formKey=key;if(S.view!=='lab'||!roomOk())roomDispose();renderShell();({home:vHome,brief:vBrief,data:vData,demos:vDemos,lab:vLab,arch:vArch,golive:vGolive,deliver:vDeliver,rybex:vRybex,trainer:vTrainer})[S.view]();keep.forEach(([id,v])=>{const e=$('#'+id);if(e)e.value=v});renderCaseBar();renderPathBar();icons()}
 

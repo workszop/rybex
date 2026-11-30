@@ -28,7 +28,7 @@ const missing = [...used].filter(k => !(k in dict)), unused = Object.keys(dict).
 ok('every T(\'polish\') has an English entry', missing.length === 0, missing.slice(0, 5).join(' | '));
 ok('no unused English entries', unused.length === 0, unused.slice(0, 5).join(' | '));
 ok('no empty English entries', empty.length === 0, JSON.stringify(empty.slice(0, 3)));
-ok('the dictionary is not trivially small', Object.keys(dict).length > 500, String(Object.keys(dict).length));
+ok('the dictionary is not trivially small', Object.keys(dict).length > 1000, String(Object.keys(dict).length));
 
 // ---- runtime: Polish readers never fetch it, English readers do ----
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png' };
@@ -60,7 +60,7 @@ try {
     ok('English reader on reload: the dictionary is fetched before the first render, the page is English', reqs.includes('/i18n/en.js') && (await p.textContent('#nav')).includes('Brief'));
     ok('no page errors (English start)', errs.length === 0, errs.join(' | ')); await ctx.close(); }
   { const c2 = await browser.newContext(), q = await c2.newPage(); await q.goto('http://127.0.0.1:8836' + APP + '&i18n=all#/home'); await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
-    ok('?i18n=all loads the dictionary for everyone', await q.evaluate(() => !!window.I18N_EN && Object.keys(window.I18N_EN).length > 500)); await c2.close(); }
+    ok('?i18n=all loads the dictionary for everyone', await q.evaluate(() => !!window.I18N_EN && Object.keys(window.I18N_EN).length > 1000)); await c2.close(); }
 } finally { await browser.close(); srv.close(); }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

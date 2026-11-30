@@ -4,14 +4,17 @@
 // the class Worker (callModel). It knows how the app works (HELP_GUIDE), sees where the team stands (helpContext) and may
 // read the app's own source from the public GitHub repo when the guide is not enough (HELP_FILES, at most 2 rounds).
 // It guides; it does not give quiz answers, the puzzle order or which files are traps.
-const HELP_REPO='https://raw.githubusercontent.com/workszop/rybex-rag/main/';
+// The knowledge assistant's guide and source come from the RAG Lab repo (the reference of its rework); the other tracks
+// read this app's repo and have a shorter guide of the earlier flow (they are reworked one by one, see WIZ_TRACKS).
+const HELP_REPO_OF=k=>wizTrack(k)?'https://raw.githubusercontent.com/workszop/rybex-rag/main/':'https://raw.githubusercontent.com/workszop/rybex/main/';
 const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/constants.js','js/data.js','js/deliver.js','js/demos.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','worker/README.md','worker/src/index.js'];
+const HELP_FILES_OF=k=>wizTrack(k)?HELP_FILES:[...HELP_FILES.filter(f=>!/rag/.test(f)&&f!=='js/deploy.js'),'js/lab-'+({complaints:'complaints',forecast:'forecast',maint:'maint',vision:'vision'}[k]||'vision')+'.js','rooms/room-'+(k||'vision')+'.js',...(k==='vision'||!k?['js/vision-engine.js']:[])];
 const HELP_MAX_READ=7000,HELP_HISTORY=10;
 const HELP_GUIDE=`APLIKACJA „RAG Lab – Rybex” (warsztat: asystent wiedzy firmowej, RAG). Fikcyjny zakład konserw rybnych Rybex. Zespoły studentów budują asystenta, który odpowiada pracownikom na pytania o procedury, cytując źródła. Działa w przeglądarce, bez instalacji; praca zespołu zapisuje się w tej przeglądarce (localStorage), plik zespołu można pobrać i wczytać (pasek zespołu na górze).
 
 MENU (u góry): Start · Opis projektu · Dane · Proces · Laboratorium · Architektura · Wdrożenie · Wyniki i raport. Pasek ścieżki pod menu pokazuje krok „X z 10” i żółty przycisk z następną czynnością – to najprostsza podpowiedź, co robić dalej. Czerwony „Reset” czyści pracę zespołu (z ostrzeżeniem i możliwością cofnięcia).
 
-ŚCIEŻKA (10 kroków): 1 przydział i strona firmy (nazwa zespołu, komunikat o zwrocie partii na stronie Rybex) · 2 cykl projektu (Proces → Cykl projektu: 6 etapów, przy każdym pytanie wyboru i odpowiedź z dyskusji zespołu, min. 10 znaków) · 3 zadanie i kryterium sukcesu (Opis projektu: wpisać kryterium) · 4 dane zadania (Dane: otworzyć folder dokumentów) · 5 Proces: zakładki Zestaw do oceny, Miary jakości, Tokeny i koszt, Jak działa RAG oraz Ryzyka (co najmniej 4 karty); pytania pod zakładką pojawiają się dopiero po przejściu demonstracji · 6 laboratorium runda 1 · 7 rundy 2–3 i wybór wersji · 8 Architektura (schemat komponentów i 4 decyzje wdrożeniowe) · 9 Wdrożenie i test końcowy · 10 raport (Wyniki i raport: lista kontrolna, eksport).
+ŚCIEŻKA (10 kroków): 1 przydział i strona firmy (nazwa zespołu, komunikat o zwrocie partii na stronie Rybex) · 2 zadanie i kryterium sukcesu (Opis projektu: wybrać zadanie „Asystent wiedzy firmowej” i wpisać kryterium) · 3 cykl projektu (Proces → Cykl projektu: 6 etapów, przy każdym pytanie wyboru i odpowiedź z dyskusji zespołu, min. 10 znaków) · 4 dane zadania (Dane: audyt dysku firmy, zaznaczyć foldery z obowiązującymi dokumentami i sprawdzić wybór) · 5 Proces: zakładki Zestaw do oceny, Miary jakości, Tokeny i koszt, Jak działa RAG oraz Ryzyka (co najmniej 4 karty); pytania pod zakładką pojawiają się dopiero po przejściu demonstracji · 6 laboratorium runda 1 · 7 rundy 2–3 i wybór wersji · 8 Architektura (schemat komponentów i 4 decyzje wdrożeniowe) · 9 Wdrożenie i test końcowy · 10 raport (Wyniki i raport: lista kontrolna, eksport).
 
 LABORATORIUM: kreator w pokoju 3D albo w widoku 2D (przycisk „Widok 2D” / „Pokój 3D”). Stacje 1–5 otwierają się po kolei; zamknięta stacja = poprzednia nieskończona. W panelu stacji: „Dalej” u góry po prawej (aktywny, gdy zadanie stacji jest zrobione; na dole napisane, czego brakuje), „Wstecz” i „Wróć do pokoju” na dole. Stacje:
 1 Zadanie – wpisać kod zajęć od prowadzącego i nacisnąć „Połącz”. Bez kodu nie działają wektory ani model.
@@ -35,24 +38,37 @@ CO MOŻE PÓJŚĆ ŹLE (i co zrobić):
 - Wybór wersji w kroku 5 pusty – zapisać najpierw 3 eksperymenty w stacji 4.
 - Test końcowy zablokowany – zadać co najmniej 3 pytania w czacie Wdrożenia; po uruchomieniu testu ustawień laboratorium nie da się już zmieniać.
 - Strona w złym języku / dziwny stan – przełącznik PL/EN u góry; odświeżenie strony nie kasuje pracy.`;
-const HELP_SYS=()=>`Jesteś „Pomocnikiem warsztatu” w aplikacji RAG Lab – Rybex. Pomagasz studentom, którzy utknęli: wyjaśniasz, jak działa aplikacja, co kliknąć dalej i dlaczego coś nie działa. Odpowiadaj ${S.lang==='en'?'po angielsku':'po polsku'}, krótko (do ~120 słów), konkretnie, zwracając się do zespołu w 2. osobie liczby mnogiej; podawaj nazwy przycisków i zakładek dokładnie tak, jak w aplikacji. Opieraj się na przewodniku poniżej i na stanie zespołu.
+const HELP_GUIDE_OTHER=`APLIKACJA „AI Project Lab – Rybex” (warsztat: projekt AI od zadania do raportu). Fikcyjny zakład konserw rybnych Rybex. Zespół wybiera jedno z pięciu zadań: wizyjna kontrola jakości (zdjęcia puszek, model trenowany w przeglądarce), asystent wiedzy firmowej (RAG), analiza reklamacji (model językowy z poleceniem i przykładami), prognozowanie popytu, przewidywanie awarii maszyn (modele dopasowane w przeglądarce). Praca zespołu zapisuje się w przeglądarce; plik zespołu można pobrać i wczytać.
+
+MENU (u góry): Start · Opis projektu · Dane · Proces · Laboratorium · Architektura · Wyniki i raport. Pasek ścieżki pod menu pokazuje następny krok i żółty przycisk z następną czynnością. Czerwony „Reset” czyści pracę zespołu (najpierw ostrzeżenie, potem można cofnąć).
+
+ŚCIEŻKA: przydział i strona firmy (nazwa zespołu, komunikat o zwrocie partii) · wybór zadania i kryterium sukcesu (Opis projektu) · cykl projektu (Proces → Cykl projektu, pytania pod demonstracją) · dane zadania (Dane: otworzyć plik swojego zadania i przeczytać kartę danych) · Proces (wymagane demonstracje i ich pytania) · laboratorium, runda 1 (zbudować pierwszą wersję i zapisać wynik) · rundy 2–3 i test (co najmniej 3 eksperymenty, każdy zmienia jedną rzecz; potem test końcowy odsłonięty raz i zapisany w dzienniku – prognoza i awarie nie mają osobnego testu, ich wynik już jest na danych, których model nie widział) · ryzyka i wdrożenie (karty ryzyk w Proces → Ryzyka, schemat i cztery decyzje w Architekturze) · raport (Wyniki i raport: lista kontrolna, wnioski, eksport).
+
+LABORATORIUM: długa strona albo pokój 3D z pięcioma stacjami (Zadanie, Dane, Budowa, Eksperyment, Wyniki). Analiza reklamacji i asystent wiedzy potrzebują kodu zajęć od prowadzącego („Połącz”); wizja, prognoza i awarie liczą wszystko w przeglądarce, bez kodu.
+
+CO MOŻE PÓJŚĆ ŹLE:
+- Zapis eksperymentu odrzucony: ten sam wynik już jest w dzienniku albo ustawienia zmieniły się od ostatniego przebiegu – zmienić jedno ustawienie albo uruchomić ponownie; od 2. eksperymentu potrzebny jednozdaniowy wniosek.
+- Przycisk odsłonięcia testu zablokowany – najpierw zapisać eksperyment na zestawie ćwiczeniowym.
+- Model wizji „nieaktualny” po zmianie ustawień – wytrenować go ponownie.
+- Strona w złym języku / dziwny stan – przełącznik PL/EN u góry; odświeżenie strony nie kasuje pracy.`;
+const HELP_SYS=()=>{const k=team().track,w=wizTrack(k);return`Jesteś „Pomocnikiem warsztatu” w aplikacji ${w?'RAG Lab':'AI Project Lab'} – Rybex. Pomagasz studentom, którzy utknęli: wyjaśniasz, jak działa aplikacja, co kliknąć dalej i dlaczego coś nie działa. Odpowiadaj ${S.lang==='en'?'po angielsku':'po polsku'}, krótko (do ~120 słów), konkretnie, zwracając się do zespołu w 2. osobie liczby mnogiej; podawaj nazwy przycisków i zakładek dokładnie tak, jak w aplikacji. Opieraj się na przewodniku poniżej i na stanie zespołu.
 Zasady: nie podawaj odpowiedzi na pytania quizów, kolejności klocków w ćwiczeniu „Jak działa RAG”, poprawnych wpisów w „Zestawie do oceny” ani listy plików-pułapek – zamiast tego naprowadź (gdzie patrzeć, o czym pomyśleć). Nie wymyślaj funkcji, których nie ma w przewodniku ani w kodzie. Jeśli przewodnik nie wystarcza, możesz poprosić o fragment kodu aplikacji z publicznego repozytorium GitHub.
-Zwróć wyłącznie JSON: {"answer": "tekst dla studentów", "read": []}. Żeby przeczytać kod, zwróć {"answer": "", "read": [{"path": "js/deploy.js", "find": "słowo do odszukania"}]} (najwyżej 2 pliki; dozwolone ścieżki: ${HELP_FILES.join(', ')}). Dostaniesz fragmenty i wtedy odpowiesz.
+Zwróć wyłącznie JSON: {"answer": "tekst dla studentów", "read": []}. Żeby przeczytać kod, zwróć {"answer": "", "read": [{"path": "js/deploy.js", "find": "słowo do odszukania"}]} (najwyżej 2 pliki; dozwolone ścieżki: ${HELP_FILES_OF(k).join(', ')}). Dostaniesz fragmenty i wtedy odpowiesz.
 
 PRZEWODNIK:
-${HELP_GUIDE}`;
+${w?HELP_GUIDE:HELP_GUIDE_OTHER}`};
 // Where the team stands, so the helper can answer "what now?" without asking.
 function helpContext(){const t=team(),L=t.lab.rag,ps=pathState(t),step=PATH_STEPS(t).find(s=>s.id===(ps.next||{}).id),n=expOf(t,'rag'),D=isObj(t.deploy)?t.deploy:{};
  return[`Strona: ${S.view}${S.sub[S.view]?'/'+S.sub[S.view]:''}${S.view==='lab'&&X.room&&X.room.handle?` (stacja: ${document.querySelector('.room-root')?.dataset.roomStation||'brak'})`:''}`,
   `Krok ścieżki: ${ps.doneCount} z ${ps.steps.length} zrobione; następny: ${ps.next?`${ps.next.label} – ${step&&step.hint||''}`:'wszystkie zrobione'}`,
   `Nieskończone kroki: ${ps.steps.filter(s=>!s.done).map(s=>s.id).join(', ')||'brak'}`,
   `Kod zajęć: ${AIS.state==='ready'?'połączony':AIS.state}; model: ${(AI_MODELS[S.ai.model]||{}).name||S.ai.model}`,
-  `Laboratorium: dokumentów w bazie ${(L.docs||[]).length}, przeczytanych ${(L.read||[]).length}, fragment ${L.size} słów, k=${L.k}, próg ${L.min}, baza ${typeof ragBuilt==='function'&&ragBuilt(L)?'zbudowana':'niezbudowana'}, eksperymentów zapisanych ${n} z ${MIN_EXPERIMENTS}, wersja do wdrożenia ${L.pick?'wybrana':'niewybrana'}`,
-  `Wdrożenie: pytań w czacie ${D.asked||0}, test końcowy ${D.done?'zapisany':(D.rows||[]).length?'uruchomiony, niezapisany':'nieuruchomiony'}`,
+  wizTrack(t.track)?`Laboratorium: dokumentów w bazie ${(L.docs||[]).length}, przeczytanych ${(L.read||[]).length}, fragment ${L.size} słów, k=${L.k}, próg ${L.min}, baza ${typeof ragBuilt==='function'&&ragBuilt(L)?'zbudowana':'niezbudowana'}, eksperymentów zapisanych ${n} z ${MIN_EXPERIMENTS}, wersja do wdrożenia ${L.pick?'wybrana':'niewybrana'}`:`Laboratorium (${t.track||'zadanie niewybrane'}): eksperymentów zapisanych ${t.track?expOf(t,t.track):0} z ${MIN_EXPERIMENTS}, krok 7: ${t.track?step7(t):'-'}`,
+  ...(wizTrack(t.track)?[`Wdrożenie: pytań w czacie ${D.asked||0}, test końcowy ${D.done?'zapisany':(D.rows||[]).length?'uruchomiony, niezapisany':'nieuruchomiony'}`]:[]),
   `Kryterium sukcesu: ${t.goal.trim()?'wpisane':'brak'}`].join('\n')}
 const HELP_CACHE={};
-async function helpRead(req){const out=[];for(const r of(Array.isArray(req)?req:[]).slice(0,2)){const p=String(r&&r.path||'').replace(/^\/+/,'');if(!HELP_FILES.includes(p)){out.push(`[${p}] – niedozwolona ścieżka`);continue}
-  try{const txt=HELP_CACHE[p]||(HELP_CACHE[p]=await fetch(HELP_REPO+p).then(x=>{if(!x.ok)throw new Error(x.status);return x.text()}));const f=String(r.find||'').trim(),i=f?txt.indexOf(f):-1,s=Math.max(0,i<0?0:i-1500);
+async function helpRead(req){const out=[];for(const r of(Array.isArray(req)?req:[]).slice(0,2)){const p=String(r&&r.path||'').replace(/^\/+/,'');if(!HELP_FILES_OF(team().track).includes(p)){out.push(`[${p}] – niedozwolona ścieżka`);continue}
+  try{const txt=HELP_CACHE[HELP_REPO_OF(team().track)+p]||(HELP_CACHE[HELP_REPO_OF(team().track)+p]=await fetch(HELP_REPO_OF(team().track)+p).then(x=>{if(!x.ok)throw new Error(x.status);return x.text()}));const f=String(r.find||'').trim(),i=f?txt.indexOf(f):-1,s=Math.max(0,i<0?0:i-1500);
    out.push(`[${p}${i<0&&f?` – „${f}” nie znaleziono, początek pliku`:''}]\n${txt.slice(s,s+HELP_MAX_READ)}`)}
   catch(e){out.push(`[${p}] – nie udało się pobrać`)}}
  return out.join('\n\n')}
