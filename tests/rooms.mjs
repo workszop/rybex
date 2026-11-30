@@ -337,6 +337,22 @@ try {
         const ready = await roomReady(p, k);
         ok(`integration.mount ${k}: room in #roomHost`, ready && await p.evaluate(k => document.querySelectorAll('#roomHost .room-root').length === 1 && document.querySelector('#roomHost .room-root').dataset.roomTrack === k && !document.querySelector('#main .room-root'), k));
         if (!ready) continue;
+        // A wizard track (WIZ_TRACKS, the rybex-lab rework) walks the room as a wizard: its own section blocks on the stations,
+        // every panel full window, later stations locked until the earlier ones are done.
+        if (await p.evaluate(k => wizTrack(k), k)) {
+          const panes = { brief: '#aiSlot', data: '#ragSecDocs', method: '#ragSecBuild', experiment: '#ragExpView', results: '#ragPickView' };
+          for (const [s, sel] of Object.entries(panes)) ok(`integration.wizard ${k}: the ${s} station holds ${sel}`, await inSlot(p, s, sel));
+          const d = await dupIds(p);
+          ok(`integration.wizard ${k}: no duplicate ids`, d.length === 0, d.join());
+          ok(`integration.wizard ${k}: lab sections left #main`, await p.evaluate(() => !document.querySelector('#main #labProto') && !document.querySelector('#main #labJump')));
+          await openSt(p, 'brief'); await settle(p);
+          ok(`integration.wizard ${k}: the brief station opens with content`, await station(p) === 'brief' && await p.evaluate(() => { const sl = document.querySelector('#roomHost .room-slot[data-station="brief"]'); return !sl.hidden && sl.getBoundingClientRect().height > 40; }));
+          await openSt(p, 'data'); await p.waitForTimeout(300);
+          ok(`integration.wizard ${k}: a fresh team cannot skip ahead (data locked until the class code is connected)`, await station(p) === 'brief' && await p.evaluate(() => document.querySelector('#roomHost .room-toolbar [data-station="data"]').getAttribute('aria-disabled') === 'true'));
+          await p.screenshot({ path: path.join(SHOTS, `app-${k}-wizard.png`) });
+          await p.evaluate(() => X.room.handle.close());
+          continue;
+        }
         ok(`integration.panels ${k}: brief holds #pickTrack`, await inSlot(p, 'brief', '#pickTrack'));
         ok(`integration.panels ${k}: brief holds the five lab steps`, await inSlot(p, 'brief', '#labSteps li[data-step=task]') && await p.evaluate(() => document.querySelectorAll('#roomHost #labSteps li').length === 5));
         ok(`integration.panels ${k}: the build station holds the build card and no choice to make`, await inSlot(p, 'method', '#labBuild li') && !(await inSlot(p, 'method', ':is(input, textarea, select)')));
@@ -380,8 +396,9 @@ try {
       const fk = await p.evaluate(() => { const t = document.activeElement; return { btn: !!t.closest('#roomHost .room-toolbar'), shadow: getComputedStyle(t).boxShadow }; });
       ok('integration.focus keyboard focus on a toolbar button shows the ring', fk.btn && fk.shadow !== 'none', JSON.stringify(fk));
       // Seen-progress: the data step counts only when the data station opens.
-      await seedTeam(p, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'rag'); t.seen.data = false; });
-      await p.evaluate(() => go('lab', 'rag')); await roomReady(p, 'rag');
+      // (a track with the free room: the wizard's data station is locked until the class code is connected)
+      await seedTeam(p, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'forecast'); t.seen.data = false; });
+      await p.evaluate(() => go('lab', 'forecast')); await roomReady(p, 'forecast');
       ok('integration.seen data not counted before the data station opens', await p.evaluate(() => team().seen.data === false));
       await openSt(p, 'data');
       ok('integration.seen data counted once the data station opens', await p.evaluate(() => team().seen.data === true));
@@ -589,7 +606,8 @@ try {
       // integration.chrome: in the room the team bar, the page title and the footer are out of the way; the page view has them back.
       {
         const c = await app('#/lab/vision'); await roomReady(c, 'vision');
-        const vis = () => c.evaluate(() => { const shown = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 2; }; const h = document.querySelector('#roomHost').getBoundingClientRect(); return { team: shown('#teamBar'), title: shown('#main .app-title'), foot: document.querySelector('#foot').textContent.trim(), footShown: shown('#foot'), tabs: shown('#trackTabs'), path: shown('#pathBar'), nav: shown('#nav'), fits: h.bottom <= innerHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1 }; });
+        const vis = () => c.evaluate(() => { const shown = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 2; }; const h = document.querySelector('#roomHost').getBoundingClientRect(); return { team: shown('#teamBar'), title: shown('#main .app-title'), foot: document.querySelector('#foot').textContent.trim(), footShown: shown('#foot'), tabs: shown('#trackTabs'), path: shown('#pathBar'), nav: shown('#nav'), fits: (hd => h.bottom <= innerHeight + hd + 1 && document.documentElement.scrollHeight <= innerHeight + hd + 1)(getComputedStyle(document.querySelector('.edu-header')).position === 'static' ? document.querySelector('.edu-header').offsetHeight : 0) }; });
+        // The app header scrolls away with the page (rybex-lab chrome): the room fits the window once it has.
         const c1 = await vis();
         ok('integration.chrome room: no team bar, title or footer; menu, path bar and task tabs stay; the room fits the window', !c1.team && !c1.title && !c1.footShown && c1.foot === '' && c1.tabs && c1.path && c1.nav && c1.fits, JSON.stringify(c1));
         await c.click('#roomHost [data-room-2d]'); await c.waitForSelector('#roomOn');
