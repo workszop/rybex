@@ -67,7 +67,7 @@ function pdSplit(){pdCss();const k=team().track,P=pdSt();
    <p class="row" style="gap:10px;margin:0"><button type="button" class="btn-ghost btn-sm" id="pdShuf"${P.fr==='rand'?'':' hidden'}>${ic('shuffle')}${T('Losujcie ponownie','Draw again')}</button></p>
    <div class="pd-strip" id="pdStrip" aria-hidden="true"></div><p class="edu-small"><span class="pd-key"></span>${T('historia (z niej liczy metoda)','history (the method learns from it)')} &nbsp; <span class="pd-key t"></span>${T('test (ukryty przed metodą)','test (hidden from the method)')}</p>
    <div id="pdSplitOut" class="mt"></div>`,{tone:'blue'});
-  const draw=()=>{const y=pdSeries(STORY().product),N=36,h=P.fh;let test;
+  const draw=u=>{const y=pdSeries(STORY().product),N=36,h=P.fh;let test;
    if(P.fr==='last')test=Array.from({length:h},(_,i)=>N-h+i);else{const r=rng(100+P.fseed),ix=[...Array(N).keys()];for(let i=N-1;i>0;i--){const j=Math.floor(r()*(i+1));[ix[i],ix[j]]=[ix[j],ix[i]]}test=ix.slice(0,h).sort((a,b)=>a-b)}
    const hist=N-h,yrs=Math.floor(hist/12),m=pdMape(y,test,6,P.fr==='last'),fair=pdMape(y,Array.from({length:h},(_,i)=>N-h+i),6,true),after=test.filter(i=>i<Math.max(...y.map((_,j)=>test.includes(j)?-1:j))).length;
    $('#pdHV').textContent=h;$('#pdH').setAttribute('aria-valuetext',T(`${h} miesięcy w teście`,`${h} months in the test`));
@@ -79,13 +79,13 @@ function pdSplit(){pdCss();const k=team().track,P=pdSt();
     :h>8?['yellow',T('Dużo testu kosztem historii','A lot of test at the cost of history'),T(`Test ma ${h} miesięcy, historia ${hist}. Wynik testu jest pewniejszy, ale najstarsze miesiące testu są daleko od końca historii, a sezon liczycie z niewielu lat. Sprawdźcie, czy 4–8 miesięcy nie wystarczy.`,`The test has ${h} months, the history ${hist}. The test result is more certain, but the oldest test months are far from the end of the history and the season comes from few years. Check whether 4–8 months are enough.`)]
     :h<4?['yellow',T('Wynik mało dokładny','Imprecise result'),T(`${h} miesiące w teście: jeden miesiąc to ${step}% wyniku. Da się porównać ustawienia, ale małe różnice mogą być przypadkiem.`,`${h} months in the test: one month is ${step}% of the result. You can compare settings, but small differences may be chance.`)]
     :['green',T('Rozsądny podział','A sensible split'),T(`Test to ${h} ostatnich miesięcy, historia ${hist} (${yrs} ${plural(yrs,['pełny rok','pełne lata','pełnych lat'],['full year','full years'])}). Metoda liczy tylko z przeszłości, test jest uczciwy, a sezon da się oszacować. Błąd na teście: ${num(m.e,1)}%.`,`The test is the last ${h} months, the history ${hist} (${yrs} ${plural(yrs,['pełny rok','pełne lata','pełnych lat'],['full year','full years'])}). The method uses only the past, the test is honest, and the season can be estimated. Test error: ${num(m.e,1)}%.`)];
-   if(v[0]==='green')pdSeen('pd.split.green');
+   if(u&&v[0]==='green')pdSeen('pd.split.green');
    const o=$('#pdSplitOut');o.dataset.verdict=v[0];o.dataset.test=h;o.dataset.mape=m.e.toFixed(2);
    o.innerHTML=statGrid([[`${hist}/${h}`,T('miesiące: historia / test','months: history / test'),'ink'],[String(yrs),T('pełne lata w historii (sezon wymaga co najmniej 2)','full years in the history (the season needs at least 2)'),yrs>=2?'blue':'red'],[`${num(m.e,1)}%`,T('błąd prognozy na teście (MAPE)','forecast error on the test (MAPE)'),P.fr==='rand'?'red':'blue'],[`${step}%`,T('tyle wyniku waży jeden miesiąc testu','how much of the result one test month weighs'),h<3?'red':'ink']])+pdVerdict(v,'pdSplitV')};
   draw();
-  $('#pdH').oninput=e=>{P.fh=+e.target.value;draw();markDemo('split')};
-  $$('[name="pdHow"]').forEach(r=>r.onchange=()=>{P.fr=r.value;$('#pdShuf').hidden=P.fr!=='rand';draw();markDemo('split')});
-  $('#pdShuf').onclick=()=>{P.fseed++;draw();markDemo('split')};icons($('#demo'));return}
+  $('#pdH').oninput=e=>{P.fh=+e.target.value;draw(1);markDemo('split')};
+  $$('[name="pdHow"]').forEach(r=>r.onchange=()=>{P.fr=r.value;$('#pdShuf').hidden=P.fr!=='rand';draw(1);markDemo('split')});
+  $('#pdShuf').onclick=()=>{P.fseed++;draw(1);markDemo('split')};icons($('#demo'));return}
  // maint: a split minute of the 600-minute log, by time or random minutes
  if(P.mm==null)Object.assign(P,{mm:300,mr:'time',mseed:1});
  $('#demo').innerHTML=card('split',T('Podział danych: minuty do nauki i do testu','Data split: minutes to learn from and to test on'),`<p style="margin-top:0">${glh(T('Zapis czujników z 600 minut pracy zamykarki i autoklawu; serwis opisał w nim 6 awarii (czerwona ramka, każda trwa 14 minut). Model uczy się na jednej części, a sprawdzacie go na drugiej. Liczy się, ile awarii trafia do każdej części i czy ta sama awaria nie jest w obu.','The sensor log of 600 minutes of the seamer and the retort; the service team marked 6 breakdowns in it (red frame, each lasts 14 minutes). The model learns on one part and you check it on the other. What matters is how many breakdowns land in each part and that the same breakdown is not in both.'))}</p>
@@ -93,7 +93,7 @@ function pdSplit(){pdCss();const k=team().track,P=pdSt();
   <p class="row" style="gap:10px;margin:0"><button type="button" class="btn-ghost btn-sm" id="pdShuf"${P.mr==='rand'?'':' hidden'}>${ic('shuffle')}${T('Losujcie ponownie','Draw again')}</button></p>
   <div class="pd-strip" id="pdStrip" aria-hidden="true"></div><p class="edu-small"><span class="pd-key"></span>${T('nauka (10 minut w kratce)','learning (10 minutes a cell)')} &nbsp; <span class="pd-key t"></span>${T('test','test')} &nbsp; <span class="pd-key bad"></span>${T('awaria','breakdown')}</p>
   <div id="pdSplitOut" class="mt"></div>`,{tone:'blue'});
- const drawM=()=>{const m=P.mm,E=pdEvents(),isTest=new Array(600).fill(false);
+ const drawM=u=>{const m=P.mm,E=pdEvents(),isTest=new Array(600).fill(false);
   if(P.mr==='time')for(let i=m;i<600;i++)isTest[i]=true;else{const r=rng(200+P.mseed),share=(600-m)/600;for(let i=0;i<600;i++)isTest[i]=r()<share}
   const part=e=>{let a=0,b=0;for(let i=e.s;i<e.e;i++)isTest[i]?b++:a++;return a&&b?'both':b?'test':'train'};
   const P2=E.map(part),tr=P2.filter(x=>x==='train').length,te=P2.filter(x=>x==='test').length,both=P2.filter(x=>x==='both').length,nTest=isTest.filter(Boolean).length;
@@ -105,38 +105,38 @@ function pdSplit(){pdCss();const k=team().track,P=pdSt();
    :both?['yellow',T('Awaria przecięta na pół','A breakdown cut in half'),T('Podział wypada w środku awarii: jej początek jest w nauce, a koniec w teście. Przesuńcie minutę podziału tak, żeby żadna awaria nie była w obu częściach.','The split falls inside a breakdown: its start is in learning and its end in the test. Move the split minute so that no breakdown is in both parts.')]
    :te<2||tr<2?['yellow',T('Za mało awarii po jednej stronie','Too few breakdowns on one side'),te<2?T(`W teście jest ${te} awaria: wykrywanie wyjdzie 0% albo 100% – zależy od jednego zdarzenia.`,`The test holds ${te} breakdown: detection comes out at 0% or 100% – it depends on one event.`):T(`W nauce jest ${tr} awaria: model zobaczy tylko jeden rodzaj awarii, a w teście są inne maszyny.`,`Learning holds ${tr} breakdown: the model sees only one kind of breakdown, while the test holds other machines.`)]
    :['green',T('Rozsądny podział','A sensible split'),T(`Według czasu: ${tr} awarie w nauce, ${te} w teście i żadna nie jest przecięta. Test sprawdza awarie, których model wcześniej nie widział.`,`By time: ${tr} breakdowns in learning, ${te} in the test and none is cut. The test checks breakdowns the model has not seen before.`)];
-  if(v[0]==='green')pdSeen('pd.split.green');
+  if(u&&v[0]==='green')pdSeen('pd.split.green');
   const o=$('#pdSplitOut');o.dataset.verdict=v[0];o.dataset.train=tr;o.dataset.test=te;
   o.innerHTML=statGrid([[`${600-nTest}/${nTest}`,T('minuty: nauka / test','minutes: learning / test'),'ink'],[`${tr}/${te}`,T('całe awarie: nauka / test','whole breakdowns: learning / test'),tr&&te?'blue':'red'],[String(both),T('awarie w obu częściach naraz','breakdowns in both parts at once'),both?'red':'green']],'grid3')+pdVerdict(v,'pdSplitV')};
  drawM();
- $('#pdH').oninput=e=>{P.mm=+e.target.value;drawM();markDemo('split')};
- $$('[name="pdHow"]').forEach(r=>r.onchange=()=>{P.mr=r.value;$('#pdShuf').hidden=P.mr!=='rand';drawM();markDemo('split')});
- $('#pdShuf').onclick=()=>{P.mseed++;drawM();markDemo('split')};icons($('#demo'))}
+ $('#pdH').oninput=e=>{P.mm=+e.target.value;drawM(1);markDemo('split')};
+ $$('[name="pdHow"]').forEach(r=>r.onchange=()=>{P.mr=r.value;$('#pdShuf').hidden=P.mr!=='rand';drawM(1);markDemo('split')});
+ $('#pdShuf').onclick=()=>{P.mseed++;drawM(1);markDemo('split')};icons($('#demo'))}
 
 // ─── Miary: forecast window length (U-shaped error), alarm threshold (false alarms vs misses and delay) ───
 function pdMetr(){pdCss();const k=team().track,P=pdSt();
  if(k==='forecast'){if(P.w==null)Object.assign(P,{w:12,p:STORY().product});
   $('#demo').innerHTML=card('gauge',T('Długość okna historii a błąd prognozy','History window length and the forecast error'),`<p style="margin-top:0">${glh(T('Prognoza na 6 ukrytych miesięcy (2026-05 – 2026-10) liczona z historii do 2026-04: średnia z ostatnich miesięcy okna (z usuniętym sezonem) razy sezon prognozowanego miesiąca. Błąd to MAPE: średni błąd w procentach sprzedaży. Krótkie okno goni przypadkowe wahania, długie spóźnia się za wzrostem sprzedaży.','A forecast of the 6 hidden months (2026-05 – 2026-10) made from the history up to 2026-04: the mean of the window’s last months (season removed) times the season of the forecast month. The error is MAPE: the mean error as a percentage of sales. A short window chases random swings, a long one lags behind the sales growth.'))}</p>
    ${pdRadio('pdP',PRODUCTS.map((p,i)=>[String(i),S.lang==='pl'?p[0]:p[1]]),String(P.p))}${slider('pdM',T('Okno historii, miesiące','History window, months'),1,24,1,P.w,P.w)}<div id="pdMetrOut" class="mt"></div>`,{tone:'blue'});
-  const draw=()=>{const y=pdSeries(P.p),test=[30,31,32,33,34,35],W=Array.from({length:24},(_,i)=>i+1),E=W.map(w=>pdMape(y,test,w,true).e),best=Math.min(...E),wb=W[E.indexOf(best)],cur=pdMape(y,test,P.w,true),e=cur.e,miss=test.reduce((a,i,n)=>a+Math.abs(cur.f[n]-y[i]),0)/6;
+  const draw=u=>{const y=pdSeries(P.p),test=[30,31,32,33,34,35],W=Array.from({length:24},(_,i)=>i+1),E=W.map(w=>pdMape(y,test,w,true).e),best=Math.min(...E),wb=W[E.indexOf(best)],cur=pdMape(y,test,P.w,true),e=cur.e,miss=test.reduce((a,i,n)=>a+Math.abs(cur.f[n]-y[i]),0)/6;
    $('#pdMV').textContent=P.w;$('#pdM').setAttribute('aria-valuetext',T(`${P.w} miesięcy`,`${P.w} months`));
    const yMax=Math.max(...y)*1.1,xl=[[0,'2023-11'],[12,'2024-11'],[24,'2025-11'],[35,'2026-10']];
    const v=e<=best+.4?['green',T('Dobre okno','A good window'),T(`Okno ${P.w} mies.: błąd ${num(e,1)}% to (prawie) najmniej, ile ta metoda daje dla tego produktu. Krótsze okno łapie szum pojedynczych miesięcy, dłuższe – dawne, niższe poziomy sprzedaży.`,`A ${P.w}-month window: an error of ${num(e,1)}% is (almost) the least this method gives for this product. A shorter window picks up the noise of single months, a longer one the old, lower sales levels.`)]
     :P.w<wb?[e>best+1.5?'red':'yellow',T('Za krótkie okno','Too short a window'),T(`Średnia z ${P.w} ${plural(P.w,['miesiąca','miesięcy','miesięcy'],['month','months'])} zależy od przypadkowych wahań – jeden słabszy miesiąc ciągnie całą prognozę w dół. Błąd ${num(e,1)}%, o ${num(e-best,1)} p.p. więcej niż w najlepszym oknie.`,`A mean of ${P.w} ${plural(P.w,['miesiąca','miesięcy','miesięcy'],['month','months'])} depends on random swings – one weaker month pulls the whole forecast down. Error ${num(e,1)}%, ${num(e-best,1)} pp more than the best window.`)]
     :[e>best+1.5?'red':'yellow',T('Za długie okno','Too long a window'),T(`Okno sięga ${P.w} miesięcy wstecz, do czasu, gdy sprzedaż była niższa: prognoza spóźnia się za wzrostem. Błąd ${num(e,1)}%, o ${num(e-best,1)} p.p. więcej niż w najlepszym oknie.`,`The window reaches ${P.w} months back, to when sales were lower: the forecast lags behind the growth. Error ${num(e,1)}%, ${num(e-best,1)} pp more than the best window.`)];
-   if(v[0]==='green')pdSeen('pd.metr.green');
+   if(u&&v[0]==='green')pdSeen('pd.metr.green');
    const o=$('#pdMetrOut');o.dataset.verdict=v[0];o.dataset.mape=e.toFixed(2);o.dataset.best=wb;
    o.innerHTML=`<div class="grid2"><div>${chart([{pts:y.slice(0,30).map((v,i)=>[i,v]),c:INK,w:2},{pts:y.slice(29).map((v,i)=>[i+29,v]),c:GREEN,w:2},{pts:[[29,y[29]],...test.map((i,n)=>[i,cur.f[n]])],c:BLUE,w:2.4,d:'6 3'}],{x0:0,x1:35,y0:0,y1:yMax,vlines:[29.5],bands:[[29.5-P.w,29.5,'rgba(23,122,168,.10)']],xlab:xl,label:T('Sprzedaż i prognoza ukrytych miesięcy','Sales and the forecast of the hidden months'),w:360,h:210})}
      ${legend([[INK,T('historia','history')],[GREEN,T('ukryte miesiące (prawdziwa sprzedaż)','hidden months (real sales)')],[BLUE,T('prognoza','forecast'),'6 3']])}<p class="hint" style="margin:4px 0 0">${T('Sprzedaż, tys. szt.; niebieskie tło = okno historii.','Sales, thousand units; blue background = the history window.')}</p></div>
      <div>${chart([{pts:W.map((w,i)=>[w,E[i]]),c:RED,w:2.4}],{x0:1,x1:24,y0:0,y1:Math.ceil(Math.max(...E)+1),vlines:[P.w],xlab:[[1,'1'],[6,'6'],[12,'12'],[18,'18'],[24,'24']],label:T('Błąd prognozy w zależności od okna historii','Forecast error by the history window'),w:360,h:210})}<p class="hint" style="margin:4px 0 0">${T('MAPE na 6 ukrytych miesiącach, %; oś pozioma: okno historii w miesiącach.','MAPE on the 6 hidden months, %; horizontal axis: the history window in months.')}</p></div></div>
     ${statGrid([[`${num(e,1)}%`,T(`błąd prognozy (MAPE) przy oknie ${P.w} mies.`,`forecast error (MAPE) at a ${P.w}-month window`),v[0]],[num(miss,1),T('tys. szt. średnio mija się prognoza w miesiącu','thousand units the forecast misses by a month on average'),'ink'],[`${num(e-best,1)} p.p.`,T('tyle tracicie do najlepszego okna','how far you are from the best window'),e<=best+.4?'green':'yellow']],'grid3')}${pdVerdict(v,'pdMetrV')}`};
   draw();
-  $('#pdM').oninput=e=>{P.w=+e.target.value;draw();markDemo('metr')};
-  $$('[name="pdP"]').forEach(r=>r.onchange=()=>{P.p=+r.value;draw();markDemo('metr')});icons($('#demo'));return}
+  $('#pdM').oninput=e=>{P.w=+e.target.value;draw(1);markDemo('metr')};
+  $$('[name="pdP"]').forEach(r=>r.onchange=()=>{P.p=+r.value;draw(1);markDemo('metr')});icons($('#demo'));return}
  if(P.th==null)P.th=8;
  $('#demo').innerHTML=card('gauge',T('Próg alarmu: fałszywe alarmy, przegapione awarie, opóźnienie','Alarm threshold: false alarms, missed breakdowns, delay'),`<p style="margin-top:0">${glh(T('Norma maszyny pochodzi z minut 0–299 (bez awarii). W każdej minucie testu (300–599) liczymy, jak daleko odczyt odbiega od normy – w wielokrotnościach zwykłego wahania danego czujnika (bierzemy czujnik, który odbiega najbardziej). Powyżej progu włącza się alarm. W teście są 3 awarie.','The machine’s norm comes from minutes 0–299 (without breakdowns). In each test minute (300–599) we compute how far the reading is from the norm – in multiples of that sensor’s usual swing (we take the sensor that deviates most). Above the threshold the alarm goes on. The test holds 3 breakdowns.'))}</p>
   ${slider('pdM',T('Próg alarmu, wielokrotność zwykłego wahania','Alarm threshold, multiple of the usual swing'),1,12,.5,P.th,num(P.th,1))}<div id="pdMetrOut" class="mt"></div>`,{tone:'blue'});
- const drawT=()=>{const sc=pdScore(),a=pdAlarm(P.th),TH=Array.from({length:23},(_,i)=>1+i*.5),A=TH.map(pdAlarm),ev=pdEvents().filter(e=>e.s>=300);
+ const drawT=u=>{const sc=pdScore(),a=pdAlarm(P.th),TH=Array.from({length:23},(_,i)=>1+i*.5),A=TH.map(pdAlarm),ev=pdEvents().filter(e=>e.s>=300);
   $('#pdMV').textContent=num(P.th,1);$('#pdM').setAttribute('aria-valuetext',num(P.th,1));
   const shift=Math.round(a.fa*480/300);
   const v=a.miss?['red',T('Przegapiona awaria','A missed breakdown'),T(`Przy progu ${num(P.th,1)} ${a.miss===1?'jedna awaria przechodzi':a.miss+' awarie przechodzą'} bez alarmu – maszyna staje bez ostrzeżenia. Obniżcie próg.`,`At a threshold of ${num(P.th,1)} ${a.miss===1?'one breakdown passes':a.miss+' breakdowns pass'} without an alarm – the machine stops with no warning. Lower the threshold.`)]
@@ -144,7 +144,7 @@ function pdMetr(){pdCss();const k=team().track,P=pdSt();
    :a.fa>3?['yellow',T('Sporo fałszywych alarmów','Quite a few false alarms'),T(`Wszystkie awarie wykryte, ale ${a.fa} minut fałszywych alarmów (ok. ${shift} na zmianę). Zobaczcie, czy nieco wyższy próg nie usunie ich bez spóźniania alarmu.`,`Every breakdown caught, but ${a.fa} false-alarm minutes (about ${shift} a shift). See whether a slightly higher threshold removes them without delaying the alarm.`)]
    :a.avg>5?['yellow',T('Alarm spóźniony','A late alarm'),T(`Fałszywych alarmów prawie nie ma, ale alarm przychodzi średnio ${num(a.avg,1)} min po początku awarii – przy awarii trwającej 14 minut mechanik ma mało czasu. Obniżcie próg.`,`There are hardly any false alarms, but the alarm comes on average ${num(a.avg,1)} min after the breakdown starts – with a breakdown lasting 14 minutes the mechanic has little time. Lower the threshold.`)]
    :['green',T('Dobry kompromis','A good trade-off'),T(`Wszystkie 3 awarie wykryte średnio ${num(a.avg,1)} min po początku, a fałszywych alarmów ${a.fa} ${plural(a.fa,['minuta','minuty','minut'],['minute','minutes'])} w teście. Niższy próg doda fałszywych alarmów, wyższy spóźni alarm.`,`All 3 breakdowns caught on average ${num(a.avg,1)} min after they start, with ${a.fa} false-alarm ${plural(a.fa,['minuta','minuty','minut'],['minute','minutes'])} in the test. A lower threshold adds false alarms, a higher one delays the alarm.`)];
-  if(v[0]==='green')pdSeen('pd.metr.green');
+  if(u&&v[0]==='green')pdSeen('pd.metr.green');
   const o=$('#pdMetrOut');o.dataset.verdict=v[0];o.dataset.fa=a.fa;o.dataset.miss=a.miss;
   o.innerHTML=`${chart([{pts:sc.slice(300).map((s,i)=>[300+i,s]),c:INK,w:1.4}],{x0:300,x1:599,y0:0,y1:14,hline:P.th,bands:ev.map(e=>[e.s,e.e,'rgba(201,40,35,.14)']),xlab:[[300,'300'],[400,'400'],[500,'500'],[599,'599']],label:T('Odchylenie od normy w minutach testu z progiem alarmu','Deviation from the norm in the test minutes with the alarm threshold'),h:200})}
    ${legend([[INK,T('odchylenie od normy (minuta po minucie)','deviation from the norm (minute by minute)')],[RED,T('próg alarmu','alarm threshold'),'5 3']])}<p class="hint" style="margin:4px 0 0">${T('Czerwone tło = awaria opisana przez serwis.','Red background = a breakdown marked by the service team.')}</p>
@@ -152,7 +152,7 @@ function pdMetr(){pdCss();const k=team().track,P=pdSt();
     <div>${chart([{pts:TH.map((x,i)=>[x,isFinite(A[i].avg)?A[i].avg:14]),c:BLUE,w:2.4}],{x0:1,x1:12,y0:0,y1:14,vlines:[P.th],dots:TH.map((x,i)=>A[i].miss?[x,13.5,RED,T(`przegapione: ${A[i].miss}`,`missed: ${A[i].miss}`)]:null).filter(Boolean),xlab:[[1,'1'],[4,'4'],[8,'8'],[12,'12']],label:T('Średnie opóźnienie alarmu w zależności od progu','Mean alarm delay by the threshold'),w:360,h:180})}<p class="hint" style="margin:4px 0 0">${T('Średnie opóźnienie alarmu, min; czerwone kropki u góry = przegapiona awaria.','Mean alarm delay, min; red dots at the top = a missed breakdown.')}</p></div></div>
    ${statGrid([[String(a.fa),T('minut fałszywego alarmu w 300 minutach testu','false-alarm minutes in the 300 test minutes'),a.fa>10?'red':a.fa>3?'yellow':'green'],[`${3-a.miss}/3`,T('awarie wykryte','breakdowns caught'),a.miss?'red':'green'],[isFinite(a.avg)?`${num(a.avg,1)} min`:'–',T('średnie opóźnienie alarmu','mean alarm delay'),!isFinite(a.avg)||a.avg>5?'yellow':'green']],'grid3')}
    <p class="hint">${a.ev.map(e=>T(`Minuta ${e.s}, ${pdMachine(e.k)}: ${e.d<0?'bez alarmu':'alarm po '+e.d+' min'}`,`Minute ${e.s}, ${pdMachine(e.k)}: ${e.d<0?'no alarm':'alarm after '+e.d+' min'}`)).join(' · ')}</p>${pdVerdict(v,'pdMetrV')}`};
- drawT();$('#pdM').oninput=e=>{P.th=+e.target.value;drawT();markDemo('metr')};icons($('#demo'))}
+ drawT();$('#pdM').oninput=e=>{P.th=+e.target.value;drawT(1);markDemo('metr')};icons($('#demo'))}
 
 // ─── Koszt: forecast refits per month, readings × machines ───
 const PD_REFITS=[1,2,4,8,15,30],PD_RATES=[1,2,6,12,60,600];
