@@ -47,15 +47,18 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=p
  return t}
 function demoSeed(){const p=new URLSearchParams(location.search),dk=typeof pdTrack==='function'&&pdTrack(p.get('demo'))?p.get('demo'):'',force=p.get('demo')==='1'||!!dk,nm=dk?PD_DEMO_NAME(dk):DEMO_NAME;if(location.protocol!=='file:'&&!force)return;
  const slots=Array.from({length:TEAM_COUNT},(_,i)=>i+1),has=k=>Object.hasOwn(S.teams,k),pristine=k=>{if(!has(k))return true;const t=S.teams[k];return!t.name.trim()&&!t.log.length&&!t.onboardedAt&&!t.goal.trim()},
+  // save() stores only the open team: the demo teams seeded into other slots are written here, so a later ?demo=forecast
+  // (or a reload) finds those slots taken instead of empty.
+  saveAll=()=>{save();try{const cur=readStore()||{};cur.teams={...(cur.teams||{})};for(const k of slots)if(!pristine(k))cur.teams[k]=S.teams[k];localStorage.setItem(STORE_KEY,JSON.stringify(cur))}catch(e){}},
   mine=slots.find(k=>has(k)&&S.teams[k].name===nm);
  // ?demo=1 (and file://): the complaints demo team (js/cm-deploy.js) goes into the next empty slot the same way; the page stays on the RAG one.
  // ?demo=forecast / ?demo=maint seed only the demo team of that track.
  const cmMine=dk?null:slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_CM),cmSlot=dk?null:cmMine||(!cmMine||force?slots.find(k=>pristine(k)&&k!==(mine||slots.find(pristine))):null);
  if(typeof DEMO_TEAM_CM==='function'&&cmSlot&&(force||!cmMine)){const c=normTeam(DEMO_TEAM_CM());c.badges=earnedBadges(c);S.teams[cmSlot]=c}
- if(mine&&!force){save();return}const slot=mine||slots.find(pristine);if(!slot)return;
+ if(mine&&!force){saveAll();return}const slot=mine||slots.find(pristine);if(!slot)return;
  const t=normTeam(dk?PD_DEMO_TEAM(dk):DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;
  // The vision demo team (js/vision-pages.js) goes into the next empty slot, found by its own name on ?demo=1.
  if(!dk){const mv=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_VIS),sv=mv||slots.find(k=>k!==slot&&pristine(k));if(sv&&typeof DEMO_TEAM_VIS==='function'){const v=normTeam(DEMO_TEAM_VIS());v.badges=earnedBadges(v);S.teams[sv]=v}}
- save();
+ saveAll();
  // ?demo=1 (and ?demo=forecast / ?demo=maint) works once: without the parameter a reload keeps what the presenter changed.
  if(force){p.delete('demo');history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:'')+location.hash)}}
