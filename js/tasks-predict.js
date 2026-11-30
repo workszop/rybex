@@ -155,7 +155,7 @@ function PD_EXAMPLE_TEAM(k){if(!pdTrack(k))return null;const fc=k==='forecast',r
   quizzes:{split:qa('split'),metr:qa('metr'),tok:qa('tok')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
 // The demo teams for presenting (js/demo-seed.js, ?demo=forecast and ?demo=maint): every step filled. The final test rows are
 // those the picked model gives on the hidden months / minutes 300–599 (the same model trains again when a page needs it).
-const PD_DEMO_NAME=k=>k==='forecast'?'Zespół Makrela (prezentacja)':'Zespół Śledź (prezentacja)';
+const PD_DEMO_NAME=k=>k==='forecast'?'Zespół Tuńczyk (prezentacja)':'Zespół Śledź (prezentacja)';
 // Rows and result of the final test of the picked version, as the real model gives them (run once in the browser on this data).
 const PD_DEMO_TEST={get forecast(){return{meets:'yes',
   rows:[[30,139.64,144,-4.36,-.0303,'ok'],[31,139.08,135,4.08,.0302,'ok'],[32,156.53,171,-14.47,-.0846,'season'],[33,142.32,160,-17.68,-.1105,'far'],[34,141.42,149,-7.58,-.0509,'noise'],[35,150.42,154,-3.58,-.0232,'ok']].map(([i,fc,act,err,pe,why])=>({i,fc,act,err,pe,why})),

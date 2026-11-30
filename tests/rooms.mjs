@@ -400,8 +400,8 @@ try {
         await p.evaluate(() => X.room.handle.close());
       }
       // integration.focus: a programmatic open focuses the title quietly (no ring); toolbar buttons keep the ring for the keyboard.
-      // (On a room whose stations are all open: the wizard rooms lock the later stations for a fresh team.)
-      await p.evaluate(() => go('lab', 'complaints')); await roomReady(p, 'complaints');
+      // (On a room whose stations are all open: a finished team, the complaints demo team; the wizard rooms lock the later stations for a fresh team.)
+      await seedTeam(p, () => { S.teams[S.team] = normTeam(DEMO_TEAM_CM()); }); await p.evaluate(() => go('lab', 'complaints')); await roomReady(p, 'complaints');
       await openSt(p, 'method');
       const fo = await p.evaluate(() => { const t = document.activeElement, cs = getComputedStyle(t); return { title: t.classList.contains('room-panel-title'), shadow: cs.boxShadow, outline: cs.outlineStyle, deco: cs.textDecorationLine }; });
       ok('integration.focus title focused without the heavy ring', fo.title && fo.shadow === 'none' && fo.outline === 'none' && /underline/.test(fo.deco), JSON.stringify(fo));
@@ -409,13 +409,7 @@ try {
       await p.keyboard.press('Tab'); await p.keyboard.press('Shift+Tab');
       const fk = await p.evaluate(() => { const t = document.activeElement; return { btn: !!t.closest('#roomHost .room-toolbar'), shadow: getComputedStyle(t).boxShadow }; });
       ok('integration.focus keyboard focus on a toolbar button shows the ring', fk.btn && fk.shadow !== 'none', JSON.stringify(fk));
-      // Seen-progress: the data step counts only when the data station opens.
-      // (a track with the free room: the wizard tracks' data step is the drive audit and station 2)
-      await seedTeam(p, () => { const t = team(); t.name = 'Szprot'; setTrack(t, 'complaints'); t.seen.data = false; });
-      await p.evaluate(() => go('lab', 'complaints')); await roomReady(p, 'complaints');
-      ok('integration.seen data not counted before the data station opens', await p.evaluate(() => team().seen.data === false));
-      await openSt(p, 'data');
-      ok('integration.seen data counted once the data station opens', await p.evaluate(() => team().seen.data === true));
+      // (Seen-progress "the data step counts once the data station opens" was the free-room flow; every track's data step is the drive audit now.)
       await p.close();
 
       // integration.photos: on a fresh load the room mounts with the drawn cans; once the real photos arrive the
@@ -477,47 +471,8 @@ try {
       ok('integration.rerender no duplicate ids', rd.length === 0, rd.join());
       await p.close();
 
-      // integration.fullscreen: "Otwórz" lays the open panel over the window under the app header; Esc, the same button
-      // and every move to another station bring the room back with the panel beside it.
-      {
-        // On a room that opens its panels beside it (complaints; the wizard rooms open every panel full window): a run through the mock Worker.
-        await fetch(IMOCK + '/reset');
-        const f = await app('#/lab/complaints'); await seedTeam(f, () => { S.ai.code = 'test-code'; setTrack(team(), 'complaints'); }); await f.evaluate(() => aiCheck()); await roomReady(f, 'complaints'); await openSt(f, 'experiment');
-        const FB = '#roomHost .room-panel [data-room-full]';
-        const fs_ = () => f.evaluate(() => { const r = document.querySelector('#roomHost .room-root'), pn = r.querySelector('.room-panel'), b = pn.querySelector('[data-room-full]'), box = pn.getBoundingClientRect(), hdr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h')) || 0;
-          return { full: pn.classList.contains('is-full'), attr: r.dataset.roomPanel || 'side', label: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), pos: getComputedStyle(pn).position, top: Math.round(box.top), hdr: Math.round(hdr), left: Math.round(box.left), w: Math.round(box.width), bottom: Math.round(box.bottom), iw: document.documentElement.clientWidth, ih: innerHeight, st: r.dataset.roomStation, wide: getComputedStyle(pn.querySelector('[data-room-wide]')).display }; });
-        const s0 = await fs_();
-        ok('integration.fullscreen the panel opens beside the room with an "Otwórz" button', !s0.full && s0.attr === 'side' && s0.label === 'Otwórz' && s0.pressed === 'false' && s0.pos !== 'fixed' && s0.w < s0.iw - 100, JSON.stringify(s0));
-        await f.click(FB); const s1 = await fs_();
-        ok('integration.fullscreen "Otwórz" covers the window under the app header', s1.full && s1.attr === 'full' && s1.pos === 'fixed' && Math.abs(s1.top - s1.hdr) <= 2 && s1.left === 0 && s1.w >= s1.iw - 2 && s1.bottom >= s1.ih - 2 && s1.st === 'experiment', JSON.stringify(s1));
-        ok('integration.fullscreen the button now reads "Wróć do pokoju"; the widen control is hidden', s1.label === 'Wróć do pokoju' && s1.pressed === 'true' && s1.wide === 'none', JSON.stringify(s1));
-        await f.click('#cRun'); await f.waitForFunction(() => !AIS.run && lab().compl.runs.length > 0, null, { timeout: 60000 }).catch(() => {});
-        ok('integration.fullscreen the lab works in the full-screen panel (a run shows its result there)', await f.evaluate(() => lab().compl.runs.length > 0 && document.querySelector('#roomHost .room-panel.is-full #cRes').getBoundingClientRect().width > 0 && document.querySelector('#roomHost .room-panel.is-full #cRes').textContent.trim().length > 20));
-        await f.click(FB); const s2 = await fs_();
-        ok('integration.fullscreen the same button returns to the room, station kept', !s2.full && s2.attr === 'side' && s2.label === 'Otwórz' && s2.pressed === 'false' && s2.st === 'experiment', JSON.stringify(s2));
-        await f.click(FB); await f.keyboard.press('Escape'); const e1 = await fs_(); await f.keyboard.press('Escape'); const e2 = await fs_();
-        ok('integration.fullscreen the first Esc only leaves full screen, the second closes the panel', !e1.full && e1.attr === 'side' && e1.st === 'experiment' && e2.st === 'none', JSON.stringify([e1, e2]));
-        // Moving on from a full-screen panel: the onward button (it follows the guide), the arrows and the toolbar open
-        // another station with the panel beside the room again.
-        const stIs = s => f.waitForFunction(s => document.querySelector('#roomHost .room-root').dataset.roomStation === s, s, { timeout: PICK_MS + 3000 }).catch(() => {});
-        const stNot = s => f.waitForFunction(s => !['none', s].includes(document.querySelector('#roomHost .room-root').dataset.roomStation), s, { timeout: PICK_MS + 3000 }).catch(() => {});
-        await openSt(f, 'brief'); await f.click(FB);
-        const hasOn = await f.evaluate(() => { const b = document.querySelector('#roomHost .room-panel [data-room-onward]'); return !!b && b.getBoundingClientRect().width > 0; });
-        if (hasOn) { await f.click('#roomHost .room-panel [data-room-onward]'); await stNot('brief'); }
-        const o1 = await fs_();
-        ok('integration.fullscreen the onward button goes on to another station beside the room', hasOn && !o1.full && o1.attr === 'side' && !['brief', 'none'].includes(o1.st) && o1.label === 'Otwórz', JSON.stringify([hasOn, o1]));
-        await openSt(f, 'data'); await f.click(FB); await f.click('#roomHost .room-panel button[data-room-next]'); await stIs('method'); const a1 = await fs_();
-        await f.click(FB); await f.click('#roomHost .room-panel button[data-room-prev]'); await stIs('data'); const a2 = await fs_();
-        ok('integration.fullscreen the arrows leave full screen for the neighbouring station', !a1.full && a1.attr === 'side' && a1.st === 'method' && !a2.full && a2.attr === 'side' && a2.st === 'data', JSON.stringify([a1, a2]));
-        await f.click(FB); await f.evaluate(() => document.querySelector('#roomHost .room-toolbar [data-station="results"]').click()); await stIs('results'); const t1 = await fs_();
-        ok('integration.fullscreen a toolbar station button leaves full screen too', !t1.full && t1.attr === 'side' && t1.st === 'results', JSON.stringify(t1));
-        await f.click(FB); await f.evaluate(() => X.room.handle.close()); await openSt(f, 'results'); const c1 = await fs_();
-        ok('integration.fullscreen a closed panel does not come back full screen', !c1.full && c1.attr === 'side', JSON.stringify(c1));
-        await f.click('#langSeg button[data-l="en"]'); await roomReady(f, 'complaints'); await openSt(f, 'experiment');
-        const en0 = await fs_(); await f.click(FB); const en1 = await fs_();
-        ok('integration.fullscreen English labels', en0.label === 'Open' && en1.label === 'Back to the room' && en1.full, JSON.stringify([en0.label, en1.label]));
-        await f.close();
-      }
+      // (integration.fullscreen: the "Otwórz" full-window panel exists only on rooms whose panels open beside them; every
+      // track is a wizard room now, which opens every panel full window, so those checks have no room left.)
 
       // integration.airun: a model run survives closing and reopening the panel. The run is on the complaints track:
       // the vision lab trains its own model and calls no language model (integration.vistrain below).
@@ -616,15 +571,14 @@ try {
 
       // integration.chrome: in the room the team bar, the page title and the footer are out of the way; the page view has them back.
       {
-        // A free-room track: on a wizard track (rag, vision) the 2D view is the flat wizard, without the page's room toggle.
+        // Every track is a wizard track: the 2D view is the flat wizard (no page-view room toggle).
         const c = await app('#/lab/forecast'); await roomReady(c, 'forecast');
         const vis = () => c.evaluate(() => { const shown = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 2; }; const h = document.querySelector('#roomHost').getBoundingClientRect(); return { team: shown('#teamBar'), title: shown('#main .app-title'), foot: document.querySelector('#foot').textContent.trim(), footShown: shown('#foot'), tabs: shown('#trackTabs'), path: shown('#pathBar'), nav: shown('#nav'), fits: (hd => h.bottom <= innerHeight + hd + 1 && document.documentElement.scrollHeight <= innerHeight + hd + 1)(getComputedStyle(document.querySelector('.edu-header')).position === 'static' ? document.querySelector('.edu-header').offsetHeight : 0) }; });
         // The app header scrolls away with the page (rybex-lab chrome): the room fits the window once it has.
         const c1 = await vis();
         ok('integration.chrome room: no team bar, title or footer; menu, path bar and task tabs stay; the room fits the window', !c1.team && !c1.title && !c1.footShown && c1.foot === '' && c1.tabs && c1.path && c1.nav && c1.fits, JSON.stringify(c1));
-        await c.click('#roomHost [data-room-2d]'); await c.waitForSelector('#roomOn');
-        const c2 = await vis();
-        ok('integration.chrome page view: team bar and title are back', c2.team && c2.title && c2.foot === '', JSON.stringify(c2));
+        await c.click('#roomHost [data-room-2d]'); await c.waitForFunction(() => !!X.room && !!X.room.flat && !!document.querySelector('#roomHost .room-root.is-flat'), null, { timeout: 30000 });
+        // (The page view with the team bar and title back belonged to the free rooms; the flat wizard keeps the room chrome.)
         await c.close();
       }
 
@@ -675,29 +629,31 @@ try {
         await c.close();
       }
 
-      // integration.2d: the toolbar 2D button, kept over a reload, and back to the room (a free-room track: wizard tracks get the flat wizard).
+      // integration.2d: the toolbar 2D button gives the flat wizard (every track is a wizard track), kept over a reload; the same
+      // button brings the room back.
       p = await app('#/lab/forecast');
       await roomReady(p, 'forecast');
       await p.click('#roomHost [data-room-2d]');
       const flat = () => p.evaluate(() => ({ host: document.querySelector('#roomHost').hidden, rooms: document.querySelectorAll('.room-root').length, proto: !!document.querySelector('#main #labProto'), jump: !!document.querySelector('#main #labJump'), cls: document.body.classList.contains('in-room'), on: !!document.querySelector('#roomOn'), saved: S.rooms }));
-      const f1 = await flat();
-      ok('integration.2d toolbar button shows the page view', f1.host && f1.rooms === 0 && f1.proto && f1.jump && !f1.cls && f1.on && f1.saved === false, JSON.stringify(f1));
+      const flatW = () => p.waitForFunction(() => !!document.querySelector('#roomHost .room-root.is-flat'), null, { timeout: 30000 }).then(() => p.evaluate(() => ({ flat: !!document.querySelector('#roomHost .room-root.is-flat'), host: document.querySelector('#roomHost').hidden, rooms: document.querySelectorAll('.room-root').length, saved: S.rooms })));
+      const f1 = await flatW();
+      ok('integration.2d toolbar button shows the flat wizard', f1.flat && !f1.host && f1.rooms === 1 && f1.saved === false, JSON.stringify(f1));
       await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
-      const f2 = await flat();
-      ok('integration.2d choice kept after a reload', f2.host && f2.rooms === 0 && f2.proto && f2.on, JSON.stringify(f2));
-      await p.click('#roomOn');
-      ok('integration.2d the 3D button brings the room back', await roomReady(p, 'forecast') && await p.evaluate(() => S.rooms === true && document.body.classList.contains('in-room') && !document.querySelector('#roomHost').hidden));
+      const f2 = await flatW();
+      ok('integration.2d choice kept after a reload', f2.flat && f2.rooms === 1 && f2.saved === false, JSON.stringify(f2));
+      await p.click('#roomHost [data-room-2d]');
+      ok('integration.2d the 3D button brings the room back', await roomReady(p, 'forecast') && await p.evaluate(() => S.rooms === true && document.body.classList.contains('in-room') && !document.querySelector('#roomHost .room-root.is-flat')));
       await p.close();
       p = await app('#/lab/vision', '&rooms=0');
       const f3 = await flat();
       ok('integration.2d ?rooms=0 forces the page view', f3.host && f3.rooms === 0 && f3.proto && !f3.on, JSON.stringify(f3));
       await p.close();
 
-      // integration.fallback: no WebGL -> the 2D page with a notice (a free-room track; wizard tracks get the flat wizard).
+      // integration.fallback: no WebGL -> the flat wizard with a notice (every track is a wizard track).
       const e0 = ierrs.length;
       p = await app('#/lab/forecast', '', () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : g.call(this, t, ...a); }; });
       const fb = await p.evaluate(() => ({ rooms: document.querySelectorAll('.room-root').length, proto: !!document.querySelector('#main #labProto'), note: (document.querySelector('#roomNote') || {}).textContent || '', host: document.querySelector('#roomHost').hidden }));
-      ok('integration.fallback no WebGL: 2D page with a notice, no errors', fb.rooms === 0 && fb.proto && fb.host && fb.note.length > 10 && ierrs.length === e0, JSON.stringify(fb) + ierrs.slice(e0).join('|'));
+      ok('integration.fallback no WebGL: the flat wizard with a notice, no errors', fb.rooms === 1 && !fb.host && fb.note.length > 10 && ierrs.length === e0, JSON.stringify(fb) + ierrs.slice(e0).join('|'));
       await p.close();
 
       // integration.moremetrics: "More metrics" stays open (and closed) across redraws in the room, as on the page (guided.mjs fresh 3).
@@ -736,9 +692,10 @@ try {
       ok('integration.aistop the stopped request is aborted', aborted.slice(s0).some(e => /ABORTED/i.test(e || '')), aborted.slice(s0).join());
       await p.close(); await fetch(IMOCK + '/reset');
 
-      // integration.resize: side panel at 1440x900 -> bottom sheet at 390x844 -> side panel again; the canvas fills the host.
+      // integration.resize: 1440x900 -> 390x844 -> 1440x900; the canvas fills the host. (The side panel / bottom sheet belonged to the
+      // free rooms; the wizard rooms open every panel full window.)
       p = await app('#/lab/forecast');
-      await roomReady(p, 'forecast'); await openSt(p, 'experiment');
+      await roomReady(p, 'forecast');
       const geo = () => p.evaluate(() => { const h = document.querySelector('#roomHost').getBoundingClientRect(), c = document.querySelector('#roomHost canvas').getBoundingClientRect(), pn = document.querySelector('#roomHost .room-panel').getBoundingClientRect(); return { hw: Math.round(h.width), hh: Math.round(h.height), cw: Math.round(c.width), ch: Math.round(c.height), pw: Math.round(pn.width), pb: Math.round(h.bottom - pn.bottom), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
       const g1 = await geo();
       await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
@@ -746,10 +703,9 @@ try {
       await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
       const g3 = await geo();
       const fills = g => Math.abs(g.cw - g.hw) <= 1 && Math.abs(g.ch - g.hh) <= 1;
-      ok('integration.resize desktop: side panel, canvas fills the host', g1.pw <= 562 && g1.pw < g1.hw / 2 && fills(g1), JSON.stringify(g1));
-      ok('integration.resize phone: bottom sheet, no horizontal scroll, canvas fills the host', g2.pw === g2.hw && g2.pb <= 1 && g2.sw <= g2.iw && fills(g2), JSON.stringify(g2));
-      ok('integration.resize back: side panel, canvas fills the host', g3.pw <= 562 && g3.pw < g3.hw / 2 && fills(g3) && g3.hw === g1.hw, JSON.stringify(g3));
-      ok('integration.resize panel stays open', await station(p) === 'experiment');
+      ok('integration.resize desktop: canvas fills the host', fills(g1), JSON.stringify(g1));
+      ok('integration.resize phone: no horizontal scroll, canvas fills the host', g2.sw <= g2.iw && fills(g2), JSON.stringify(g2));
+      ok('integration.resize back: canvas fills the host', fills(g3) && g3.hw === g1.hw, JSON.stringify(g3));
       await p.close();
 
       // Mobile: bottom sheet over the room.
