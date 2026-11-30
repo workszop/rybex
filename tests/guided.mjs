@@ -604,7 +604,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const slots = await p.evaluate(() => { const r = {}; const at = (k, f) => { f(); r[k] = !!document.querySelector(`#main figure.persona[data-slot=${k}]`); };
       at('brief', () => go('brief')); at('data_limits', () => { FSEL = 'can_images/ (210)'; go('data'); }); at('complaints', () => go('lab', 'complaints')); go('arch'); r.privacy = !!document.querySelector('#main figure.persona[data-slot^=privacy]'); at('maint', () => go('lab', 'maint')); at('report', () => go('deliver')); return r; });
     ok('persona quotes on their screens', Object.values(slots).every(Boolean), JSON.stringify(slots));
-    ok('data view marks the team task file (tracks without the data audit)', await p.evaluate(() => { const k = team().track; team().track = 'complaints'; go('data'); const r = [...document.querySelectorAll('.tree button')].filter(b => b.querySelector('.task-chip')).map(b => b.dataset.f).join(); team().track = k; return r === 'complaints.csv'; }));
+    ok('data view marks the team task file (tracks without the data audit)', await p.evaluate(() => { const k = team().track; team().track = 'forecast'; go('data'); const r = [...document.querySelectorAll('.tree button')].filter(b => b.querySelector('.task-chip')).map(b => b.dataset.f).join(); team().track = k; return r === 'sales_history.csv'; }));
     await p.evaluate(() => go('rybex', 'intranet')); ok('intranet links to all five labs and sets the flag', await p.$$eval('.rybex-frame [data-lab]', e => new Set(e.map(x => x.dataset.lab)).size) === 5 && await p.evaluate(() => team().site.intranetOpened));
     ok('intranet shows five personas, procedures and the inbox count', await p.evaluate(() => { const f = document.querySelector('.rybex-frame'); return f.querySelectorAll('.persona-card').length === 5 && f.querySelectorAll('[data-doc]').length === DOCS.filter(d => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(d.id)).length && f.querySelector('[data-inbox]')?.dataset.inbox === String(team().inbox.length); }));
     ok('intranet has no login fields', await p.evaluate(() => !document.querySelector('.rybex-frame input[type=password], .rybex-frame input[type=email]')));
@@ -1429,12 +1429,9 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('final 1 rag: after three experiments step 7 asks for the version pick', r.a === 'pick' && r.lbl === 'Wybierzcie wersję do wdrożenia', JSON.stringify(r));
       await p.close(); });
     // Complaints and vision (wizard tracks) no longer reveal their final test in the lab: the old "final 1" reveal loop has no track left.
+    // Worked example (forecast, no hidden test). The old-file rule for a test saved after a view (finalSaved) has no track left:
+    // the hidden-test tracks (vision, knowledge assistant, complaints) are all wizard tracks whose step 7 is the version pick.
     await B(async () => { const p = await fresh('#/home');
-      await p.evaluate(() => { const e = (id, x, tv) => ({ id, ts: '2026-11-10T10:00:00.000Z', track: 'vision', cfg: { x }, res: { val: { r: .5 }, primary: { m: 'x', v: .5, base: .4, hi: true } }, note: 'n', testViews: tv });
-        S.teams[S.team] = normTeam({ name: 'Stary', onboardedAt: 'x', track: 'vision', goal: 'g', seen: { data: true }, site: { newsRead: true }, lab: { vision: { testViews: 1, revealed: false } }, log: [{ ...e('b', 0, 0), base: false }, e('c', 1, 0), e('d', 2, 0), e('e', 3, 1)] }); save(); render(); });
-      ok('final 1 old team file: entry saved after a view keeps step 7 done', await p.evaluate(() => pathState(team()).steps.find(s => s.id === 'iterate').done));
-      await p.evaluate(() => { team().log.forEach(l => l.testViews = 0); });
-      ok('final 1 old team file without such an entry: step 7 open', await p.evaluate(() => !pathState(team()).steps.find(s => s.id === 'iterate').done));
       await p.evaluate(() => enterExample());
       ok('final 1 worked example (forecast, no hidden test): step 7 done', await p.evaluate(() => team().track === 'forecast' && pathState(team()).steps.find(s => s.id === 'iterate').done));
       await p.evaluate(() => exitExample()); await p.close(); });
@@ -1579,15 +1576,12 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.evaluate(() => localStorage.setItem(STORE_KEY, JSON.stringify({ team: 1, teams: { 1: { name: '', track: null, log: [] } } })));
       await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
       ok('final r1 a stored version-2 slot without such an entry gets the marker', await p.evaluate(() => team().seen.testSave === true));
-      await p.evaluate(() => go('lab', 'vision')); await visReady(p); await at7(p, 'vision'); await visTrainNow(p); await tap(p, '#visRv'); await tap(p, '#visRv');
-      await p.fill('#expNote', 'Nowe ustawienia.'); await tap(p, '#sv');
-      ok('final r1 that slot played as a new team: reveal, hide and a tuning save leave step 7 open', await p.evaluate(() => expCount('vision') === 4 && !pathState(team()).steps.find(s => s.id === 'iterate').done));
       const v = await p.evaluate(() => { const e = (id, tv) => ({ id, ts: '2026-11-10T10:00:00.000Z', track: 'vision', cfg: { x: id }, res: { dev: .5, primary: { m: 'x', v: .5, base: .4, hi: true } }, note: 'n', testViews: tv });
         const base = { onboardedAt: 'x', track: 'vision', goal: 'g', site: { newsRead: true }, lab: { vision: { testViews: 1 } } };
         const a = normTeam({ ...base, log: [e('a', 0), e('b', 0), e('c', 1)] }), b = normTeam({ ...base, log: [e('a', 0), e('b', 0), e('c', 0)] });
         const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['k' + i, true])), c = normTeam({ ...base, seen: { ...many, testSave: true }, log: [e('c', 1)] });
-        return { a: !a.seen.testSave && pathState(a).steps.find(s => s.id === 'iterate').done, b: b.seen.testSave === true, c: c.seen.testSave === true }; });
-      ok('final r1 a version-2 file with an entry saved after a view keeps step 7 done', v.a, JSON.stringify(v));
+        return { a: !a.seen.testSave, b: b.seen.testSave === true, c: c.seen.testSave === true }; });
+      ok('final r1 a version-2 file with an entry saved after a view gets no marker (its old status stays)', v.a, JSON.stringify(v));
       ok('final r1 a version-2 file without such an entry gets the marker', v.b, JSON.stringify(v));
       ok('final r1 the seen key cap never drops the marker', v.c, JSON.stringify(v));
       await p.close(); });
