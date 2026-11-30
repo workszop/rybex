@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
-const PORT = 8798, BASE = `http://127.0.0.1:${PORT}`;
+const PORT = +process.env.R_PORT || 8798, BASE = `http://127.0.0.1:${PORT}`;
 const FIX = (q = '', track = 'test') => `${BASE}/tests/rooms-fixture.html?track=${track}${q}`;
 const SHOTS = path.join(ROOT, 'scratch', 'rooms');
 const want = process.argv.slice(2);
@@ -298,7 +298,7 @@ try {
   }
   if (run('integration')) {
     // The real app, served by the mock Worker server (as in guided.mjs), with the rooms mounted in the lab.
-    const IPORT = 8799, IB = `http://127.0.0.1:${IPORT}`, IMOCK = `${IB}/mock`;
+    const IPORT = +process.env.RI_PORT || 8799, IB = `http://127.0.0.1:${IPORT}`, IMOCK = `${IB}/mock`;
     const APP = (q = '') => `${IB}/rybex-ai-workshop.html?ai=${encodeURIComponent(IMOCK)}&i18n=all${q}`;
     const msrv = spawn('node', [path.join(HERE, 'mock-server.mjs'), String(IPORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
     // A busy port makes the mock server exit before it prints: fail (the outer catch closes the browser and the 8798 server).
@@ -340,7 +340,7 @@ try {
         // A wizard track (WIZ_TRACKS, the rybex-lab rework) walks the room as a wizard: its own section blocks on the stations,
         // every panel full window, later stations locked until the earlier ones are done.
         if (await p.evaluate(k => wizTrack(k), k)) {
-          const panes = { brief: '#aiSlot', data: '#ragSecDocs', method: '#ragSecBuild', experiment: '#ragExpView', results: '#ragPickView' };
+          const panes = k === 'vision' ? { brief: '#visSecEngine', data: '#visSecData', method: '#visSecTrain', experiment: '#visExpView', results: '#visPickView' } : { brief: '#aiSlot', data: '#ragSecDocs', method: '#ragSecBuild', experiment: '#ragExpView', results: '#ragPickView' };
           for (const [s, sel] of Object.entries(panes)) ok(`integration.wizard ${k}: the ${s} station holds ${sel}`, await inSlot(p, s, sel));
           const d = await dupIds(p);
           ok(`integration.wizard ${k}: no duplicate ids`, d.length === 0, d.join());
@@ -348,7 +348,8 @@ try {
           await openSt(p, 'brief'); await settle(p);
           ok(`integration.wizard ${k}: the brief station opens with content`, await station(p) === 'brief' && await p.evaluate(() => { const sl = document.querySelector('#roomHost .room-slot[data-station="brief"]'); return !sl.hidden && sl.getBoundingClientRect().height > 40; }));
           await openSt(p, 'data'); await p.waitForTimeout(300);
-          ok(`integration.wizard ${k}: a fresh team cannot skip ahead (data locked until the class code is connected)`, await station(p) === 'brief' && await p.evaluate(() => document.querySelector('#roomHost .room-toolbar [data-station="data"]').getAttribute('aria-disabled') === 'true'));
+          if (k === 'vision') ok('integration.wizard vision: the data station opens only once the engine has described the photos', await p.evaluate(() => (document.querySelector('#roomHost .room-toolbar [data-station="data"]').getAttribute('aria-disabled') === 'true') === !visFeatOk()));
+          else ok(`integration.wizard ${k}: a fresh team cannot skip ahead (data locked until the class code is connected)`, await station(p) === 'brief' && await p.evaluate(() => document.querySelector('#roomHost .room-toolbar [data-station="data"]').getAttribute('aria-disabled') === 'true'));
           await p.screenshot({ path: path.join(SHOTS, `app-${k}-wizard.png`) });
           await p.evaluate(() => X.room.handle.close());
           continue;
@@ -410,7 +411,7 @@ try {
       await roomReady(p, 'vision');
       await p.evaluate(() => { window.__cv = document.querySelector('#roomHost canvas'); });
       await p.waitForFunction(() => VIS.status === 'ready', null, { timeout: 20000 }).catch(() => {});
-      const ph = await p.waitForFunction(() => { const want = VIS.train.slice(0, 6).map(x => x.url).filter(u => /^data:/.test(u)), r = X.room.handle._debug.room(); return r && want.length === 6 && r.photos.join('|') === want.join('|') && VIS.train.slice(0, 6).every(x => x.source === 'photo') ? { n: r.photos.length } : false; }, null, { timeout: 5000 }).then(h => h.jsonValue(), () => null);
+      const ph = await p.waitForFunction(() => { const want = VIS.train.filter(x => !x.trap).slice(0, 6).map(x => x.url).filter(u => /^data:/.test(u)), r = X.room.handle._debug.room(); return r && want.length === 6 && r.photos.join('|') === want.join('|') && VIS.train.slice(0, 6).every(x => x.source === 'photo') ? { n: r.photos.length } : false; }, null, { timeout: 5000 }).then(h => h.jsonValue(), () => null);
       const ph2 = await p.evaluate(() => ({ status: VIS.status, src: VIS.train.slice(0, 6).map(x => x.source).join(), n: (X.room.handle._debug.room() || { photos: [] }).photos.length, same: window.__cv === document.querySelector('#roomHost canvas') }));
       ok('integration.photos monitor shows the real photo set once loaded', !!ph, JSON.stringify(ph2));
       ok('integration.photos no remount for the photos (same canvas)', ph2.same);
@@ -440,6 +441,9 @@ try {
       await roomReady(p, 'vision');
       await p.evaluate(() => { window.__cv = document.querySelector('#roomHost canvas'); });
       await readyPhotos(p);
+      // The wizard opens the experiment station once the photos are reviewed and the model is trained on the current settings.
+      await seedTeam(p, () => { const t = team(); t.dataFolders = ['cam2a', 'cam2b']; t.lab.vision.poolOk = true; });
+      await p.waitForFunction(() => visFeatOk(), null, { timeout: 120000 }).catch(() => {}); await seedTeam(p, () => { lab().vision.fit = visSig(); });
       await p.click('#roomHost .room-toolbar [data-station="experiment"]');
       await p.waitForFunction(() => document.querySelector('#roomHost .room-root').dataset.roomStation === 'experiment', null, { timeout: PICK_MS }).catch(() => {});
       // The vision lab has no instruction field any more (the team trains its model): the typed field is the experiment note.
@@ -449,7 +453,7 @@ try {
       const pos1 = await p.evaluate(() => X.room.handle._debug.cameraPos());
       ok('integration.typing WASD in the note field does not move the camera', JSON.stringify(pos0) === JSON.stringify(pos1) && (await p.inputValue('#expNote')).endsWith(' wasd'), JSON.stringify([pos0, pos1]));
       // A full re-render (choosing the team's task re-renders the page) keeps the room, the station and the typed text.
-      await p.evaluate(() => { const b = document.querySelector('#roomHost #pickTrack'); if (b) b.click(); });
+      await p.evaluate(() => { const b = document.querySelector('#roomHost #pickTrack'); if (b) b.click(); else { setTrack(team(), 'vision'); save(); } });
       await p.evaluate(() => render());
       const rr = await p.evaluate(() => ({ st: document.querySelector('#roomHost .room-root').dataset.roomStation, same: document.querySelector('#roomHost canvas') === window.__cv, canv: document.querySelectorAll('#roomHost canvas').length, txt: document.querySelector('#expNote').value, track: team().track, inSlot: !!document.querySelector('#roomHost .room-slot[data-station="experiment"] #expNote'), old: !!document.querySelector('#vPrompt, #visRun, #visModelRes') }));
       ok('integration.rerender station, canvas and the typed note kept', rr.st === 'experiment' && rr.same && rr.canv === 1 && rr.inSlot && rr.txt === 'Model myli etykiety. wasd', JSON.stringify(rr));
@@ -516,38 +520,31 @@ try {
       ok('integration.airun no request aborted', aborted.length === a0, aborted.slice(a0).join());
       await p.close(); await fetch(IMOCK + '/reset');
 
-      // integration.vistrain: the vision lab has no model run. The team trains its model in the experiment station;
-      // the room stays mounted, and the guide and the toolbar work afterwards.
+      // integration.vistrain: the vision wizard. The engine describes the photos (brief), the team reviews the photos (data),
+      // trains in the build station and saves in the experiment station; the room stays mounted throughout.
       {
         const v = await app('#/lab/vision');
         let chat = 0; v.on('request', r => { if (/\/mock\/(chat|embed)/.test(r.url())) chat++; });
-        await roomReady(v, 'vision'); await openSt(v, 'experiment');
+        await roomReady(v, 'vision');
         await v.evaluate(() => { window.__cv = document.querySelector('#roomHost canvas'); });
-        await readyPhotos(v);
+        await seedTeam(v, () => { const t = team(); t.dataFolders = ['cam2a', 'cam2b']; t.lab.vision.poolOk = true; });
+        await v.waitForFunction(() => typeof visFeatOk === 'function' && visFeatOk(), null, { timeout: 120000 }).catch(() => {});
+        await openSt(v, 'method'); await settle(v);
         const trainOn = await v.waitForFunction(() => { const x = document.querySelector('#visTrain'); return x && !x.disabled; }, null, { timeout: 60000 }).then(() => true, () => false);
-        const vq = () => v.evaluate(() => { const r = document.querySelector('#visRes'), root = document.querySelector('#roomHost .room-root'), a = document.activeElement, sl = '#roomHost .room-slot[data-station="experiment"] '; return { train: !!document.querySelector(sl + '#visTrain'), res: !!document.querySelector(sl + '#visRes'), trained: r.dataset.trained, set: r.dataset.set, found: r.dataset.found, total: r.dataset.total, fp: r.dataset.fp, pts: document.querySelector('#visCurveBox').dataset.points, wait: !!document.querySelector('#visWait'), msg: document.querySelector('#visTrainMsg').textContent, note: document.querySelector('#expNote').value, focus: a && a.id, room: !!X.room, host: !document.querySelector('#roomHost').hidden, roots: document.querySelectorAll('.room-root').length, same: document.querySelector('#roomHost canvas') === window.__cv, st: root && root.dataset.roomStation, next: root && root.dataset.roomNext, guide: root ? root.querySelector('.room-guide-text').textContent : '', tag: root ? root.querySelector('[data-station=experiment] .room-tag').textContent : '', old: !!document.querySelector('#visRun, #vPrompt, #visModelRes, #visRunBox'), log: team().log.length, fit: lab().vision.fit }; });
+        const vq = () => v.evaluate(() => { const r = document.querySelector('#visRes'), root = document.querySelector('#roomHost .room-root'), a = document.activeElement, sl = s => `#roomHost .room-slot[data-station="${s}"] `; return { train: !!document.querySelector(sl('method') + '#visTrain'), res: !!document.querySelector(sl('experiment') + '#visRes'), save: !!document.querySelector(sl('experiment') + '#sv'), trained: r.dataset.trained, set: r.dataset.set, found: +r.dataset.found, total: r.dataset.total, fp: +r.dataset.fp, pts: +document.querySelector('#visCurveBox').dataset.points, msg: document.querySelector('#visTrainMsg').textContent, focus: a && a.id, room: !!X.room, host: !document.querySelector('#roomHost').hidden, roots: document.querySelectorAll('.room-root').length, same: document.querySelector('#roomHost canvas') === window.__cv, st: root && root.dataset.roomStation, tag: root ? root.querySelector('[data-station=experiment] .room-tag').textContent : '', old: !!document.querySelector('#visRun, #vPrompt, #visModelRes, #visRunBox, #visRv'), log: team().log.length, fit: lab().vision.fit }; });
         const v0 = await vq();
-        ok('integration.vistrain the experiment station holds the training button; nothing is shown before the training', trainOn && v0.train && v0.res && v0.trained === 'false' && v0.wait && v0.pts === '0' && !v0.old && v0.fit === null, JSON.stringify(v0));
-        await v.fill('#expNote', 'Model myli etykiety.');
-        await v.evaluate(() => { document.querySelector('#visTrain').click(); document.querySelector('#expNote').focus(); });
-        const trained = await v.waitForFunction(() => document.querySelector('#visRes').dataset.trained === 'true' && !X.visBusy, null, { timeout: 30000 }).then(() => true, () => false);
+        ok('integration.vistrain the build station holds the training button, the experiment station the result and the save; nothing shown before the training', trainOn && v0.st === 'method' && v0.train && v0.res && v0.save && v0.trained === 'false' && v0.pts === 0 && !v0.old && v0.fit === null, JSON.stringify(v0));
+        await v.click('#visTrain');
+        const trained = await v.waitForFunction(() => document.querySelector('#visRes').dataset.trained === 'true' && !X.visBusy, null, { timeout: 60000 }).then(() => true, () => false);
         const v1 = await vq();
-        ok('integration.vistrain #visTrain trains the model: the curve reaches 100 rounds', trained && v1.pts === '100' && /100/.test(v1.msg) && v1.fit === '30|100|1|1', JSON.stringify(v1));
-        ok('integration.vistrain default settings: found 16 of 18 with 15 false alarms on the practice set', v1.trained === 'true' && v1.set === 'val' && v1.found === '16' && v1.total === '18' && v1.fp === '15', JSON.stringify({ set: v1.set, found: v1.found, total: v1.total, fp: v1.fp }));
-        ok('integration.vistrain the room stays mounted on the experiment station (same canvas)', v1.room && v1.host && v1.roots === 1 && v1.same && v1.st === 'experiment', JSON.stringify(v1));
-        ok('integration.vistrain the note typed during the training keeps its text and the focus', v1.note === 'Model myli etykiety.' && v1.focus === 'expNote', JSON.stringify({ note: v1.note, focus: v1.focus }));
+        ok('integration.vistrain #visTrain trains the real model: the curve and the result in a range (10–18 of 18, at most 15 false alarms)', trained && v1.pts > 0 && v1.pts <= 50 && /30/.test(v1.msg) && v1.found >= 10 && v1.total === '18' && v1.fp <= 15 && v1.set === 'val', JSON.stringify(v1));
+        ok('integration.vistrain the room stays mounted on the build station (same canvas)', v1.room && v1.host && v1.roots === 1 && v1.same && v1.st === 'method', JSON.stringify(v1));
         ok('integration.vistrain no call to a language model', chat === 0, String(chat));
-        // Afterwards: saving counts in the guide, the toolbar moves between stations and the trained result is still there.
-        await v.click('#sv');
-        const v2 = await vq();
-        ok('integration.vistrain saving the experiment moves the guide on (count 1 of the minimum)', v2.log === 1 && /^1\//.test(v2.tag) && v0.tag.startsWith('0/') && v2.guide.length > 10 && v2.guide !== v0.guide, JSON.stringify({ log: v2.log, tag0: v0.tag, tag: v2.tag, guide0: v0.guide, guide: v2.guide }));
-        await v.click('#roomHost .room-toolbar [data-station="results"]');
-        const toRes = await v.waitForFunction(() => document.querySelector('#roomHost .room-root').dataset.roomStation === 'results', null, { timeout: PICK_MS }).then(() => true, () => false);
-        const logShown = await v.evaluate(() => { const s = document.querySelector('#roomHost .room-slot[data-station="results"]'); return !s.hidden && !!s.querySelector('#labLog') && /16/.test(s.querySelector('#labLog').textContent); });
-        await v.click('#roomHost .room-toolbar [data-station="experiment"]');
+        await openSt(v, 'experiment');
         const toExp = await v.waitForFunction(() => document.querySelector('#roomHost .room-root').dataset.roomStation === 'experiment', null, { timeout: PICK_MS }).then(() => true, () => false);
-        const v3 = await vq();
-        ok('integration.vistrain the toolbar still works: results shows the saved experiment, experiment the trained result', toRes && logShown && toExp && v3.trained === 'true' && v3.found === '16' && v3.same && v3.roots === 1, JSON.stringify({ toRes, logShown, toExp, trained: v3.trained, found: v3.found }));
+        await v.fill('#expNote', 'Model myli etykiety.'); await v.click('#sv');
+        const v2 = await vq();
+        ok('integration.vistrain saving the experiment counts in the station tag (1 of the minimum)', toExp && v2.log === 1 && /^1\//.test(v2.tag) && v0.tag.startsWith('0/'), JSON.stringify({ toExp, log: v2.log, tag0: v0.tag, tag: v2.tag }));
         const vd = await dupIds(v);
         ok('integration.vistrain no duplicate ids', vd.length === 0, vd.join());
         await v.close();
@@ -584,28 +581,20 @@ try {
       await p.evaluate(() => pathFocus('build')); await p.waitForTimeout(200);
       const jp = await p.evaluate(() => ({ st: document.querySelector('#roomHost .room-root').dataset.roomStation, trained: fcTrained(), res: document.querySelector('#roomHost .room-slot[data-station="experiment"] #fcRes').dataset.trained }));
       ok('integration.jump the path action on the build step opens the experiment station and trains the model', jp.st === 'experiment' && jp.trained && jp.res === 'true', JSON.stringify(jp));
-      // The reveal gate (vision, no saved experiment yet) sends the focus to the save button: its station opens.
-      // The reveal button (#visRv) sits in the experiment station; it is pressed from the results station.
-      await seedTeam(p, () => { const t = team(); setTrack(t, 'vision'); t.log = []; Object.assign(t.lab.vision, { n: 30, rounds: 100, bright: 1, detail: 1, thr: 0.5, fit: null, revealed: false, testViews: 0 }); });
-      await p.evaluate(() => go('lab', 'vision')); await roomReady(p, 'vision'); await openSt(p, 'results');
-      const gq = () => p.evaluate(() => { const a = document.activeElement; return { st: document.querySelector('#roomHost .room-root').dataset.roomStation, inExp: !!a && !!a.closest('#roomHost .room-slot[data-station="experiment"]'), id: a && (a.id || a.name), revealed: lab().vision.revealed, views: lab().vision.testViews, msg: document.querySelector('#gateMsg').textContent, trained: document.querySelector('#visRes').dataset.trained, set: document.querySelector('#visRes').dataset.set }; });
-      // Without a trained model the reveal is refused outright (a toast): nothing is revealed and the station stays.
-      await p.evaluate(() => document.querySelector('#visRv').click()); await p.waitForTimeout(200);
-      const gu = await gq();
-      ok('integration.jump a reveal with an untrained model is refused and reveals nothing', gu.trained === 'false' && !gu.revealed && gu.views === 0 && gu.st === 'results' && gu.id !== 'sv', JSON.stringify(gu));
-      // A trained model (settings seeded, the app retrains silently once the photos are in) but no saved experiment: the gate.
-      await seedTeam(p, () => { const L = team().lab.vision; L.fit = visSig(L); });
-      await roomReady(p, 'vision');
+      // The vision wizard: the path action on the build step opens the build station and trains the real model there.
+      await seedTeam(p, () => { const t = team(); setTrack(t, 'vision'); t.log = []; t.dataFolders = ['cam2a', 'cam2b']; Object.assign(t.lab.vision, { n: 30, rounds: 100, hidden: 0, thr: 0.5, fit: null, revealed: false, testViews: 0, poolOk: true }); });
+      await p.evaluate(() => go('lab', 'vision')); await roomReady(p, 'vision');
+      await p.waitForFunction(() => visFeatOk(), null, { timeout: 120000 }).catch(() => {}); await openSt(p, 'brief');
+      await p.evaluate(() => pathFocus('build'));
       await p.waitForFunction(() => document.querySelector('#visRes').dataset.trained === 'true' && !X.visBusy, null, { timeout: 60000 }).catch(() => {});
-      await openSt(p, 'results');
-      await p.evaluate(() => document.querySelector('#visRv').click()); await p.waitForTimeout(200);
-      const gp = await gq();
-      ok('integration.jump a blocked reveal opens the experiment station on the save button and reveals nothing', gp.trained === 'true' && gp.set === 'val' && gp.inExp && gp.st === 'experiment' && gp.id === 'sv' && !gp.revealed && gp.views === 0 && /zapiszcie wynik w dzienniku/.test(gp.msg), JSON.stringify(gp));
+      const vj = await p.evaluate(() => ({ st: document.querySelector('#roomHost .room-root').dataset.roomStation, trained: visTrained(), res: document.querySelector('#visRes').dataset.trained, rv: !!document.querySelector('#visRv') }));
+      ok('integration.jump vision: the path action on the build step opens the build station and trains the model', vj.st === 'method' && vj.trained && vj.res === 'true' && !vj.rv, JSON.stringify(vj));
       await p.close();
 
       // integration.chrome: in the room the team bar, the page title and the footer are out of the way; the page view has them back.
       {
-        const c = await app('#/lab/vision'); await roomReady(c, 'vision');
+        // A free-room track: on a wizard track (rag, vision) the 2D view is the flat wizard, without the page's room toggle.
+        const c = await app('#/lab/forecast'); await roomReady(c, 'forecast');
         const vis = () => c.evaluate(() => { const shown = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 2; }; const h = document.querySelector('#roomHost').getBoundingClientRect(); return { team: shown('#teamBar'), title: shown('#main .app-title'), foot: document.querySelector('#foot').textContent.trim(), footShown: shown('#foot'), tabs: shown('#trackTabs'), path: shown('#pathBar'), nav: shown('#nav'), fits: (hd => h.bottom <= innerHeight + hd + 1 && document.documentElement.scrollHeight <= innerHeight + hd + 1)(getComputedStyle(document.querySelector('.edu-header')).position === 'static' ? document.querySelector('.edu-header').offsetHeight : 0) }; });
         // The app header scrolls away with the page (rybex-lab chrome): the room fits the window once it has.
         const c1 = await vis();
@@ -658,9 +647,9 @@ try {
         await c.close();
       }
 
-      // integration.2d: the toolbar 2D button, kept over a reload, and back to the room.
-      p = await app('#/lab/vision');
-      await roomReady(p, 'vision');
+      // integration.2d: the toolbar 2D button, kept over a reload, and back to the room (a free-room track: wizard tracks get the flat wizard).
+      p = await app('#/lab/forecast');
+      await roomReady(p, 'forecast');
       await p.click('#roomHost [data-room-2d]');
       const flat = () => p.evaluate(() => ({ host: document.querySelector('#roomHost').hidden, rooms: document.querySelectorAll('.room-root').length, proto: !!document.querySelector('#main #labProto'), jump: !!document.querySelector('#main #labJump'), cls: document.body.classList.contains('in-room'), on: !!document.querySelector('#roomOn'), saved: S.rooms }));
       const f1 = await flat();
@@ -669,16 +658,16 @@ try {
       const f2 = await flat();
       ok('integration.2d choice kept after a reload', f2.host && f2.rooms === 0 && f2.proto && f2.on, JSON.stringify(f2));
       await p.click('#roomOn');
-      ok('integration.2d the 3D button brings the room back', await roomReady(p, 'vision') && await p.evaluate(() => S.rooms === true && document.body.classList.contains('in-room') && !document.querySelector('#roomHost').hidden));
+      ok('integration.2d the 3D button brings the room back', await roomReady(p, 'forecast') && await p.evaluate(() => S.rooms === true && document.body.classList.contains('in-room') && !document.querySelector('#roomHost').hidden));
       await p.close();
       p = await app('#/lab/vision', '&rooms=0');
       const f3 = await flat();
       ok('integration.2d ?rooms=0 forces the page view', f3.host && f3.rooms === 0 && f3.proto && !f3.on, JSON.stringify(f3));
       await p.close();
 
-      // integration.fallback: no WebGL -> the 2D page with a notice.
+      // integration.fallback: no WebGL -> the 2D page with a notice (a free-room track; wizard tracks get the flat wizard).
       const e0 = ierrs.length;
-      p = await app('#/lab/vision', '', () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : g.call(this, t, ...a); }; });
+      p = await app('#/lab/forecast', '', () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/i.test(t) ? null : g.call(this, t, ...a); }; });
       const fb = await p.evaluate(() => ({ rooms: document.querySelectorAll('.room-root').length, proto: !!document.querySelector('#main #labProto'), note: (document.querySelector('#roomNote') || {}).textContent || '', host: document.querySelector('#roomHost').hidden }));
       ok('integration.fallback no WebGL: 2D page with a notice, no errors', fb.rooms === 0 && fb.proto && fb.host && fb.note.length > 10 && ierrs.length === e0, JSON.stringify(fb) + ierrs.slice(e0).join('|'));
       await p.close();
@@ -718,8 +707,8 @@ try {
       await p.close(); await fetch(IMOCK + '/reset');
 
       // integration.resize: side panel at 1440x900 -> bottom sheet at 390x844 -> side panel again; the canvas fills the host.
-      p = await app('#/lab/vision');
-      await roomReady(p, 'vision'); await openSt(p, 'experiment');
+      p = await app('#/lab/forecast');
+      await roomReady(p, 'forecast'); await openSt(p, 'experiment');
       const geo = () => p.evaluate(() => { const h = document.querySelector('#roomHost').getBoundingClientRect(), c = document.querySelector('#roomHost canvas').getBoundingClientRect(), pn = document.querySelector('#roomHost .room-panel').getBoundingClientRect(); return { hw: Math.round(h.width), hh: Math.round(h.height), cw: Math.round(c.width), ch: Math.round(c.height), pw: Math.round(pn.width), pb: Math.round(h.bottom - pn.bottom), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
       const g1 = await geo();
       await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);

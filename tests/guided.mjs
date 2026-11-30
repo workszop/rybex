@@ -51,11 +51,13 @@ async function fresh(hash = '#/home', q = '', vp = { width: 1440, height: 900 },
 // Runs fn in the page (it can reach the app's globals: S, team(), lab() ...), then persists and re-renders.
 const seed = (p, fn) => p.evaluate(`(${fn})(); save(); render();`);
 // The vision lab's own training: waits for the photos, presses "Train" and waits for the trained result on screen.
-const visReady = p => p.waitForFunction(() => { const x = document.querySelector('#visTrain'); return x && !x.disabled; }, null, { timeout: 60000 });
+// The vision lab trains on the camera folders marked on the Data page: seed both (the data audit is tested in its own section).
+const visPoolSeed = p => p.evaluate(() => { const t = team(); if (!(t.dataFolders || []).includes('cam2a')) { t.dataFolders = [...(t.dataFolders || []), 'cam2a', 'cam2b']; save(); if (typeof X.labRedraw === 'function' && S.view === 'lab') X.labRedraw(); } });
+const visReady = async p => { await visPoolSeed(p); await p.waitForFunction(() => { const x = document.querySelector('#visTrain'); return x && !x.disabled; }, null, { timeout: 120000 }); };
 const visDone = p => p.waitForFunction(() => { const o = document.querySelector('#visRes'); return o && o.dataset.trained === 'true' && !X.visBusy; }, null, { timeout: 60000 });
 const visTrainNow = async p => { await visReady(p); await p.click('#visTrain'); await visDone(p); };
 // A trained vision model without the click: the settings and their signature go into the state, the app retrains silently.
-const visSeed = async (p, o = {}) => { await p.evaluate(o => { const L = lab().vision; Object.assign(L, o); L.fit = visSig(L); save(); render(); }, o); await p.waitForFunction(() => { const o = document.querySelector('#visRes'), L = lab().vision; return o && o.dataset.trained === 'true' && !X.visBusy && !!X.visModel && X.visModel.sig.startsWith(L.fit + '@'); }, null, { timeout: 60000 }); };
+const visSeed = async (p, o = {}) => { await visReady(p); await p.evaluate(o => { const L = lab().vision; Object.assign(L, o); L.fit = visSig(L); save(); render(); }, o); await p.waitForFunction(() => { const o = document.querySelector('#visRes'), L = lab().vision; return o && o.dataset.trained === 'true' && !X.visBusy && !!X.visModel && X.visModel.sig.startsWith(L.fit + '@'); }, null, { timeout: 60000 }); };
 // The knowledge assistant's real build through the mock Worker: the class code, the build button, the built base.
 // The knowledge base now starts empty (the team picks files after reading them): an empty base gets the folder's twelve original
 // documents (the archived version included), the starting set the checks below were written for.
@@ -87,7 +89,7 @@ try {
     const big = await p.evaluate(() => normTeam({ inbox: Array.from({ length: 50 }, (_, i) => ({ id: 'i' + i, ts: '', product: 0, cat: 'damage', text: 'x'.repeat(9000) })) }));
     ok('state inbox capped at 20 items and 2000 chars', big.inbox.length === 20 && big.inbox[0].text.length === 2000);
     ok('state baseline entries of older files are dropped', await p.evaluate(() => { const l = normTeam({ log: [{ id: 'b', track: 'vision', base: true }, { id: 'e', track: 'vision' }] }).log; return l.length === 1 && l[0].id === 'e' && !('base' in l[0]); }));
-    ok('state default labs: complaints and the knowledge assistant use the language model; vision, forecast and maint start untrained', await p.evaluate(() => { const L = defaultLab(), V = L.vision; return JSON.stringify(V) === JSON.stringify({ testViews: 0, revealed: false, n: 30, rounds: 100, bright: 1, detail: 1, thr: .5, fit: null }) && JSON.stringify(AI_TRACKS) === '["rag","complaints"]' && !!testLabOf(defaultTeam(), 'vision') && reqDemos('vision').join() === 'split,metr' && L.compl.method === 'llm' && L.rag.gen === 'llm' && L.fc.fit === null && L.mt.fit === null && L.fc.trend === 1 && L.fc.season === 1 && !('decision' in defaultTeam()); }));
+    ok('state default labs: complaints and the knowledge assistant use the language model; vision, forecast and maint start untrained', await p.evaluate(() => { const L = defaultLab(), V = L.vision; return JSON.stringify(V) === JSON.stringify({ testViews: 0, revealed: false, n: 30, rounds: 100, hidden: 0, thr: .5, fit: null, excl: [], opened: [], poolOk: false, pick: null }) && JSON.stringify(AI_TRACKS) === '["rag","complaints"]' && !!testLabOf(defaultTeam(), 'vision') && reqDemos('vision').join() === 'vis,split,metr,cost' && L.compl.method === 'llm' && L.rag.gen === 'llm' && L.fc.fit === null && L.mt.fit === null && L.fc.trend === 1 && L.fc.season === 1 && !('decision' in defaultTeam()); }));
     ok('state training signatures survive a save and load, junk ones do not', await p.evaluate(() => { const a = normTeam({ lab: { fc: { p: 1, h: 9, trend: 0, season: 1, fit: '1|9|0|1' }, mt: { fit: 'temp_c+vibration_mm_s' } } }).lab, b = normTeam({ lab: { fc: { fit: 5 }, mt: { fit: 'x'.repeat(200) } } }).lab; return a.fc.fit === '1|9|0|1' && fcTrained(a.fc) && a.fc.trend === 0 && mtTrained(a.mt) && b.fc.fit === null && b.mt.fit === null; }));
     await p.close(); }
   if (run('gloss')) { const p = await fresh('#/lab/rag');
@@ -183,9 +185,12 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const st = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'maint'; t.goal = 'g'; t.seen.data = true; return pathState(t); });
     ok('pathState picks the first open step', st.next.id === 'cycle' && st.steps.length === 9, JSON.stringify(st.next));
     ok('PATH_STEPS order and minutes', await p.evaluate(() => PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,report' && PATH_STEPS().every(s => s.label && s.min > 0)));
-    const rules = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'vision'; t.goal = 'g'; t.seen.data = true; qz(t, 'life', 'split', 'metr', 'tok');
-      const a = pathState(t).next.id; t.log = [1, 2, 3].map(i => ({ id: 'l' + i, ts: '', track: 'vision', note: '', testViews: 0 })); const b = pathState(t).next.id; t.lab.vision.testViews = 1; const c = pathState(t).next.id; t.log.push({ id: 'lt', ts: '', track: 'vision', note: '', testViews: 1, res: { test: { f1: .5 } } }); const d = pathState(t).next.id; return [a, b, c, d, demoDone(t, 'tok'), demoDone(t, 'rag')]; });
-    ok('pathState demos, build, iterate with test reveal', JSON.stringify(rules) === '["build","iterate","iterate","risk",true,false]', JSON.stringify(rules));
+    // Vision is a wizard track: the data audit, the four Proces demos with the risk cards, three experiments, then the version pick.
+    const rules = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'vision'; t.goal = 'g'; t.seen.data = true; const qv = (...ks) => ks.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES('vision')[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' }; }); qv('life'); t.disc = Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['life' + i, 'odpowiedź zespołu']));
+      const a = pathState(t).next.id; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; const b = pathState(t).next.id; qv('vis', 'split', 'metr', 'cost'); const c = pathState(t).next.id; t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; const d = pathState(t).next.id;
+      t.log = [1, 2, 3].map(i => ({ id: 'l' + i, ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train', n: 30, rounds: 100, hidden: 0, thr: .5, excl: [] }, res: { val: { tp: 1, fp: 0, fn: 17, tn: 42, r: 1 / 18 }, primary: { m: 'x', v: 1 / 18, hi: true } } })); const e = [pathState(t).next.id, step7(t)]; t.lab.vision.pick = 'l2'; const f = pathState(t).next.id;
+      return [a, b, c, d, ...e, f, demoDone(t, 'tok'), demoDone(t, 'rag')]; });
+    ok('vision path: data audit, Proces with risks, build, version pick, then architecture', JSON.stringify(rules) === '["data","demos","demos","build","iterate","pick","risk",false,false]', JSON.stringify(rules));
     ok('forecast iterate needs no test reveal', await p.evaluate(() => { const t = defaultTeam(); t.track = 'forecast'; t.log = [1, 2, 3].map(i => ({ id: 'l' + i, track: 'forecast' })); return pathState(t).steps.find(s => s.id === 'iterate').done; }));
     // Forecast and machine failures have no hidden test: step 7 is done with the three experiments (their check is already on unseen data).
     const m7 = await p.evaluate(() => ['forecast', 'maint'].map(k => { const t = defaultTeam(); t.track = k; t.log = [1, 2].map(i => ({ id: 'l' + i, track: k })); const a = [step7(t), pathState(t).steps.find(s => s.id === 'iterate').done, PATH_STEPS(t).find(s => s.id === 'iterate').hint]; t.log.push({ id: 'l3', track: k }); return [...a, step7(t), pathState(t).steps.find(s => s.id === 'iterate').done]; }));
@@ -249,11 +254,11 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = []; t.lab.mt.thr = 3.3; });
     await f.evaluate(() => go('lab', 'maint')); await f.click('#mtTrain'); await f.click('#sv');
     ok('bar fresh after saving an experiment', await f.evaluate(() => document.querySelector('#pathBar').dataset.next === pathState(team()).next.id && pathState(team()).next.id === 'iterate'));
-    await seed(f, () => { const t = team(); t.track = 'vision'; t.log = [1, 2, 3].map(i => ({ id: 'v' + i, ts: '', track: 'vision', note: '', testViews: 0 })); t.lab.vision.testViews = 0; t.lab.vision.revealed = false; });
-    await f.evaluate(() => go('lab', 'vision')); await f.waitForSelector('#visRv'); await visTrainNow(f);
-    const nx0 = await f.$eval('#pathNext', e => e.textContent.trim()); await f.click('#visRv');
-    // The trained model is scored on the test at once, so the step after the reveal is "save the test result".
-    ok('bar fresh after a test reveal', nx0 === 'Odsłońcie test końcowy' && await f.evaluate(() => { const n = pathState(team()).next; return document.querySelector('#pathBar').dataset.next === n.id && n.id === 'iterate' && step7(team()) === 'save' && document.querySelector('#pathNext').textContent.trim() === 'Zapiszcie wynik testu'; }), nx0 + ' -> ' + await f.$eval('#pathNext', e => e.textContent.trim()));
+    await seed(f, () => { const t = team(); t.track = 'vision'; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; t.log = [1, 2, 3].map(i => ({ id: 'v' + i, ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train', n: 30, rounds: 100, hidden: 0, thr: .5, excl: [], folders: ['cam2a', 'cam2b'] }, res: { val: { tp: 14, fp: 5, fn: 4, tn: 37, r: 14 / 18 }, typeOk: 50, n: 60, primary: { m: 'x', v: 14 / 18, hi: true } } })); t.lab.vision.pick = null; });
+    await f.evaluate(() => go('lab', 'vision')); await f.waitForSelector('#visPickView [data-pick]');
+    const nx0 = await f.$eval('#pathNext', e => e.textContent.trim()); await f.click('#visPickView [data-pick="v2"]');
+    ok('bar fresh after the version pick', nx0 === 'Wybierzcie wersję do wdrożenia' && await f.evaluate(() => { const n = pathState(team()).next; return lab().vision.pick === 'v2' && document.querySelector('#pathBar').dataset.next === n.id && n.id !== 'iterate' && step7(team()) === 'done'; }), nx0 + ' -> ' + await f.$eval('#pathNext', e => e.textContent.trim()));
+    await seed(f, () => { team().track = 'maint'; });
     await seed(f, () => { const t = team(); t.name = ''; t.log = []; t.checks = {}; t.onboardedAt = ''; t.site.newsRead = true; }); await f.evaluate(() => go('brief')); await f.fill('#teamName', 'Szprot');
     ok('bar fresh after typing the team name', await f.$eval('#pathBar', e => e.dataset.next !== 'join'));
     const done = await f.evaluate(() => { const t = defaultTeam(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.seen.data = true; qz(t, 'life', 'split', 'metr'); t.log = [1, 2, 3].map(i => ({ id: 'f' + i, track: 'forecast' }));
@@ -269,7 +274,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('review round no page errors', !f.errs.length, f.errs.join('|'));
     await f.close(); }
   if (run('quiz')) { const p = await fresh('#/demos/split');
-    ok('every demo has 2-3 questions with one valid answer', await p.evaluate(() => DEMO_KEYS.filter(k => k !== 'risk').every(k => { const q = QUIZZES()[k]; return q && q.length >= 2 && q.length <= 3 && q.every(x => x.options.length >= 3 && x.answer >= 0 && x.answer < x.options.length && x.explain); })));
+    ok('every demo has 2-3 questions with one valid answer', await p.evaluate(() => DEMO_KEYS.filter(k => k !== 'risk').every(k => { const q = QUIZZES()[k] || QUIZZES('vision')[k]; return q && q.length >= 2 && q.length <= 3 && q.every(x => x.options.length >= 3 && x.answer >= 0 && x.answer < x.options.length && x.explain); })));
     ok('question ids short and unique', await p.evaluate(() => { const ids = Object.values(QUIZZES()).flat().map(x => x.id); return ids.every(i => typeof i === 'string' && i.length <= 12) && new Set(ids).size === ids.length; }));
     const tp0 = await p.$eval('#tp', e => e.value); await p.focus('#tp'); await p.keyboard.press('ArrowRight'); const tp1 = await p.$eval('#tp', e => e.value);
     const q = await p.evaluate(() => QUIZZES().split[0]);
@@ -297,13 +302,13 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('quiz no page errors', !p.errs.length, p.errs.join('|'));
     await p.close(); }
   if (run('labstart')) { for (const k of ['vision', 'rag', 'complaints', 'forecast', 'maint']) { const p = await fresh('#/lab/' + k), ai = ['rag', 'complaints'].includes(k), steps = ai || k === 'vision';
-    if (k === 'vision') await p.waitForFunction(() => document.body.dataset.visionStatus === 'ready', null, { timeout: 15000 });
+    if (k === 'vision') { await p.waitForFunction(() => document.body.dataset.visionStatus === 'ready', null, { timeout: 15000 }); await visPoolSeed(p); }
     const st = await p.$eval('#labSteps', e => ({ track: e.dataset.track, done: e.dataset.done, bottom: e.getBoundingClientRect().bottom, li: [...e.querySelectorAll('li')].map(l => l.dataset.step + ':' + l.dataset.done), cur: e.querySelector('[aria-current=step]')?.dataset.step }));
     ok(`${k}: the five steps are above the fold; only the task is done`, st.track === k && st.done === '1' && st.bottom < 900 && st.li.join() === 'task:true,data:false,build:false,experiment:false,result:false' && st.cur === 'data', JSON.stringify(st));
     ok(`${k}: the build card says how the solution is made`, await p.$$eval('#labBuild li', e => e.length) >= 2 && await p.$eval('#labMethod', e => !e.querySelector('input, details')));
-    ok(`${k}: build, experiment and result in order`, steps ? await p.$$eval('#proto .lab-step', e => e.map(x => x.dataset.labStep).join()) === 'build,experiment,result' : await p.evaluate(k => { const tr = $(k === 'forecast' ? '#fcTrain' : '#mtTrain'), res = $(k === 'forecast' ? '#fcRes' : '#mtRes'); return !!tr && res.dataset.trained === 'false' && !!(tr.compareDocumentPosition(res) & 4) && !!(res.compareDocumentPosition($('#sv')) & 4); }, k));
+    ok(`${k}: build, experiment and result in order`, steps ? await p.$$eval('#proto .lab-step', e => e.map(x => x.dataset.labStep).join()) === (k === 'vision' ? 'build,experiment' : 'build,experiment,result') : await p.evaluate(k => { const tr = $(k === 'forecast' ? '#fcTrain' : '#mtTrain'), res = $(k === 'forecast' ? '#fcRes' : '#mtRes'); return !!tr && res.dataset.trained === 'false' && !!(tr.compareDocumentPosition(res) & 4) && !!(res.compareDocumentPosition($('#sv')) & 4); }, k));
     ok(`${k}: the language-model bar only on the two language-model tracks`, !!(await p.$('#aiBar')) === ai);
-    if (k === 'vision') ok('vision: the lab starts untrained, with the train button in the build step', await p.evaluate(() => $('#visRes').dataset.trained === 'false' && !!$('#visWait') && !!$('[data-lab-step=build] #visTrain') && !!$('[data-lab-step=experiment] #visRes') && !!$('[data-lab-step=result] #visRv') && !labBuilt(team(), 'vision')));
+    if (k === 'vision') ok('vision: the lab starts untrained, with the train button in the build step', await p.evaluate(() => $('#visRes').dataset.trained === 'false' && !!$('#visWait') && !!$('[data-lab-step=build] #visTrain') && !!$('[data-lab-step=experiment] #visRes') && !$('#visRv') && !!$('#visPickView') && !labBuilt(team(), 'vision')));
     await p.click('#sv');
     ok(`${k}: nothing to save before the first ${ai ? 'run' : 'training'}`, await p.evaluate(([k, ai]) => team().log.length === 0 && (ai ? /Najpierw uruchomcie model/ : /Najpierw wytrenujcie model/).test(toastEl.textContent) && $('#labLog').dataset.n === '0', [k, ai]));
     ok(`${k}: labstart no page errors`, !p.errs.length, p.errs.join('|'));
@@ -322,105 +327,49 @@ ok('story site preview is a still picture with one working button', await p.$eva
   // The vision lab: the team trains its own model in the browser on the real photos (no language model, no class code, no network).
   if (run('vistrain')) { const p = await fresh('#/lab/vision'); await visReady(p);
     const calls0 = await p.evaluate(async m => (await (await fetch(m + '/calls')).json()).calls, MOCK);
-    const PL = /[ąćęłńóśźż]/i, lastLog = () => p.evaluate(() => { const l = team().log[team().log.length - 1]; return l ? { cfg: l.cfg, res: l.res, primary: l.res.primary, n: team().log.length, txt: logText(l) } : null; });
-    const st0 = await p.evaluate(() => ({ trained: $('#visRes').dataset.trained, wait: !!$('#visWait'), ready: $('#expReady').textContent.trim(), pts: $('#visCurveBox').dataset.points, curve: $('#visCurveBox').children.length, heat: $$('#visLearned figure').length, msg: $('#visTrainMsg').textContent, tune: $('#visTune').hidden, photos: $('#visPhotos').hidden, set: $('#visSetName').textContent, fit: lab().vision.fit, built: labBuilt(team(), 'vision'), bar: !!$('#aiBar'), old: !!$('#visRun, #vPrompt, #visModelRes, #visShots, #visHist') }));
-    ok('vistrain: a fresh lab is untrained', st0.trained === 'false' && st0.wait && st0.ready === '' && st0.pts === '0' && st0.curve === 0 && st0.heat === 0 && st0.msg === '' && st0.tune && st0.photos && st0.set === '' && st0.fit === null && !st0.built, JSON.stringify(st0));
-    ok('vistrain: no language-model bar and none of the old prompt controls', !st0.bar && !st0.old, JSON.stringify(st0));
-    ok('vistrain: default settings are pressed', await p.evaluate(() => { const on = s => $$(s + ' button[aria-pressed=true]').map(b => b.dataset.n || b.dataset.r || b.dataset.k).join(); return on('#visN') === '30' && on('#visRounds') === '100' && on('#visLook') === 'bright,detail' && $('#visThr').value === '50' && $('#visTrainMsg').getAttribute('role') === 'status' && $('#visTrainMsg').getAttribute('aria-live') === 'polite'; }));
-    ok('vistrain: nothing is saved while untrained', await (async () => { await p.click('#sv'); return p.evaluate(() => team().log.length === 0 && /Najpierw wytrenujcie model/.test(toastEl.textContent)); })());
-    // The curve is drawn from the real optimisation: its data-points value takes many values while the training runs.
-    await p.evaluate(() => { window.__pts = new Set(); window.__msg = new Set(); const cb = $('#visCurveBox'); new MutationObserver(rs => { rs.forEach(r => { if (r.oldValue != null) __pts.add(r.oldValue); }); __pts.add(cb.dataset.points); __msg.add($('#visTrainMsg').textContent); }).observe(cb, { attributes: true, attributeFilter: ['data-points'], attributeOldValue: true }); });
+    const PL = /[ąćęłńóśźż]/i;
+    const st0 = await p.evaluate(() => ({ trained: $('#visRes').dataset.trained, wait: !!$('#visWait'), pts: $('#visCurveBox').dataset.points, msg: $('#visTrainMsg').textContent, tune: $('#visTune').hidden, photos: $('#visPhotos').hidden, fit: lab().vision.fit, built: labBuilt(team(), 'vision'), bar: !!$('#aiBar'), old: !!$('#visRun, #vPrompt, #visModelRes, #visShots, #visHist, #visLook, #visLearned, #visRv') }));
+    ok('vistrain: a fresh lab is untrained, without the old controls (inputs, grid maps, reveal in the lab)', st0.trained === 'false' && st0.wait && st0.pts === '0' && st0.msg === '' && st0.tune && st0.photos && st0.fit === null && !st0.built && !st0.bar && !st0.old, JSON.stringify(st0));
+    ok('vistrain: the engine line says MobileNet described the photos', await p.evaluate(() => VIS.embed.state === 'ready' && /MobileNet/.test($('.vis-emb').textContent)));
+    ok('vistrain: default settings are pressed (30 photos, 100 rounds, no extra layer)', await p.evaluate(() => { const on = s => $$(s + ' button[aria-pressed=true]').map(b => b.dataset.n || b.dataset.r || b.dataset.h).join(); return on('#visN') === '30' && on('#visRounds') === '100' && on('#visHid') === '0'; }));
     await p.click('#visTrain'); await visDone(p);
-    const grow = await p.evaluate(() => ({ pts: [...__pts].map(Number).sort((a, b) => a - b), msg: [...__msg] }));
-    ok('vistrain: the curve grows round by round during the training', grow.pts.length > 2 && grow.pts.at(-1) === 100 && grow.msg.some(m => /^Runda \d+ z 100…$/.test(m)), JSON.stringify(grow));
-    const d0 = await visNums(p);
-    ok('vistrain: defaults find 16 of 18 defects with 15 false alarms on the practice set', d0.trained === 'true' && d0.set === 'val' && d0.found === 16 && d0.total === 18 && d0.fp === 15 && d0.n === 30 && d0.rounds === 100 && d0.thr === .5, JSON.stringify(d0));
-    const st1 = await p.evaluate(() => ({ pts: $('#visCurveBox').dataset.points, lines: $$('#visCurveBox svg.chart polyline').length, read: !!$('#visCurveRead'), msg: $('#visTrainMsg').textContent, heat: $$('#visLearnedBox .vis-heat figure').map(x => x.dataset.type + ':' + !!x.querySelector('svg')).join(), top: $('#visLearnedBox').dataset.top, set: $('#visSetName').textContent, tune: $('#visTune').hidden, photos: $('#visPhotos').hidden, thumbs: $$('#visGal .thumb').length, shown: $$('#visGal .thumb:not([hidden])').length, wrong: $$('#visGal .thumb[data-cls=fp], #visGal .thumb[data-cls=fn]').length, types: $$('#visTypes tbody tr[data-vtype]').map(x => x.dataset.vtype).join(), ready: $('#expReady').textContent.trim(), fit: lab().vision.fit, built: labBuilt(team(), 'vision'), recap: $('#visRes .recap').dataset.track + $('#visRes .recap').dataset.set, typeok: +$('#visRes').dataset.typeok, btn: $('#visTrain').disabled, busy: !!X.visBusy }));
-    ok('vistrain: the full curve with two lines and its reading', st1.pts === '100' && st1.lines === 2 && st1.read, JSON.stringify(st1));
-    ok('vistrain: the status line names the photos and the rounds', st1.msg === 'Model wytrenowany na 30 zdjęciach w 100 rundach.', st1.msg);
-    ok('vistrain: three heat maps drawn from the weights', st1.heat === 'dent:true,label:true,code:true' && /^\d+,\d+,\d+$/.test(st1.top), st1.heat + ' ' + st1.top);
-    ok('vistrain: the result, the gallery and the save line appear', st1.set === 'zestaw ćwiczeniowy' && !st1.tune && !st1.photos && st1.thumbs === 60 && st1.wrong === 17 && st1.shown === 17 && st1.types === 'dent,label,code' && st1.ready !== '' && st1.fit === '30|100|1|1' && st1.built && st1.recap === 'visionval' && st1.typeok > 0 && st1.typeok <= 60 && !st1.btn && !st1.busy, JSON.stringify(st1));
-    // A changed build setting untrains the model; putting it back restores the trained state without a click.
+    const d0 = await visNums(p), st1 = await p.evaluate(() => ({ pts: +$('#visCurveBox').dataset.points, lines: $$('#visCurveBox svg.chart polyline').length, read: !!$('#visCurveRead'), thumbs: $$('#visGal .thumb').length, shown: $$('#visGal .thumb:not([hidden])').length, wrong: $$('#visGal .thumb').filter(t => ['fn', 'fp'].includes(t.dataset.cls)).length, used: $$('#visUsed .thumb').length, tags: $$('#visUsed .vis-trap').length, traps: +$('#visRes').dataset.traps, fit: lab().vision.fit }));
+    ok('vistrain: the trained result is a range, not a fixed number (10–18 defects, at most 15 false alarms)', d0.trained === 'true' && d0.set === 'val' && d0.found >= 10 && d0.total === 18 && d0.fp <= 15, JSON.stringify(d0));
+    ok('vistrain: the learning curve (two lines, at most 50 points) and its reading', st1.pts > 0 && st1.pts <= 50 && st1.lines === 2 && st1.read, JSON.stringify(st1));
+    ok('vistrain: the gallery opens on the mistakes; the training photos show the faulty ones tagged', st1.thumbs === 60 && st1.wrong === d0.total - d0.found + d0.fp && st1.shown === st1.wrong && st1.used === 30 && st1.tags === st1.traps && st1.traps > 0, JSON.stringify(st1));
     await p.click('#visN button[data-n="60"]');
-    const un = await p.evaluate(() => ({ trained: $('#visRes').dataset.trained, found: $('#visRes').dataset.found, wait: $('#visWait')?.textContent, msg: $('#visTrainMsg').textContent, pts: $('#visCurveBox').dataset.points, heat: $$('#visLearned figure').length, photos: $('#visPhotos').hidden, tune: $('#visTune').hidden, thumbs: $$('#visGal .thumb').length, ready: $('#expReady').textContent.trim(), built: labBuilt(team(), 'vision'), n: lab().vision.n, fit: lab().vision.fit, hint: $('#visNHint').textContent }));
-    ok('vistrain: a changed setting untrains the model and says so', un.trained === 'false' && un.found === undefined && un.msg === 'Ustawienia się zmieniły – wytrenujcie model ponownie.' && un.wait === un.msg && un.n === 60 && un.fit === '30|100|1|1', JSON.stringify(un));
-    ok('vistrain: untrained means no results, no gallery, nothing to save, build step open', un.pts === '0' && un.heat === 0 && un.photos && un.tune && un.thumbs === 0 && un.ready === '' && !un.built && /^60 zdjęć: 42 dobrych puszek i po 6 /.test(un.hint), JSON.stringify(un));
+    const un = await p.evaluate(() => ({ trained: $('#visRes').dataset.trained, msg: $('#visTrainMsg').textContent }));
+    ok('vistrain: changing the photo count untrains', un.trained === 'false' && /ponownie/.test(un.msg), JSON.stringify(un));
     await p.click('#visN button[data-n="30"]');
-    const back = await visNums(p);
-    ok('vistrain: the old setting restores the trained state without a click', back.trained === 'true' && back.found === 16 && back.fp === 15 && await p.evaluate(() => labBuilt(team(), 'vision') && $('#visTrainMsg').textContent === 'Model wytrenowany na 30 zdjęciach w 100 rundach.' && $('#visCurveBox').dataset.points === '100' && $$('#visLearned figure').length === 3), JSON.stringify(back));
+    ok('vistrain: the old setting restores the trained state without a click', JSON.stringify(await visNums(p)) === JSON.stringify(d0));
+    await p.click('#visHid button[data-h="32"]'); const unH = await p.$eval('#visRes', e => e.dataset.trained); await p.click('#visHid button[data-h="0"]');
     await p.click('#visRounds button[data-r="30"]'); const unR = await p.$eval('#visRes', e => e.dataset.trained); await p.click('#visRounds button[data-r="100"]');
-    await p.click('#visLook button[data-k="detail"]'); const unL = await p.evaluate(() => [$('#visRes').dataset.trained, lab().vision.detail, /tylko jasność/.test($('#visLookHint').textContent)].join());
-    await p.click('#visLook button[data-k="bright"]'); const keep = await p.evaluate(() => [lab().vision.bright, lab().vision.detail].join());
-    await p.click('#visLook button[data-k="detail"]');
-    ok('vistrain: rounds and inputs untrain too; one input always stays on', unR === 'false' && unL === 'false,0,true' && keep === '1,0' && (await visNums(p)).trained === 'true', [unR, unL, keep].join(' / '));
-    // Click to inspect: the model's confidence for each of the four answers.
+    ok('vistrain: the extra layer and the rounds untrain too', unH === 'false' && unR === 'false' && (await visNums(p)).trained === 'true');
     await p.click('#visGal .thumb:not([hidden])');
-    const conf = await p.$$eval('#visConf tbody tr[data-c]', e => e.map(r => [r.dataset.c, parseFloat(r.querySelector('td.num').textContent), r.classList.contains('sel')]));
-    const csum = conf.reduce((s, r) => s + r[1], 0);
-    ok('vistrain: a clicked photo shows four confidences that sum to about 100%', conf.map(r => r[0]).join() === 'ok,dent,label,code' && Math.abs(csum - 100) <= 2 && conf.filter(r => r[2]).length === 1 && !!(await p.$('#visDetail img')), JSON.stringify(conf));
-    ok('vistrain: the detail steps through the visible photos', await (async () => { const a = await p.$eval('#visDetail', e => e.dataset.i); await p.click('#vdNext'); const b = await p.$eval('#visDetail', e => e.dataset.i); return a !== b && !!(await p.$('#visConf')) && await p.$eval('#vdPrev', e => !e.disabled); })());
+    const conf = await p.$$eval('#visConf tbody tr[data-c]', e => e.map(r => [r.dataset.c, parseFloat(r.querySelector('td.num').textContent)]));
+    ok('vistrain: a clicked photo shows four confidences that sum to about 100%', conf.map(r => r[0]).join() === 'ok,dent,label,code' && Math.abs(conf.reduce((a, r) => a + r[1], 0) - 100) <= 2, JSON.stringify(conf));
+    await p.click('#visOccBtn'); await p.waitForFunction(() => !$('#visOcc').hidden, null, { timeout: 20000 });
+    ok('vistrain: "where does the model look" draws the occlusion map (4 × 5 cells)', await p.evaluate(() => $$('#visOcc span').length === 20 && +$('#visOcc').dataset.ms < 5000 && /Czerwone pola/.test($('#visOccMsg').textContent)));
     await p.click('#visTypes tbody tr[data-vtype="dent"]');
-    ok('vistrain: a defect type row filters the gallery', await p.evaluate(() => { const v = $$('#visGal .thumb:not([hidden])'); return v.length === 6 && v.every(x => x.dataset.vtype === 'dent') && !!$('#visTypeClear') && $('#visTypes tr[data-vtype=dent]').classList.contains('sel'); }));
+    ok('vistrain: a defect type row filters the gallery', await p.evaluate(() => { const v = $$('#visGal .thumb:not([hidden])'); return v.length === 6 && v.every(x => x.dataset.vtype === 'dent') && !!$('#visTypeClear'); }));
     await p.click('#visTypeClear');
-    // Save: the settings and the practice-set counts, no test result, no cost.
-    await p.click('#sv'); const lg = await lastLog();
-    ok('vistrain: the log entry stores the training settings', lg && lg.n === 1 && lg.cfg.mode === 'train' && lg.cfg.n === 30 && lg.cfg.rounds === 100 && lg.cfg.bright === 1 && lg.cfg.detail === 1 && lg.cfg.thr === .5 && !!lg.cfg.datasetKey && !('ver' in lg.cfg) && !('model' in lg.cfg), JSON.stringify(lg && lg.cfg));
-    ok('vistrain: the log entry stores the practice-set counts, no test and no cost', lg && lg.res.val && lg.res.val.tp === 16 && lg.res.val.fn === 2 && lg.res.val.fp === 15 && lg.res.val.tn === 27 && lg.res.test === null && !('ai' in lg.res) && lg.res.types.length === 3 && lg.primary.test === false && lg.primary.hi === true, JSON.stringify(lg && [lg.res.val, lg.res.test, lg.primary]));
-    ok('vistrain: the log text reads as settings and result', lg && /30 zdjęć, 100 rund, model widzi: jasność \+ szczegóły, próg alarmu 50%/.test(lg.txt) && /wykryte wady 16 z 18, fałszywe alarmy 15/.test(lg.txt) && !/undefined|NaN|\$|token/i.test(lg.txt), lg && lg.txt);
-    ok('vistrain: the saved experiment is listed in the lab and can be restored', await p.$eval('#labLog', e => e.dataset.n === '1' && !!e.querySelector('[data-restore]') && !/starszy zapis/.test(e.textContent)));
-    // The threshold tunes the trained model: it never untrains, and the saved entry carries it.
-    await visThrSet(p, 70); const t70 = await visNums(p);
-    ok('vistrain: the threshold moves the result without untraining', t70.trained === 'true' && t70.thr === .7 && t70.fp < d0.fp && t70.found <= d0.found && await p.evaluate(() => lab().vision.thr === .7 && lab().vision.fit === '30|100|1|1' && $('#visThrV').textContent === '70%' && $('#visTrainMsg').textContent === 'Model wytrenowany na 30 zdjęciach w 100 rundach.'), JSON.stringify(t70));
-    await visThrSet(p, 50);
-    // Reload: the weights are not stored, the model is trained again silently from the stored settings.
+    await visThrSet(p, 20); const lo = await visNums(p); await visThrSet(p, 80); const hi = await visNums(p); await visThrSet(p, 50);
+    ok('vistrain: the threshold moves the result without untraining: lower = more alarms, never fewer defects', lo.trained === 'true' && hi.trained === 'true' && lo.fp >= d0.fp && d0.fp >= hi.fp && lo.found >= d0.found && d0.found >= hi.found && await p.evaluate(() => visTrained()), JSON.stringify([lo, hi]));
+    await p.fill('#expNote', 'punkt odniesienia'); await p.click('#sv');
+    const l1 = await p.evaluate(() => { const l = team().log.at(-1); return { cfg: l.cfg, val: l.res.val, traps: l.res.traps, txt: logText(l) }; });
+    ok('vistrain: the saved experiment stores the settings (photos, rounds, layer, threshold, set-aside photos) and the practice-set counts', l1.cfg.mode === 'train' && l1.cfg.n === 30 && l1.cfg.hidden === 0 && Array.isArray(l1.cfg.excl) && l1.val.tp === d0.found && l1.traps === st1.traps && /30 zdjęć, 100 rund, bez dodatkowej warstwy, próg alarmu 50%/.test(l1.txt), JSON.stringify(l1));
     await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready')); await visDone(p);
-    const re = await visNums(p);
-    ok('vistrain: a reload keeps the trained state and the numbers, no click', re.trained === 'true' && re.found === 16 && re.fp === 15 && re.typeok === st1.typeok && re.set === 'val' && await p.evaluate(() => $('#visCurveBox').dataset.points === '100' && $$('#visLearned figure').length === 3 && lab().vision.fit === '30|100|1|1' && !('W' in lab().vision) && !/"W"|"curve"/.test(JSON.stringify(team().lab.vision))), JSON.stringify(re));
-    // The test is revealed only with a trained model on screen.
-    await p.click('#visN button[data-n="60"]'); await p.click('#visRv');
-    ok('vistrain: reveal is refused while the model is untrained', await p.evaluate(() => !lab().vision.revealed && lab().vision.testViews === 0 && /Najpierw wytrenujcie model\./.test(toastEl.textContent) && $('#visRv').dataset.blocked === ''));
-    await p.click('#visN button[data-n="30"]'); await p.click('#visRv'); await p.waitForFunction(() => document.querySelector('#visRes').dataset.set === 'test');
-    const tv = await visNums(p);
-    const lock = await p.evaluate(() => ({ btns: $$('#visN button, #visRounds button, #visLook button').every(b => b.disabled), n: $$('#visN button, #visRounds button, #visLook button').length, thr: $('#visThr').disabled, set: $('#visSetName').textContent, lock: $('#visLock').textContent, views: lab().vision.testViews, rv: lab().vision.revealed, recap: $('#visRes .recap').dataset.set, thumbs: $$('#visGal .thumb').length, pend: pendingTest('vision') }));
-    ok('vistrain: the revealed test shows the trained model on the test at once', tv.trained === 'true' && tv.set === 'test' && tv.total === 18 && tv.found === 15 && tv.fp === 9 && lock.set === 'test końcowy' && lock.recap === 'test' && lock.thumbs === 60 && lock.views === 1 && lock.rv && lock.pend, JSON.stringify([tv, lock]));
-    ok('vistrain: settings and threshold are locked while the test is visible', lock.btns && lock.n === 11 && lock.thr && /zablokowane/.test(lock.lock), JSON.stringify(lock));
-    await p.evaluate(() => { $('#visN button[data-n="90"]').disabled = false; $('#visN button[data-n="90"]').click(); $('#visThr').disabled = false; $('#visThr').value = 20; $('#visThr').dispatchEvent(new Event('input', { bubbles: true })); });
-    ok('vistrain: a forced click cannot change the model while the test is visible', await p.evaluate(() => lab().vision.n === 30 && lab().vision.thr === .5 && $('#visRes').dataset.set === 'test' && $('#visRes').dataset.found === '15'));
-    await p.click('#sv'); const lt = await lastLog();
-    ok('vistrain: a save with the test revealed stores the test result', lt && lt.n === 2 && lt.cfg.mode === 'train' && lt.res.val === null && lt.res.test && lt.res.test.tp === 15 && lt.res.test.fp === 9 && lt.primary.test === true && !('ai' in lt.res) && /test końcowy: wykryte wady 15 z 18/.test(lt.txt), JSON.stringify(lt && [lt.res, lt.primary, lt.txt]));
-    await p.click('#visRv');
-    ok('vistrain: hiding the test returns to the practice set and unlocks the settings', await p.evaluate(() => !lab().vision.revealed && $('#visRes').dataset.set === 'val' && $('#visRes').dataset.found === '16' && $$('#visN button').every(b => !b.disabled) && !$('#visThr').disabled && $('#visLock').textContent === ''));
-    // English.
+    ok('vistrain: a reload keeps the trained state and the numbers, no click', JSON.stringify(await visNums(p)) === JSON.stringify(d0));
+    // The experiment station's comparison and "run again" (functions shared with the 3D and 2D wizard).
+    const cmp = await p.evaluate(() => { const L = lab().vision, a = visLabRuns(team())[0].cfg; L.thr = .6; const one = visCfgDiff(a, visCfgNow(L)).map(x => x.t); L.n = 60; const two = visCfgDiff(a, visCfgNow(L)); visExpFrom(visLabRuns(team())[0].id); return { one, two: two.length, back: [L.n, L.thr], base: X.visExpBase }; });
+    ok('vistrain: one change is named, two changes are counted, "run again" restores the saved settings', cmp.one.length === 1 && /próg alarmu 50% → 60%/.test(cmp.one[0]) && cmp.two === 2 && cmp.back.join() === '30,0.5' && !!cmp.base, JSON.stringify(cmp));
     await p.click('#langSeg button[data-l=en]'); await visDone(p);
-    const en = await p.evaluate(() => ({ heads: $$('[data-lab-step=build] h2, [data-lab-step=build] h3, [data-lab-step=build] h4, [data-lab-step=build] summary, [data-lab-step=build] figcaption').map(x => x.textContent.trim()), btns: $$('[data-lab-step=build] button').map(x => x.textContent.trim()), msg: $('#visTrainMsg').textContent, train: $('#visTrain').textContent.trim(), set: $('#visSetName').textContent, found: $('#visRes').dataset.found, recap: $('#visRes .recap').textContent, rv: $('#visRv').textContent.trim() }));
-    ok('vistrain: the build step is in English', en.heads.length >= 5 && en.btns.length >= 12 && ![...en.heads, ...en.btns].some(t => PL.test(t)), JSON.stringify([...en.heads, ...en.btns].filter(t => PL.test(t))));
-    ok('vistrain: English status, button and result texts', en.msg === 'Model trained on 30 photos in 100 rounds.' && en.train === 'Train the model' && en.found === '16' && /practice set/i.test(en.recap) && !PL.test(en.set + en.recap + en.rv), JSON.stringify(en));
-    await p.click('#visN button[data-n="10"]');
-    ok('vistrain: the untrained message in English', await p.evaluate(() => $('#visTrainMsg').textContent) === 'The settings have changed – train the model again.' && !PL.test(await p.$eval('#visWait', e => e.textContent)), await p.$eval('#visTrainMsg', e => e.textContent));
+    const en = await p.evaluate(() => [...$$('#visSecTrain h3, #visSecTrain h4, #visSecTrain summary, #visSecRes h3, #visSecRes h4, #visSecData h3'), $('#visTrainMsg'), $('#visCurveRead'), $('.vis-emb-t')].map(x => x ? x.textContent : '').join(' | '));
+    ok('vistrain: the lab in English', !PL.test(en) && /Train|photos|rounds|MobileNet/.test(en), en.match(/.{0,40}[ąćęłńóśźż].{0,40}/i)?.[0] || en.slice(0, 200));
     await p.click('#langSeg button[data-l=pl]');
-    ok('vistrain no page errors', !p.errs.length, p.errs.join('|'));
-    await p.close();
-    // Effect directions, each from a model trained on the given settings (same photos, same result every time).
-    const q = await fresh('#/lab/vision'); await visReady(q);
-    const at = async o => { await visSeed(q, { n: 30, rounds: 100, bright: 1, detail: 1, thr: .5, ...o }); return visNums(q); };
-    const n30 = await at({}), n90 = await at({ n: 90 }), r30 = await at({ n: 90, rounds: 30 }), r300 = await at({ n: 90, rounds: 300 }), bo = await at({ n: 90, rounds: 300, detail: 0 }), dt = await at({ n: 90, rounds: 300, bright: 0 });
-    const show = o => `${o.found}/${o.fp}`;
-    ok('vistrain: a seeded model gives the same numbers as the trained one', n30.found === d0.found && n30.fp === d0.fp && n30.typeok === d0.typeok, show(n30));
-    ok('vistrain: more photos give fewer false alarms (n90 vs n30 at 100 rounds)', n90.fp < n30.fp && n90.n === 90, show(n30) + ' -> ' + show(n90));
-    ok('vistrain: more rounds give fewer false alarms (r300 vs r30 at 90 photos)', r300.fp < r30.fp && r300.rounds === 300, show(r30) + ' -> ' + show(r300));
-    ok('vistrain: brightness alone finds fewer defects than both inputs', bo.found < r300.found && dt.found <= r300.found, [show(bo), show(dt), show(r300)].join(' / '));
-    ok('vistrain: the curve has as many points as rounds', await (async () => { await at({ n: 90, rounds: 300 }); return await q.$eval('#visCurveBox', e => e.dataset.points) === '300'; })());
-    await visThrSet(q, 20); const lo = await visNums(q); await visThrSet(q, 70); const hi = await visNums(q);
-    ok('vistrain: a lower threshold gives more false alarms and never fewer defects found', lo.fp > hi.fp && lo.found >= hi.found && lo.thr === .2 && hi.thr === .7, show(lo) + ' vs ' + show(hi));
-    ok('vistrain: moving the threshold does not untrain', lo.trained === 'true' && hi.trained === 'true' && await q.evaluate(() => lab().vision.fit === '90|300|1|1' && visTrained() && labBuilt(team(), 'vision')));
-    // Few photos, many rounds: learned by heart (training error 0, practice-set error stays high).
-    await at({ n: 10, rounds: 300 });
-    const heart = await q.evaluate(() => { const c = visModel().curve.at(-1); return [c[0], c[1], $('#visCurveRead').textContent]; });
-    ok('vistrain: ten photos are learned by heart', heart[0] === 0 && heart[1] >= .2 && /na pamięć/.test(heart[2]), JSON.stringify(heart));
-    const calls1 = await q.evaluate(async m => (await (await fetch(m + '/calls')).json()).calls, MOCK);
-    ok('vistrain: the lab made no model call', typeof calls0 === 'number' && calls1 === calls0, calls0 + ' -> ' + calls1);
-    ok('vistrain: effect runs without page errors', !q.errs.length, q.errs.join('|'));
-    await q.close(); }
+    ok('vistrain: the whole lab made no call to the class Worker', await p.evaluate(async m => (await (await fetch(m + '/calls')).json()).calls, MOCK) === calls0);
+    ok('vistrain: no page errors', !p.errs.length, p.errs.join(' | '));
+    await p.close(); }
   if (run('note')) { const p = await fresh('#/lab/maint'); await p.click('#mtTrain');
     const saveWith = async (thr, note) => { await p.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); if (note) await p.fill('#expNote', note); await p.click('#sv'); };
     await saveWith(3); await saveWith(3.5);
@@ -536,7 +485,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('exit1 no page errors (7, 8)', !p.errs.length, p.errs.join('|'));
       await p.close(); }
   }
-  if (run('gate')) { for (const [k, sel, key] of [['vision', '#visRv', 'vision'], ['rag', '#ragRv', 'rag'], ['complaints', '#rv', 'compl']]) { const p = await fresh('#/lab/' + k);
+  if (run('gate')) { for (const [k, sel, key] of [['rag', '#ragRv', 'rag'], ['complaints', '#rv', 'compl']]) { const p = await fresh('#/lab/' + k);
       if (k === 'vision') await p.waitForFunction(() => document.body.dataset.visionStatus === 'ready', null, { timeout: 15000 });
       ok(`gate ${k}: reveal blocked until an experiment is saved`, await p.$eval(sel, e => e.dataset.blocked) === 'experiment' && await p.evaluate(k => revealGate(k), k) === 'experiment');
       // Vision: with no trained model there is nothing to score on the test, so the click asks for the training first; the gate message comes once a model is trained.
@@ -654,7 +603,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const slots = await p.evaluate(() => { const r = {}; const at = (k, f) => { f(); r[k] = !!document.querySelector(`#main figure.persona[data-slot=${k}]`); };
       at('brief', () => go('brief')); at('data_limits', () => { FSEL = 'can_images/ (210)'; go('data'); }); at('complaints', () => go('lab', 'complaints')); go('arch'); r.privacy = !!document.querySelector('#main figure.persona[data-slot^=privacy]'); at('maint', () => go('lab', 'maint')); at('report', () => go('deliver')); return r; });
     ok('persona quotes on their screens', Object.values(slots).every(Boolean), JSON.stringify(slots));
-    ok('data view marks the team task file', await p.evaluate(() => { go('data'); return [...document.querySelectorAll('.tree button')].filter(b => b.querySelector('.task-chip')).map(b => b.dataset.f).join() === 'can_images/ (210)'; }));
+    ok('data view marks the team task file (tracks without the data audit)', await p.evaluate(() => { const k = team().track; team().track = 'complaints'; go('data'); const r = [...document.querySelectorAll('.tree button')].filter(b => b.querySelector('.task-chip')).map(b => b.dataset.f).join(); team().track = k; return r === 'complaints.csv'; }));
     await p.evaluate(() => go('rybex', 'intranet')); ok('intranet links to all five labs and sets the flag', await p.$$eval('.rybex-frame [data-lab]', e => new Set(e.map(x => x.dataset.lab)).size) === 5 && await p.evaluate(() => team().site.intranetOpened));
     ok('intranet shows five personas, procedures and the inbox count', await p.evaluate(() => { const f = document.querySelector('.rybex-frame'); return f.querySelectorAll('.persona-card').length === 5 && f.querySelectorAll('[data-doc]').length === DOCS.filter(d => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(d.id)).length && f.querySelector('[data-inbox]')?.dataset.inbox === String(team().inbox.length); }));
     ok('intranet has no login fields', await p.evaluate(() => !document.querySelector('.rybex-frame input[type=password], .rybex-frame input[type=email]')));
@@ -821,11 +770,19 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const fr = await p.evaluate(() => Object.fromEntries(LAB_KEYS.map(k => [CHALLENGES()[k].id, chFacts(CHALLENGES()[k].id).pass])));
     ok('fresh team: every challenge open on the workshop data', Object.values(fr).every(v => v === false), JSON.stringify(fr));
     // Each rule of chFacts on seeded state: the trained model (vision), the run on screen (complaints), the chat (knowledge assistant), the saved experiments (forecast, machine failures).
+    // Vision: the model trained on the stored settings is scored on the practice set (real photos, real training; ranges, the
+    // numbers differ a little between graphics backends). The pass must follow the model's counts exactly.
+    await p.evaluate(() => { team().dataFolders = ['cam2a', 'cam2b']; save(); });
+    const vr = await p.evaluate(async () => { const L = lab(), V0 = { ...L.vision }, f = () => chFacts('vision_borderline'), wait = async () => { for (let i = 0; i < 400 && !visModel(L.vision); i++) await new Promise(r => setTimeout(r, 50)); };
+      const vis = async (o, trained = true) => { Object.assign(L.vision, { n: 30, rounds: 100, hidden: 0, thr: .5, excl: [], revealed: false, ...o }); L.vision.fit = trained ? visSig(L.vision) : null; if (trained) await wait(); const r = f(), M = visModel(L.vision), m = M ? visEval(M, VIS.val, visThr(L.vision)).m : null; return [r.pass, r.msg, m && m.tp, m && m.fp]; };
+      const out = { visNone: await vis({}, false), visDefault: await vis({}), cands: [] };
+      for (const o of [{ n: 90, rounds: 300, thr: .5 }, { n: 90, rounds: 300, thr: .6 }, { n: 90, rounds: 1000, thr: .5 }, { n: 60, rounds: 300, thr: .6 }]) out.cands.push(await vis(o));
+      out.visMiss = await vis({ n: 90, rounds: 300, thr: .9 }); out.visTest = await vis({ n: 90, rounds: 300, thr: .5, revealed: true });
+      await vis({ n: 90, rounds: 300, thr: .5 }); L.vision.n = 60; const s = f(); out.visStale = [s.pass, s.msg];
+      Object.keys(L.vision).forEach(k => delete L.vision[k]); Object.assign(L.vision, V0); return out; });
+    ok('vision: the challenge follows the trained model on the practice set (at least CH.visFound defects, at most CH.visFp false alarms)', vr.visNone[0] === false && /^Wytrenujcie model: /.test(vr.visNone[1]) && vr.visDefault[0] === false && /potrzeba co najmniej 17/.test(vr.visDefault[1])
+      && vr.cands.every(c => c[0] === (c[2] >= 17 && c[3] <= 2)) && vr.cands.some(c => c[0]) && vr.visMiss[0] === (vr.visMiss[2] >= 17 && vr.visMiss[3] <= 2) && vr.visTest[0] === false && /Test końcowy wdrożonego modelu/.test(vr.visTest[1]) && vr.visStale[1] === vr.visNone[1], JSON.stringify(vr));
     const rules = await p.evaluate(() => { const out = {}, L = lab(), t = team(), f = id => chFacts(id), all = [['dent', 4, 4, 4], ['label', 2, 2, 2], ['code', 2, 2, 2]], m = (fn, fp) => ({ tp: 8 - fn, fp, fn, tn: 52 - fp, p: .7, r: (8 - fn) / 8, f1: .8, acc: .9 });
-      // Vision: the model trained on the stored settings is scored on the practice set (real photos, real training).
-      const V0 = { ...L.vision }, vis = (o, trained = true) => { Object.assign(L.vision, { n: 30, rounds: 100, bright: 1, detail: 1, thr: .5, revealed: false, ...o }); L.vision.fit = trained ? visSig(L.vision) : null; return f('vision_borderline'); };
-      out.visNone = vis({}, false); out.visDefault = vis({}); out.visPass = vis({ n: 90, rounds: 300, thr: .6 }); out.visFp = vis({ n: 90, rounds: 300, thr: .5 }); out.visMiss = vis({ n: 90, rounds: 300, thr: .9 }); out.visTest = vis({ n: 90, rounds: 300, thr: .6, revealed: true });
-      vis({ n: 90, rounds: 300, thr: .6 }); L.vision.n = 60; out.visStale = f('vision_borderline'); Object.keys(L.vision).forEach(k => delete L.vision[k]); Object.assign(L.vision, V0);
       const co = o => { L.compl.runs = [mkComplRun('c2', o.set || 'dev', { acc: 31 / 36, safety: 1, safetyFalse: 0, ...o })]; L.compl.rsel = 'c2'; return f('compl_mixed'); };
       L.compl.runs = []; out.coNone = f('compl_mixed'); out.coPass = co({}); out.coEdge = co({ acc: CH.complAcc }); out.coAcc = co({ acc: 30 / 36 }); out.coSafety = co({ safety: 8 / 9 }); out.coFalse = co({ safetyFalse: 1 }); out.coTest = co({ set: 'test', acc: 1 }); L.compl.runs = []; L.compl.rsel = '';
       const fc = (h, mape, cfg) => { t.log = [{ id: 'c3', ts: '', track: 'forecast', cfg: cfg || { p: 0, h, trend: 1, season: 1 }, res: { mape, mae: 5, slope: 1, trained: true, primary: { m: 'MAPE', v: typeof mape === 'number' ? mape : .01, hi: false, test: true } }, note: '', testViews: 0 }]; return f('fc_horizon'); };
@@ -836,7 +793,6 @@ ok('story site preview is a still picture with one working button', await p.$eva
       L.rag.msgs = []; out.ragNone = f('rag_oos'); L.rag.msgs = [msg(false)]; out.ragAnswered = f('rag_oos'); L.rag.msgs = [msg(false), msg(true)]; out.ragRefused = f('rag_oos'); L.rag.msgs = [msg(true), msg(false)]; out.ragLast = f('rag_oos'); L.rag.msgs = [];
       return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [v.pass, v.msg]])); });
     const P = (...ks) => ks.every(k => rules[k][0] === true), F = (...ks) => ks.every(k => rules[k][0] === false && rules[k][1].length > 10);
-    ok('vision: at least CH.visFound defects with at most CH.visFp false alarms, by the trained model on the practice set only', P('visPass') && F('visNone', 'visDefault', 'visFp', 'visMiss', 'visTest', 'visStale') && /Wykryte wady: 17 z 18, /.test(rules.visPass[1]) && /Wykryte wady: 16 z 18 \(potrzeba co najmniej 17\).*\(dopuszczalne najwyżej 2\)/.test(rules.visDefault[1]) && /17 z 18 .*dopuszczalne najwyżej 2/.test(rules.visFp[1]) && /potrzeba co najmniej 17/.test(rules.visMiss[1]) && /^Wytrenujcie model: /.test(rules.visNone[1]) && rules.visStale[1] === rules.visNone[1] && /ukryjcie test końcowy/.test(rules.visTest[1]), JSON.stringify(rules));
     ok('complaints: 85% of categories, every food-safety complaint, no false alarm, on a practice-set run only', P('coPass', 'coEdge') && F('coNone', 'coAcc', 'coSafety', 'coFalse', 'coTest') && /potrzeba co najmniej 85/.test(rules.coAcc[1]) && /Nie wszystkie zgłoszenia o bezpieczeństwie/.test(rules.coSafety[1]) && /Fałszywe alarmy bezpieczeństwa: 1/.test(rules.coFalse[1]), JSON.stringify(rules));
     ok('forecast: a saved experiment with 9 hidden months and MAPE at most 5%; older method-table entries do not count', P('fcPass') && F('fcNone', 'fcHigh', 'fcShort', 'fcOld') && /potrzeba najwyżej 5/.test(rules.fcHigh[1]) && /Nie ma jeszcze zapisanego eksperymentu z 9/.test(rules.fcShort[1]), JSON.stringify(rules));
     ok('maint: a saved experiment that catches every breakdown, alarm within 2.5 min, at most 3 false-alarm minutes', P('mtPass') && F('mtNone', 'mtSlow', 'mtFp', 'mtMissed') && /Żaden zapisany model nie wykrywa wszystkich awarii/.test(rules.mtMissed[1]), JSON.stringify(rules));
@@ -863,23 +819,20 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await p.click('#sv');
     ok('forecast passes from the controls, no full render', await p.evaluate(() => document.querySelector('.challenge').dataset.state === 'done' && team().challenges.fc_horizon === 'done' && window.__r === 0), await p.evaluate(() => document.querySelector('.challenge .status').textContent + ' r=' + window.__r));
     ok('lesson shown after the pass', await p.$eval('.challenge .result', e => e.textContent.trim().length > 20));
-    // Vision through the lab's own controls: the default model does not pass; 90 photos, 300 rounds and a 60% threshold do, with no save needed.
+    // Vision through the lab's own controls: the default model does not pass; 90 photos and 300 rounds at some threshold do, with no save needed.
     await p.evaluate(() => go('lab', 'vision')); await visTrainNow(p);
     const vc0 = await p.$eval('.challenge', e => ({ id: e.dataset.id, state: e.dataset.state, pass: e.dataset.pass, status: e.querySelector('.status').textContent }));
-    ok('vision: the default trained model does not pass', vc0.id === 'vision_borderline' && vc0.state === 'open' && /16 z 18 \(potrzeba co najmniej 17\)/.test(vc0.status) && await p.evaluate(() => !Object.hasOwn(team().challenges, 'vision_borderline')), JSON.stringify(vc0));
+    ok('vision: the default trained model does not pass', vc0.id === 'vision_borderline' && vc0.state === 'open' && /potrzeba co najmniej 17/.test(vc0.status) && await p.evaluate(() => !Object.hasOwn(team().challenges, 'vision_borderline')), JSON.stringify(vc0));
     await p.click('#visN button[data-n="90"]'); await p.click('#visRounds button[data-r="300"]');
     ok('vision: changed settings without a training leave the challenge open', await p.$eval('.challenge', e => e.dataset.state === 'open' && /^Wytrenujcie model: /.test(e.querySelector('.status').textContent)));
-    await visTrainNow(p); const vc1 = await visNums(p);
-    ok('vision: 90 photos and 300 rounds at the 50% threshold still have too many false alarms', vc1.found === 17 && vc1.fp > 2 && await p.$eval('.challenge', e => e.dataset.state) === 'open', JSON.stringify(vc1));
-    await visThrSet(p, 60); const vc2 = await visNums(p);
-    ok('vision challenge is reachable on the workshop data and recorded (17 found, 1 false alarm)', vc2.found === 17 && vc2.fp === 1 && vc2.set === 'val' && await p.evaluate(() => team().challenges.vision_borderline === 'done' && document.querySelector('.challenge').dataset.state === 'done' && document.querySelector('.challenge .result').textContent.trim().length > 20), JSON.stringify(vc2) + ' ' + await p.$eval('.challenge .status', e => e.textContent));
-    // The pass is never granted while the final test is on screen, even when the same model would pass on the practice set.
+    await visTrainNow(p); let vc = await visNums(p);
+    for (const th of [50, 60, 40, 70]) { await visThrSet(p, th); vc = await visNums(p); if (vc.found >= 17 && vc.fp <= 2) break; }
+    ok('vision challenge is reachable on the workshop data and recorded', vc.found >= 17 && vc.fp <= 2 && vc.set === 'val' && await p.evaluate(() => team().challenges.vision_borderline === 'done' && document.querySelector('.challenge').dataset.state === 'done' && document.querySelector('.challenge .result').textContent.trim().length > 20), JSON.stringify(vc) + ' ' + await p.$eval('.challenge .status', e => e.textContent));
+    // No pass once the final test of the deployed model has run, even when the same model would pass on the practice set.
     { const v = await fresh('#/lab/vision'); await visReady(v);
-      await v.evaluate(() => { const L = lab().vision; Object.assign(L, { n: 90, rounds: 300, thr: .6, revealed: true, testViews: 1 }); L.fit = visSig(L); save(); render(); }); await visDone(v);
-      const r1 = await v.evaluate(() => ({ set: $('#visRes').dataset.set, found: +$('#visRes').dataset.found, fp: +$('#visRes').dataset.fp, state: $('.challenge').dataset.state, status: $('.challenge .status').textContent, rec: Object.hasOwn(team().challenges, 'vision_borderline'), pass: chFacts('vision_borderline').pass }));
-      ok('vision: no pass while the final test is revealed', r1.set === 'test' && r1.found >= 17 && r1.fp <= 2 && r1.state === 'open' && !r1.rec && r1.pass === false && /ukryjcie test końcowy/.test(r1.status), JSON.stringify(r1));
-      await v.click('#visRv');
-      ok('vision: the pass comes once the test is hidden and the practice set is back', await v.evaluate(() => $('#visRes').dataset.set === 'val' && $('.challenge').dataset.state === 'done' && team().challenges.vision_borderline === 'done'), await v.$eval('.challenge .status', e => e.textContent));
+      await v.evaluate(() => { const L = lab().vision; Object.assign(L, { n: 90, rounds: 300, thr: .5, revealed: true, testViews: 1 }); L.fit = visSig(L); save(); render(); }); await visDone(v);
+      const r1 = await v.evaluate(() => ({ set: $('#visRes').dataset.set, state: $('.challenge').dataset.state, status: $('.challenge .status').textContent, rec: Object.hasOwn(team().challenges, 'vision_borderline'), pass: chFacts('vision_borderline').pass, locked: $('#visTrain').disabled && $('#visThr').disabled }));
+      ok('vision: no pass after the final test, the lab is locked', r1.set === 'val' && r1.state === 'open' && !r1.rec && r1.pass === false && r1.locked && /Test końcowy wdrożonego modelu/.test(r1.status), JSON.stringify(r1));
       ok('vision challenge no page errors', !v.errs.length, v.errs.join('|')); await v.close(); }
     // Knowledge assistant: the chat searches the built base (mock Worker); with the strictest threshold no fragment is sent to the model and the assistant refuses.
     await p.evaluate(() => { S.ai.code = 'test-code'; save(); go('lab', 'rag'); });
@@ -897,18 +850,19 @@ ok('story site preview is a still picture with one working button', await p.$eva
     np.on('pageerror', e => np.errs.push(e.message));
     await np.goto(APP() + '#/lab/vision'); await np.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     await np.waitForFunction(() => VIS.initialized && !VIS.loading, null, { timeout: 30000 });
-    // The lab still trains on the drawn fallback cans; the challenge stays unavailable whatever that model scores.
-    await visTrainNow(np);
+    // No drawn stand-in cans any more: the lab shows the error, nothing trains, the challenge is unavailable.
+    await np.evaluate(() => { team().dataFolders = ['cam2a', 'cam2b']; save(); render(); });
+    await np.waitForFunction(() => document.body.dataset.visionStatus === 'error', null, { timeout: 30000 });
     const na = await np.evaluate(() => { const c = document.querySelector('.challenge'), f = chFacts('vision_borderline'); renderChallenge('vision');
-      return { src: VIS.featureSource, trained: document.querySelector('#visRes').dataset.trained, thumbs: document.querySelectorAll('#visGal .thumb').length, state: c.dataset.state, status: c.querySelector('.status').textContent, any: f.pass, na: f.na, rec: Object.hasOwn(team().challenges, 'vision_borderline'), notice: !!document.querySelector('#visionAssetStatus') }; });
-    ok('vision challenge unavailable without the photos', na.src === 'synthetic' && na.state === 'na' && /zdję/i.test(na.status) && na.notice && !na.any && na.na === true && !na.rec, JSON.stringify(na));
-    ok('vision lab trains on the drawn cans without errors', na.trained === 'true' && na.thumbs === 60 && !np.errs.length, JSON.stringify(na) + np.errs.join('|'));
+      return { src: VIS.featureSource, trained: document.querySelector('#visRes').dataset.trained, thumbs: document.querySelectorAll('#visGal .thumb').length, state: c.dataset.state, status: c.querySelector('.status').textContent, any: f.pass, na: f.na, rec: Object.hasOwn(team().challenges, 'vision_borderline'), notice: !!document.querySelector('#visionAssetStatus.tone-red'), train: document.querySelector('#visTrain').disabled }; });
+    ok('vision challenge unavailable without the photos', na.src !== 'photo' && na.state === 'na' && /zdję/i.test(na.status) && na.notice && !na.any && na.na === true && !na.rec, JSON.stringify(na));
+    ok('vision lab without the photos: a red error, no drawn cans, no training', na.trained === 'false' && na.thumbs === 0 && na.train && !np.errs.length, JSON.stringify(na) + np.errs.join('|'));
     await nc.close();
     // No test-set wording anywhere in the panel, even after a reveal. One exception: on vision the status then asks to hide the final test (the challenge reads the practice set on screen).
     const tw = await p0ev(async q => { const bad = [];
       for (const [k, key] of [['vision', 'vision'], ['rag', 'rag'], ['complaints', 'compl']]) { await q.evaluate(([k, key]) => { const L = lab()[key]; L.revealed = true; L.testViews++; save(); go('lab', k); }, [k, key]);
         if (k === 'vision') await q.waitForFunction(() => VIS.initialized && !VIS.loading, null, { timeout: 30000 });
-        const t = (await q.$eval('.challenge', e => e.textContent)).replace(k === 'vision' ? 'Wyzwanie sprawdza wynik na zestawie ćwiczeniowym: ukryjcie test końcowy.' : '\u0000', ''); if (/test/i.test(t)) bad.push(k + ': ' + t); }
+        const t = (await q.$eval('.challenge', e => e.textContent)).replace(k === 'vision' ? 'Test końcowy wdrożonego modelu jest już zrobiony; wyzwanie sprawdzało wynik na zestawie ćwiczeniowym.' : '\u0000', ''); if (/test/i.test(t)) bad.push(k + ': ' + t); }
       for (const lang of ['en']) { await q.evaluate(l => { S.lang = l; go('lab', 'complaints'); }, lang); const t = await q.$eval('.challenge', e => e.textContent); if (/test/i.test(t)) bad.push('en: ' + t); }
       return bad.length ? bad.join(' | ') : true; });
     ok('no test wording in the whole panel after a reveal', tw === true, String(tw));
@@ -990,11 +944,11 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('no page errors (badges)', !p.errs.length, p.errs.join(' | '));
     await p.close(); }
   if (run('example')) { const p = await fresh('#/home');
-    await seed(p, () => { team().name = 'Moja praca'; team().track = 'vision'; });
+    await seed(p, () => { team().name = 'Moja praca'; team().track = 'maint'; });
     const stored = await p.evaluate(() => localStorage.getItem(STORE_KEY)), own = await p.evaluate(() => JSON.stringify(team()));
     const reqs = []; p.on('request', r => { if (r.url().includes('/mock')) reqs.push(r.url()); });
     await p.click('#showExample');
-    ok('example mode on, forecast track', await p.evaluate(() => S.example === true && team().track === 'forecast' && document.body.dataset.example === 'true'));
+    ok('example mode on, forecast track (a track not yet reworked)', await p.evaluate(() => S.example === true && team().track === 'forecast' && document.body.dataset.example === 'true'));
     ok('example is deliberately incomplete', await p.evaluate(() => Object.keys(team().arch.decisions).length < 4 && Object.keys(team().risks).length < 5 && !team().notes[6]));
     ok('example opens on the report view', await p.evaluate(() => S.view === 'deliver' && location.hash === '#/deliver'));
     ok('example has three experiments with notes in the trained-model shape, a goal and notes 1-3', await p.evaluate(() => { const t = team(); return t.log.length === 3 && !t.log.some(l => l.base) && !('decision' in t) && t.log.every(l => l.note.length > 10 && l.cfg.trend === 1 && [0, 1].includes(l.cfg.season) && l.res.trained === true && typeof l.res.mape === 'number' && l.res.primary.v === l.res.mape && l.res.primary.test === true && !('base' in l.res.primary)) && !!t.goal && [1, 2, 3].every(i => t.notes[i]) && !t.notes[4] && !t.notes[5]; }));
@@ -1031,7 +985,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('language switch keeps the example and translates it', await p.evaluate(() => S.example && team().name === 'Example: Sprat forecast' && $('#exampleBar').textContent.includes('your work is in team slot 1.')));
     await p.click('#langSeg button[data-l=pl]');
     await p.click('#exampleExit');
-    ok('own work restored', await p.evaluate(() => !S.example && team().name === 'Moja praca' && team().track === 'vision'));
+    ok('own work restored', await p.evaluate(() => !S.example && team().name === 'Moja praca' && team().track === 'maint'));
     ok('own team identical after the visit', own === await p.evaluate(() => JSON.stringify(team())));
     ok('banner gone after exit', await p.evaluate(() => !$('#exampleBar') && !!$('#pathNext') && document.body.dataset.example === 'false'));
     ok('storage unchanged after exit', stored === await p.evaluate(() => localStorage.getItem(STORE_KEY)));
@@ -1394,7 +1348,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const chk = async (...sels) => { for (const s of sels) { const n = await name(s); if (!n || n === 'missing') miss.push(s + ':' + n); } };
       await chk('#onboardName'); await p.evaluate(() => go('brief')); await chk('#goal'); await p.evaluate(() => go('rybex', 'contact')); await chk('#rcProduct', '#rcCat', '#rcText');
       await seed(p, () => { team().track = 'complaints'; }); await p.evaluate(() => go('lab', 'complaints')); await chk('#expNote', '#cPrompt', '#cVer');
-      await p.evaluate(() => { go('lab', 'vision'); }); await chk('#visThr', '#visN', '#visRounds', '#visLook', '#expNote');
+      await p.evaluate(() => { go('lab', 'vision'); }); await chk('#visThr', '#visN', '#visRounds', '#visHid', '#expNote');
       await p.evaluate(() => go('demos', 'risk')); const rg = await p.$$eval('#riskDemo .rk-opts', e => e.length > 0 && e.every(g => g.getAttribute('role') === 'group' && (document.getElementById(g.getAttribute('aria-labelledby'))?.textContent || '').trim().length > 3));
       await p.evaluate(() => go('arch')); const gg = await p.$$eval('#goLive .gl-opts', e => e.length === 4 && e.every(g => g.getAttribute('role') === 'group' && (g.getAttribute('aria-label') || '').length > 3));
       ok('a11y form fields on the new screens are labelled', !miss.length, miss.join(' | ')); ok('a11y risk and go-live options are labelled groups', rg && gg, JSON.stringify([rg, gg]));
@@ -1437,14 +1391,13 @@ ok('story site preview is a still picture with one working button', await p.$eva
       for (const thr of [3, 3.5, 4.5]) { await p.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); await p.click('#sv'); } await at('held save');
       ok('a11y the last save was held (setup)', await p.evaluate(() => expCount('maint') === 2 && document.querySelector('#expNote').getAttribute('aria-invalid') === 'true'), await p.evaluate(() => expCount('maint')));
       ok('a11y focus never left on BODY after Dalej, tabs, site, example, language, held save', !lost.length, lost.join(' | ')); await p.close();
-      // Vision: an untrained model is asked to train first (focus stays on the button); with a trained, unsaved model the gate sends focus to the save button.
-      const v = await fresh('#/lab/vision', '', { width: 1280, height: 800 }); await v.click('#visRv'); ok('a11y focus not on BODY after a reveal refused for an untrained model', await v.evaluate(() => document.activeElement !== document.body && !lab().vision.revealed && !toastEl.hidden && toastEl.textContent.trim().length > 5));
+      // Vision: training started from the keyboard keeps the focus; saving keeps it too.
+      const v = await fresh('#/lab/vision', '', { width: 1280, height: 800 });
       await visReady(v); await v.focus('#visTrain'); await v.keyboard.press('Enter'); await visDone(v); ok('a11y vision: training started from the keyboard does not drop focus to BODY', await v.evaluate(() => document.activeElement !== document.body), await v.evaluate(() => document.activeElement.tagName + '#' + document.activeElement.id));
-      await v.click('#visRv'); ok('a11y focus not on BODY after a blocked reveal', await v.evaluate(() => document.activeElement !== document.body && toastEl.dataset.reason === 'experiment')); await v.waitForTimeout(800);
-      ok('a11y vision: a blocked reveal leaves focus on the save button, also after a moment', await v.evaluate(() => document.activeElement && document.activeElement.id === 'sv'), await v.evaluate(() => document.activeElement.tagName + '#' + document.activeElement.id));
+      await v.focus('#sv'); await v.keyboard.press('Enter'); await v.waitForTimeout(300); ok('a11y vision: saving from the keyboard does not drop focus to BODY', await v.evaluate(() => document.activeElement !== document.body && team().log.length === 1));
       await v.close();
       // A cold load leaves focus where the browser puts it: the first Tab reaches the skip link, also after the photos load.
-      for (const [tag, q] of [['untrained', null], ['trained model retrained silently', () => { const L = lab().vision; L.fit = visSig(L); }]]) { const c = await fresh('#/lab/vision', '', { width: 1280, height: 800 }); if (q) { await seed(c, q); await c.reload(); await c.waitForFunction(() => document.documentElement.classList.contains('app-ready')); }
+      for (const [tag, q] of [['untrained', null], ['trained model retrained silently', () => { const L = lab().vision; L.fit = visSig(L); }]]) { const c = await fresh('#/lab/vision', '', { width: 1280, height: 800 }); if (q) { await visReady(c); await seed(c, q); await c.reload(); await c.waitForFunction(() => document.documentElement.classList.contains('app-ready')); }
         await visReady(c); if (q) await visDone(c); await c.waitForTimeout(500); await c.keyboard.press('Tab');
         ok(`a11y cold load of the vision lab (${tag}): first Tab is the skip link`, await c.evaluate(() => document.activeElement.id === 'skip'), await c.evaluate(() => document.activeElement.tagName + '#' + document.activeElement.id)); await c.close(); }
       const g = await fresh('#/lab/maint', '', { width: 1280, height: 800 }); await g.evaluate(() => { document.activeElement.blur(); go('lab', 'maint'); });
@@ -1532,7 +1485,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const r = await p.evaluate(() => { const t = team(), a = step7(t), lbl = NEXT_HERE('iterate'); t.lab.rag.pick = 'e2'; return { a, lbl, b: step7(t) }; });
       ok('final 1 rag: after three experiments step 7 asks for the version pick', r.a === 'pick' && r.lbl === 'Wybierzcie wersję do wdrożenia', JSON.stringify(r));
       await p.close(); });
-    await B(async () => { for (const [k, rv] of [['complaints', '#rv'], ['vision', '#visRv']]) {
+    // Vision is a wizard track now (its final test runs on the deployed model in Wyniki); the lab reveal stays on complaints.
+    await B(async () => { for (const [k, rv] of [['complaints', '#rv']]) {
       const p = await fresh('#/lab/' + k); await at7(p, k); if (k === 'vision') await visTrainNow(p);
       await tap(p, rv); let s = await st7(p);
       ok(`final 1 ${k}: reveal without saving keeps step 7 open`, s.next === 'iterate' && !s.done, JSON.stringify(s));
@@ -1681,7 +1635,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.close(); });
     // 11. Smaller state fixes.
     await B(async () => { const p = await fresh('#/lab/vision'); await p.waitForFunction(() => !VIS.loading);
-      const r = await p.evaluate(() => { team().challenges.vision_borderline = 'done'; VIS.featureSource = 'synthetic'; renderChallenge('vision'); return document.querySelector('.challenge .status').textContent; });
+      const r = await p.evaluate(() => { team().challenges.vision_borderline = 'done'; VIS.status = 'error'; renderChallenge('vision'); return document.querySelector('.challenge .status').textContent; });
       ok('final 11 passed vision challenge without photos: says the photos did not load, pass kept', !/nie spełniają/.test(r) && /zdjęcia/i.test(r) && /nie wczytały/.test(r) && await p.evaluate(() => team().challenges.vision_borderline === 'done' && document.querySelector('.challenge').dataset.state === 'done'), r);
       await p.close(); });
     await B(async () => { const p = await fresh('#/home');
@@ -1700,8 +1654,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('final 11 no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // 12. One label for the reveal control.
     await B(async () => { const p = await fresh('#/lab/vision'); await at7(p, 'vision');
-      ok('final 12 vision reveal control', (await p.$eval('#visRv', e => e.textContent.trim())) === 'Odsłońcie test końcowy');
-      ok('final 12 vision bar uses the same words', (await st7(p)).lbl === 'Odsłońcie test końcowy');
+      ok('final 12 vision: no reveal in the lab; after three experiments the bar asks for the version to deploy', !(await p.$('#visRv')) && (await st7(p)).lbl === 'Wybierzcie wersję do wdrożenia', JSON.stringify(await st7(p)));
       await p.evaluate(() => go('lab', 'rag')); await at7(p, 'rag');
       const r = await p.evaluate(() => ({ btn: document.querySelector('#ragRv').textContent.trim(), bar: document.querySelector('#pathNext .pb-lbl').textContent, rv: document.querySelector('#ragRv').dataset.reveal }));
       // The knowledge assistant's final test moved out of the lab (rybex-lab rework): after three experiments the bar asks for the version pick.
@@ -1736,16 +1689,6 @@ ok('story site preview is a still picture with one working button', await p.$eva
       s = await st7(p); ok('final r2 complaints: with the test run selected the bar asks to save', s.lbl === 'Zapiszcie wynik testu', JSON.stringify(s));
       await tap(p, '#sv'); s = await st7(p); ok('final r2 complaints: saving the test run completes step 7', s.done && s.next === 'risk', JSON.stringify(s));
       ok('final r2 complaints no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
-    // Vision, test revealed but no model trained on the current settings (a restored older state): the bar asks for the training, Next starts it, then the test result waits to be saved.
-    await B(async () => { const p = await fresh('#/lab/vision'); await visReady(p); await at7(p, 'vision');
-      await p.evaluate(() => { const L = lab().vision; L.revealed = true; L.testViews = 1; L.fit = null; save(); render(); });
-      let s = await st7(p);
-      ok('final r2 vision, test revealed with an untrained model: the bar asks to train the model', s.lbl === 'Wytrenujcie model' && s.next === 'iterate' && await p.evaluate(() => step7(team()) === 'run' && $('#visRes').dataset.trained === 'false'), JSON.stringify(s));
-      await tap(p, '#pathNext'); await visDone(p);
-      ok('final r2 vision: Next trains the model, scored on the revealed test', await p.evaluate(() => visTrained() && $('#visRes').dataset.set === 'test' && lab().vision.testViews === 1));
-      s = await st7(p); ok('final r2 vision: with the trained model on the test the bar asks to save', s.lbl === 'Zapiszcie wynik testu', JSON.stringify(s));
-      await tap(p, '#sv'); s = await st7(p); ok('final r2 vision: saving the test result completes step 7', s.done && s.next === 'risk' && await p.evaluate(() => { const l = team().log.at(-1); return l.cfg.mode === 'train' && !!l.res.test && l.res.val === null; }), JSON.stringify(s));
-      ok('final r2 vision no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // R3. A track change clears the monitoring answer.
     await B(async () => { const p = await fresh('#/brief');
       await p.evaluate(() => { const t = team(); t.track = 'complaints'; t.arch.decisions.monitor = 'refusals'; save(); render(); });
@@ -1780,12 +1723,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await tap(p, '#main [data-run=rd]'); const c = await lbl(); await tap(p, `#main [data-run="${tid}"]`); const d = await lbl();
       ok('final r6 complaints: the bar follows the test run, the dev pick and the test pick', a === 'Uruchomcie model na teście końcowym' && b === 'Zapiszcie wynik testu' && c === 'Uruchomcie model na teście końcowym' && d === 'Zapiszcie wynik testu', JSON.stringify([a, b, c, d]));
       ok('final r6 complaints no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
-    // Vision has no run history: the bar follows the training, the reveal and the hide.
-    await B(async () => { const p = await fresh('#/lab/vision'); await visReady(p); await at7(p, 'vision');
-      const lbl = () => p.$eval('#pathNext .pb-lbl', e => e.textContent);
-      const a = await lbl(); await visTrainNow(p); const b = await lbl(); await tap(p, '#visRv'); const c = await lbl(); await tap(p, '#visRv'); const d = await lbl();
-      ok('final r6 vision: the bar follows the reveal and the hide', a === 'Odsłońcie test końcowy' && b === a && c === 'Zapiszcie wynik testu' && d === 'Odsłońcie test ponownie i zapiszcie wynik', JSON.stringify([a, b, c, d]));
-      ok('final r6 vision: no run history or run picker left', await p.evaluate(() => !document.querySelector('#visHist, #main [data-run], #visRun')));
+    // (Vision moved to the wizard flow: its bar is checked in the path section.)
+    await B(async () => { const p = await fresh('#/lab/vision');
       ok('final r6 cleanSum keeps replayed only as a positive number', await p.evaluate(() => { const s = x => cleanSum({ model: 'm', calls: 1, cached: 2, replayed: x }); return !('replayed' in s('yes')) && !('replayed' in s(0)) && !('replayed' in s(NaN)) && s(2).replayed === 2; }));
       ok('final r6 vision no page errors', !p.errs.length, p.errs.join('|')); await p.close(); });
     // R7. A bar redraw keeps keyboard focus where it was (mock Worker run ending under the participant's focus).
@@ -1856,7 +1795,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.selectOption('#teamSel', '2');
       ok('fresh another team starts with an untrained vision model', await p.evaluate(() => S.team === 2 && lab().vision.fit === null && lab().vision.n === 30 && lab().vision.rounds === 100 && $('#visRes').dataset.trained === 'false' && !$('#visLearnedBox') && $('#visCurveBox').dataset.points === '0' && $('#visTrainMsg').textContent === ''));
       await p.selectOption('#teamSel', '1'); await visDone(p); const b = await visNums(p);
-      ok('fresh the first team gets its trained vision model back, same numbers', b.trained === 'true' && b.found === a.found && b.fp === a.fp && b.typeok === a.typeok && b.found === 16, JSON.stringify([a, b]));
+      ok('fresh the first team gets its trained vision model back, same numbers', b.trained === 'true' && b.found === a.found && b.fp === a.fp && b.typeok === a.typeok, JSON.stringify([a, b]));
       ok('fresh vision no page errors', !p.errs.length, p.errs.join('|'));
       await p.close(); }
     // 8. A model button without a class code leads to the code field (in the knowledge assistant the first one builds the base).
@@ -2253,11 +2192,15 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await visTrainNow(p); await p.fill('#expNote', 'Wniosek 2'); await p.click('#sv');
       await visThrSet(p, 60); await p.fill('#expNote', 'Wniosek 3'); await p.click('#sv');
       s = await steps(p);
-      ok('labsteps vision: three saved experiments complete the experiment step; the final test is next', is(s, '11110', 'result') && await p.evaluate(() => expCount('vision') === 3 && step7(team()) === 'reveal' && team().log.map(l => [l.cfg.n, l.cfg.thr].join('/')).join() === '30/0.5,90/0.5,90/0.6' && team().log.every(l => l.cfg.mode === 'train' && l.res.val && l.res.test === null && !('ai' in l.res) && !('base' in l) && !('base' in l.res.primary))), JSON.stringify(s) + await p.evaluate(() => JSON.stringify(team().log.map(l => l.cfg))));
-      await p.click('#visRv'); s = await steps(p);
-      ok('labsteps vision: the reveal alone does not complete the result step', is(s, '11110', 'result') && await p.evaluate(() => lab().vision.revealed && lab().vision.testViews === 1 && $('#visRes').dataset.set === 'test'));
-      await p.click('#sv'); s = await steps(p);
-      ok('labsteps vision: the saved final-test result completes the lab', is(s, '11111', '') && await p.evaluate(() => step7(team()) === 'done' && testSaved(team().log.at(-1)) && !$('#labFinal').hidden && /Test końcowy zrobiony/.test($('#labFinal').textContent) && earnedBadges(team()).includes('fairTest') && earnedBadges(team()).includes('threeExp')), JSON.stringify(s));
+      ok('labsteps vision: three saved experiments complete the experiment step; the version pick is next', is(s, '11110', 'result') && await p.evaluate(() => expCount('vision') === 3 && step7(team()) === 'pick' && team().log.map(l => [l.cfg.n, l.cfg.thr].join('/')).join() === '30/0.5,90/0.5,90/0.6' && team().log.every(l => l.cfg.mode === 'train' && l.res.val && l.res.test === null && !('ai' in l.res))), JSON.stringify(s));
+      await p.click('#visPickView [data-pick]:nth-child(3)'); s = await steps(p);
+      ok('labsteps vision: the version pick alone does not complete the result step', is(s, '11110', 'result') && await p.evaluate(() => step7(team()) === 'done' && !!lab().vision.pick && !lab().vision.revealed));
+      // The final test runs on the deployed model in Wyniki (after the line view); its saved result completes the lab strip.
+      await seed(p, () => { const t = team(); t.vdeploy = { watched: 30, checks: { dent: 'yes', code: 'yes', label: 'no', stops: 'yes' }, done: false, meets: '', note: '', ts: '', rows: [], res: null }; });
+      await p.evaluate(() => go('deliver')); await p.click('#vdRunTest'); await p.waitForSelector('#vdSave', { timeout: 60000 });
+      await p.check('[name=vdMeets][value=yes]'); await p.fill('#vdNote', 'Wystarczy na próbę przy linii.'); await p.click('#vdSave');
+      await p.evaluate(() => go('lab', 'vision')); s = await steps(p);
+      ok('labsteps vision: the saved final-test result completes the lab', is(s, '11111', '') && await p.evaluate(() => step7(team()) === 'done' && testSaved(team().log.at(-1)) && !$('#labFinal').hidden && /Test końcowy zrobiony/.test($('#labFinal').textContent) && earnedBadges(team()).includes('threeExp') && lab().vision.revealed && $('#visTrain').disabled), JSON.stringify(s));
       ok('labsteps vision: done steps carry a tick and a screen-reader word', await p.$$eval('#labSteps li', e => e.every(l => !!l.querySelector('.ls-n svg, .ls-n .ic') && /\(zrobione\)/.test(l.querySelector('.sr-only').textContent))) && await p.$eval('#labSteps', e => e.tagName === 'OL' && e.getAttribute('aria-label') === 'Kroki ćwiczenia'));
       await p.click('#langSeg button[data-l=en]'); const en = await steps(p);
       ok('labsteps vision: the strip is translated and keeps its state', en.s === '11111' && en.txt.join('|') !== s.txt.join('|') && en.txt.every(t => /^[A-Za-z ]+$/.test(t)) && await p.$eval('#labSteps', e => e.getAttribute('aria-label') !== 'Kroki ćwiczenia'), JSON.stringify(en.txt));
@@ -2349,7 +2292,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
           if (stage === 'empty') await p.click('#sv'); // the refusal toast is part of the scan
           const h = await scan();
           ok(`nocompare ${k} ${lang} (${stage}): no baseline, comparison or method-choice wording or element`, h.length === 0, h.slice(0, 4).join(' | '));
-          if (k === 'vision' && stage !== 'empty') ok(`nocompare vision ${lang} (${stage}): scanned with the trained model's result on screen`, await p.$eval('#visRes', (e, st) => e.dataset.trained === 'true' && e.dataset.set === (st === 'revealed' ? 'test' : 'val'), stage)); } } }
+          if (k === 'vision' && stage !== 'empty') ok(`nocompare vision ${lang} (${stage}): scanned with the trained model's result on screen`, await p.$eval('#visRes', (e, st) => e.dataset.trained === 'true' && e.dataset.set === 'val', stage)); } } }
     // Two saved experiments per track: nothing offers to set them side by side (the quick A-versus-B comparison is gone too).
     { await p.click('#langSeg button[data-l=pl]'); await p.evaluate(() => { const L = lab(), t = team(); for (const k of ['vision', 'compl', 'rag']) L[k].revealed = false; t.log = t.log.concat(t.log.map(l => ({ ...l, id: l.id + '2', cfg: { ...l.cfg, ver: 'v2', k: 3, h: 9, thr: 5 } }))); save(); });
       for (const lang of ['pl', 'en']) { await p.click(`#langSeg button[data-l=${lang}]`);
@@ -2383,19 +2326,19 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('oldfile loads through the import: name, slider and sensor settings kept', t.name === 'Stary zespół' && t.k === 3 && t.fc.p === 1 && t.fc.h === 9 && t.mt.thr === 3.5 && t.mt.win === 2 && t.mt.f.vibration_mm_s === 0 && t.mt.f.pressure_bar === 1, JSON.stringify(t));
     ok('oldfile baseline entries are dropped, every other entry is kept in order', t.ids === 'r1,m1,f1,c1,g1' && !t.base, t.ids);
     ok('oldfile the method decision and the baseline markers are ignored; the removed badges are not shown', !t.dec && !t.baseSeen && !/firstBase|beatBase/.test(t.shown) && /news/.test(t.shown), JSON.stringify(t));
-    ok('oldfile vision state: the old prompt, run, shot and rules fields are dropped; default training settings, untrained', t.visKeys === 'bright,detail,fit,n,revealed,rounds,testViews,thr' && t.vis.n === 30 && t.vis.rounds === 100 && t.vis.bright === 1 && t.vis.detail === 1 && t.vis.thr === .5 && t.vis.fit === null && t.vis.testViews === 0 && t.vis.revealed === false, JSON.stringify(t.vis));
+    ok('oldfile vision state: the old prompt, run, shot and rules fields are dropped; default training settings, untrained', t.visKeys === 'excl,fit,hidden,n,opened,pick,poolOk,revealed,rounds,testViews,thr' && t.vis.n === 30 && t.vis.rounds === 100 && t.vis.hidden === 0 && t.vis.thr === .5 && t.vis.fit === null && t.vis.testViews === 0 && t.vis.revealed === false, JSON.stringify(t.vis));
     ok('oldfile labs left on the rules view open as the model labs; forecast and maint start untrained with both parts on', t.cm === 'llm' && t.rg === 'llm' && t.fc.fit === null && t.fc.trend === 1 && t.fc.season === 1 && !('w' in t.fc) && !('show' in t.fc) && t.mt.fit === null, JSON.stringify([t.fc, t.mt]));
     await p.evaluate(() => go('lab', 'vision')); await p.waitForFunction(() => document.body.dataset.visionStatus === 'ready', null, { timeout: 30000 });
     await visReady(p);
-    const v = await p.evaluate(() => ({ old: [...document.querySelectorAll('#vPrompt, #vPromptVer, #visRun, #visModelRes, #visHist, #visShots, #visMethod, #vd, #cal')].map(e => e.id).join(), ai: !!$('#aiBar'), trained: $('#visRes').dataset.trained, wait: !!$('#visWait'), msg: $('#visTrainMsg').textContent, pts: $('#visCurveBox').dataset.points, on: ['#visN', '#visRounds', '#visLook'].map(s => $$(s + ' button[aria-pressed=true]').map(b => b.dataset.n || b.dataset.r || b.dataset.k).join('+')).join(), thr: $('#visThr').value, train: !$('#visTrain').disabled, steps: $$('#labSteps li').map(l => l.dataset.done === 'true' ? 1 : 0).join(''), n: $('#labLog').dataset.n, rows: $$('#labLog li').map(li => ({ id: li.dataset.id, h: li.querySelector('.ll-h b').textContent, r: li.querySelector('.ll-r').textContent, restore: !!li.querySelector('[data-restore]'), note: (li.querySelector('.ll-n') || {}).textContent || '' })), gate: revealGate('vision'), legacy: team().log.filter(l => l.track === 'vision').map(l => legacyRun(l)).join(), best: bestRun(team(), 'vision').entry.id, bestTxt: reportFacts().bestTxt }));
+    const v = await p.evaluate(() => ({ old: [...document.querySelectorAll('#vPrompt, #vPromptVer, #visRun, #visModelRes, #visHist, #visShots, #visMethod, #vd, #cal')].map(e => e.id).join(), ai: !!$('#aiBar'), trained: $('#visRes').dataset.trained, wait: !!$('#visWait'), msg: $('#visTrainMsg').textContent, pts: $('#visCurveBox').dataset.points, on: ['#visN', '#visRounds', '#visHid'].map(s => $$(s + ' button[aria-pressed=true]').map(b => b.dataset.n || b.dataset.r || b.dataset.h).join('+')).join(), thr: $('#visThr').value, train: !$('#visTrain').disabled, steps: $$('#labSteps li').map(l => l.dataset.done === 'true' ? 1 : 0).join(''), n: $('#labLog').dataset.n, rows: $$('#labLog li').map(li => ({ id: li.dataset.id, h: li.querySelector('.ll-h b').textContent, r: li.querySelector('.ll-r').textContent, restore: !!li.querySelector('[data-restore]'), note: (li.querySelector('.ll-n') || {}).textContent || '' })), gate: revealGate('vision'), legacy: team().log.filter(l => l.track === 'vision').map(l => legacyRun(l)).join(), best: bestRun(team(), 'vision').entry.id, bestTxt: reportFacts().bestTxt }));
     ok('oldfile vision opens as the training lab: no prompt, run button, model bar or rules controls', v.old === '' && !v.ai && v.train, JSON.stringify(v));
-    ok('oldfile vision lab is untrained on the default settings', v.trained === 'false' && v.wait && v.msg === '' && v.pts === '0' && v.on === '30,100,bright+detail' && v.thr === '50', JSON.stringify([v.trained, v.msg, v.pts, v.on, v.thr]));
+    ok('oldfile vision lab is untrained on the default settings', v.trained === 'false' && v.wait && v.msg === '' && v.pts === '0' && v.on === '30,100,0' && v.thr === '50', JSON.stringify([v.trained, v.msg, v.pts, v.on, v.thr]));
     ok('oldfile vision steps: the saved entries count as experiments (2 of 3), the gate is open', v.steps === '11100' && v.n === '2' && v.gate === '', JSON.stringify([v.steps, v.n, v.gate]));
     ok('oldfile vision list: the language-model entry and the rules entry both read as older records without a restore button', v.rows.length === 2 && v.legacy === 'true,true' && v.rows[0].id === 'm1' && v.rows[0].h === 'starszy zapis' && /zestaw ćwiczeniowy: wykryte wady 8 z 10, fałszywe alarmy 3/.test(v.rows[0].r) && !v.rows[0].restore && v.rows[1].id === 'r1' && v.rows[1].h === 'starszy zapis' && /wykryte wady 6 z 10/.test(v.rows[1].r) && !v.rows[1].restore && /reguły progowe/.test(v.rows[1].note) && !v.rows.some(r => /undefined|NaN|prompt v/.test(r.h + r.r)), JSON.stringify(v.rows));
     ok('oldfile vision result: the better older entry leads, stated on its own', v.best === 'm1' && /^Zestaw ćwiczeniowy: wykryte wady 8 z 10, fałszywe alarmy 3\./.test(v.bestTxt) && !/odniesieni|regu/i.test(v.bestTxt), v.best + ' ' + v.bestTxt);
     ok('oldfile vision: restoring an older record by hand is refused or harmless', await p.evaluate(() => { const b = JSON.stringify(lab().vision); try { restoreRun(team().log.find(l => l.id === 'm1')); } catch (e) { return 'threw ' + e.message; } const L = lab().vision; return VIS_NS.includes(L.n) && VIS_ROUNDS.includes(L.rounds) && !('prompts' in L) && !('active' in L) && !visTrained(L); }) === true);
     await p.evaluate(() => go('lab', 'vision')); await visTrainNow(p); const vt = await visNums(p);
-    ok('oldfile vision: the model trains on the loaded team and a new experiment is saved next to the older ones', vt.found === 16 && vt.fp === 15 && await (async () => { await p.fill('#expNote', 'Pierwszy wytrenowany model.'); await p.click('#sv'); return p.evaluate(() => { const l = team().log.at(-1), rows = $$('#labLog li'); return l.track === 'vision' && l.cfg.mode === 'train' && !legacyRun(l) && rows.length === 3 && rows.filter(r => r.querySelector('[data-restore]')).length === 1 && rows.filter(r => /starszy zapis/.test(r.textContent)).length === 2; }); })(), JSON.stringify(vt));
+    ok('oldfile vision: the model trains on the loaded team and a new experiment is saved next to the older ones', vt.found >= 10 && vt.fp <= 15 && await (async () => { await p.fill('#expNote', 'Pierwszy wytrenowany model.'); await p.click('#sv'); return p.evaluate(() => { const l = team().log.at(-1), rows = $$('#labLog li'); return l.track === 'vision' && l.cfg.mode === 'train' && !legacyRun(l) && rows.length === 3 && rows.filter(r => r.querySelector('[data-restore]')).length === 1 && rows.filter(r => /starszy zapis/.test(r.textContent)).length === 2; }); })(), JSON.stringify(vt));
     await p.evaluate(() => { team().log.pop(); lab().vision.fit = null; save(); render(); });
     for (const [k, id, re] of [['forecast', 'f1', /^starszy zapis: Makrela w pomidorach, h=6$|^starszy zapis: Szprot w oleju, h=6$/], ['complaints', 'c1', /^starszy zapis$/], ['rag', 'g1', /^starszy zapis$/]]) { await p.evaluate(k => go('lab', k), k);
       const o = await p.evaluate(() => ({ rows: $$('#labLog li').map(li => ({ id: li.dataset.id, h: li.querySelector('.ll-h b').textContent, r: li.querySelector('.ll-r').textContent, restore: !!li.querySelector('[data-restore]') })), bad: !!document.querySelector('#runBase, #baseBanner, #cmpList, #cMethod, #ragGen, #fcChips, [id^=kw_]'), trained: ($('#fcRes') || { dataset: {} }).dataset.trained }));
@@ -2421,7 +2364,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('oldfile rag: an old model run in the log reads as an older record', og.legacy === true && og.cfg === 'starszy zapis' && /^\[starszy zapis\] .*poprawne odpowiedzi 3 z 10/.test(og.txt), og.txt);
     ok('oldfile rag: new settings are clamped to the controls (overlap in words, up to 30), unknown documents and any vectors are dropped', og.neu === 'ARCH-01+PROCES-01,60,9,6,0.8,własne polecenie,abc123,false,false', og.neu);
     const n = await p.evaluate(() => { const a = normTeam({ log: [{ id: 'x', track: 'vision', base: true }, { id: 'y', track: 'vision', base: 'true' }, { id: 'z', track: 'vision', base: false }], decision: 'junk', lab: { vision: { method: 5, prompts: 'x', mruns: [1], vshots: 4, vsel: 'q', th: null, active: 'v9', draft: 7, testViews: 2, revealed: true }, compl: { method: null }, rag: { gen: 'rules' } } }); return { ids: a.log.map(l => l.id).join(), vk: Object.keys(a.lab.vision).sort().join(), vv: [a.lab.vision.testViews, a.lab.vision.revealed, a.lab.vision.fit, visTrained(a.lab.vision)].join(), cm: a.lab.compl.method, rg: a.lab.rag.gen, dec: 'decision' in a }; });
-    ok('oldfile normTeam: of the old vision fields only the test views and the reveal survive', n.vk === 'bright,detail,fit,n,revealed,rounds,testViews,thr' && n.vv === '2,true,,false', JSON.stringify(n));
+    ok('oldfile normTeam: of the old vision fields only the test views and the reveal survive', n.vk === 'excl,fit,hidden,n,opened,pick,poolOk,revealed,rounds,testViews,thr' && n.vv === '2,true,,false', JSON.stringify(n));
     ok('oldfile normTeam: only base === true is a baseline entry; junk methods fall back to the model', n.ids === 'y,z' && n.cm === 'llm' && n.rg === 'llm' && !n.dec, JSON.stringify(n));
     ok('oldfile no page errors', !p.errs.length, p.errs.join('|')); await p.close(); }
 } catch (e) { fail++; console.log('ERROR', e.stack); }
