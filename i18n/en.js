@@ -1233,7 +1233,6 @@ window.I18N_EN={
 "zabrakło towaru zastępczego: ile produkować w kolejnych miesiącach":"replacement stock ran short: how much to produce in the coming months",
 "zaliczona":"done",
 "zaliczone":"passed",
-"zamykarka i retorta stają: awarie trzeba wykrywać szybciej":"the seamer and the retort stop: breakdowns must be detected sooner",
 "zapisaliście co najmniej trzy eksperymenty w swoim zadaniu.":"you saved at least three experiments in your task.",
 "zapisanego wyniku z laboratorium":"a saved result from the lab",
 "zapiszcie wynik testu w dzienniku – trafi do raportu jako ocena końcowa":"save the test result to the log – it goes into the report as the final evaluation",

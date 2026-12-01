@@ -112,7 +112,8 @@ function revealTarget(k){return revealGate(k)?$('#sv'):$(`[data-reveal="${k}"]`)
 function setHdrH(){const hd=$('.edu-header'),pb=$('#pathBar'),cb=$('#caseBar'),hh=e=>e?e.getBoundingClientRect().height:0,h=hd&&getComputedStyle(hd).position==='sticky'?hh(hd):0,p=h+hh(pb),r=document.documentElement.style;r.setProperty('--hdr-top',h+'px');r.setProperty('--cb-top',p+'px');r.setProperty('--hdr-h',p+(cb&&!cb.hidden?hh(cb):0)+'px')}
 // Case bar (spec 4.2): the incident stays in view on the working screens once the team has a task.
 const CASE_VIEWS=['data','lab','arch','deliver'];
-const caseLine=()=>{const s=STORY(),k=team().track,tail=({rag:T('pracownicy szukają w procedurach, co robić z taką partią'),complaints:T('do skrzynki reklamacji wpływa więcej zgłoszeń niż zwykle'),forecast:T('zabrakło towaru zastępczego: ile produkować w kolejnych miesiącach'),maint:T('zamykarka i retorta stają: awarie trzeba wykrywać szybciej')})[k]||T('kontrola jakości na linii');
+const caseLine=()=>{const s=STORY(),k=team().track,tail=({rag:T('pracownicy szukają w procedurach, co robić z taką partią'),complaints:T('do skrzynki reklamacji wpływa więcej zgłoszeń niż zwykle'),forecast:T('zabrakło towaru zastępczego: ile produkować w kolejnych miesiącach')})[k]||T('kontrola jakości na linii');
+ if(k==='maint')return T(`Sprawa: postoje zamykarki i retorty w tygodniu produkcji partii ${s.lot} – awarie trzeba wykrywać szybciej.`,`Case: seamer and retort stoppages in the week batch ${s.lot} was produced – breakdowns must be detected sooner.`);
  return T(`Sprawa: partia ${s.lot}, ${PRODUCTS[s.product][0]} – zwrot z sieci, ${tail}.`,`Case: lot ${s.lot}, ${PRODUCTS[s.product][1]} – returned by a retail chain, ${tail}.`)};
 function renderCaseBar(){const el=$('#caseBar'),t=team(),on=!!t.track&&CASE_VIEWS.includes(S.view);el.hidden=!on;
  if(!on){el.innerHTML='';delete el.dataset.lot;delete el.dataset.track;return}
