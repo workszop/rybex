@@ -1,3 +1,5 @@
+// Cache-busting suffix for files added at runtime; the version is stamped into the page by tools/asset-version.sh
+const assetV=()=>window.ASSET_V?'?v='+window.ASSET_V:'';
 // js/helpers.js - DOM refs, shared helpers and the store-only ZIP writer.
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // ─── DOM refs ───
@@ -18,7 +20,7 @@ const ic=n=>`<i data-lucide="${n}" class="ic" aria-hidden="true"></i>`;
 const badge=(n,t='ink',lg)=>`<span class="badge ${lg?'badge-lg ':''}tone-${t}">${ic(n)}</span>`;
 // English texts live in i18n/en.js and are fetched when an English reader needs them: at start, or when the language is switched.
 // ?i18n=all loads them for everyone (the tests flip S.lang directly). A failed fetch leaves the Polish text.
-let enLoad=null;const needEn=()=>window.I18N_EN?Promise.resolve():enLoad||(enLoad=new Promise(res=>{const e=document.createElement('script');e.src='i18n/en.js';e.onload=e.onerror=()=>{enLoad=null;res()};document.head.appendChild(e)}));
+let enLoad=null;const needEn=()=>window.I18N_EN?Promise.resolve():enLoad||(enLoad=new Promise(res=>{const e=document.createElement('script');e.src='i18n/en.js'+assetV();e.onload=e.onerror=()=>{enLoad=null;res()};document.head.appendChild(e)}));
 // An <i data-lucide> element becomes the inline svg from vendor/icons.js (lucide icons, built by tools/build-icons.mjs); an unknown name, or a missing vendor/icons.js, leaves an empty <i>.
 function icons(root=document){for(const el of root.querySelectorAll('i[data-lucide]')){const n=el.getAttribute('data-lucide'),b=(window.ICONS||{})[n];if(!b)continue;const v=document.createElementNS('http://www.w3.org/2000/svg','svg');
  for(const a of el.attributes)if(a.name!=='data-lucide'&&a.name!=='class')v.setAttribute(a.name,a.value);

@@ -124,24 +124,28 @@
     // Text on a canvas sprite (a dark pill). Starts 0.32 m tall; the engine rescales station labels every frame so
     // they keep a small, steady size on screen. userData.aspect = width / height.
     // n: a number badge in front (the station's place in the walk). userData.setState('next' | 'done' | ''):
-    // next = the pill turns yellow, done = a tick instead of the number.
+    // next = the badge turns yellow, done = the number stays and a green tick follows the text.
     label(text, n) {
       const T = window.THREE, fs = 40, pad = 18, h = fs + 16, R = 20, font = `600 ${fs}px Raleway, system-ui, sans-serif`;
       const probe = document.createElement('canvas').getContext('2d');
       let state = '';
       const make = () => { // the pill is as wide as its text, so a late font means a new canvas, not a redraw
-        probe.font = font; const x0 = n ? pad - 8 + R * 2 + 12 : pad, w = Math.ceil(probe.measureText(text).width) + x0 + pad;
+        probe.font = font; const done = !!n && state === 'done', TW = 30, TG = 14; // tick width and the gap before it
+        const tw = Math.ceil(probe.measureText(text).width), x0 = n ? pad - 8 + R * 2 + 12 : pad, w = tw + x0 + pad + (done ? TG + TW : 0);
         const dark = 'rgba(20,18,16,.74)', ink = '#1c1917', yel = '#FFD500', next = state === 'next';
         const tex = kit.canvasTexture(w, h, g => {
           g.fillStyle = dark; const r = 13; // a marker plate, not a button
           g.beginPath(); g.moveTo(r, 0); g.arcTo(w, 0, w, h, r); g.arcTo(w, h, 0, h, r); g.arcTo(0, h, 0, 0, r); g.arcTo(0, 0, w, 0, r); g.fill();
           if (n) {
             const cx = pad - 8 + R, cy = h / 2;
-            g.fillStyle = state === 'done' ? '#078342' : next ? yel : '#ffffff'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-            if (state === 'done') { g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(cx - 11, cy + 1); g.lineTo(cx - 3, cy + 9); g.lineTo(cx + 12, cy - 8); g.stroke(); }
-            else { g.fillStyle = ink; g.font = `800 32px Raleway, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), cx, cy + 2); g.textAlign = 'left'; }
+            g.fillStyle = next ? yel : '#ffffff'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+            // the digit centred on its own ink box (font metrics would put it off the circle's centre)
+            g.fillStyle = ink; g.font = `800 30px Raleway, system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+            const dm = g.measureText(String(n));
+            g.fillText(String(n), cx - (dm.actualBoundingBoxRight - dm.actualBoundingBoxLeft) / 2, cy + (dm.actualBoundingBoxAscent - dm.actualBoundingBoxDescent) / 2);
           }
           g.font = font; g.fillStyle = '#ffffff'; g.textBaseline = 'middle'; g.fillText(text, x0, h / 2 + 2);
+          if (done) { const tx = x0 + tw + TG, cy = h / 2; g.strokeStyle = '#2fbf5f'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(tx + 2, cy + 1); g.lineTo(tx + 10, cy + 9); g.lineTo(tx + TW - 2, cy - 9); g.stroke(); }
         }, { refont: false });
         return { tex, aspect: w / h };
       };
