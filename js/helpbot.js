@@ -38,7 +38,7 @@ CO MOŻE PÓJŚĆ ŹLE (i co zrobić):
 - Wybór wersji w kroku 5 pusty – zapisać najpierw 3 eksperymenty w stacji 4.
 - Test końcowy zablokowany – zadać co najmniej 3 pytania w czacie Wdrożenia; po uruchomieniu testu ustawień laboratorium nie da się już zmieniać.
 - Strona w złym języku / dziwny stan – przełącznik PL/EN u góry; odświeżenie strony nie kasuje pracy.`;
-const HELP_GUIDE_OTHER=`APLIKACJA „AI Project Lab – Rybex” (warsztat: projekt AI od zadania do raportu). Fikcyjny zakład konserw rybnych Rybex. Zespół wybiera jedno z pięciu zadań: wizyjna kontrola jakości (zdjęcia puszek, model trenowany w przeglądarce), asystent wiedzy firmowej (RAG), analiza reklamacji (model językowy z poleceniem i przykładami), prognozowanie popytu, przewidywanie awarii maszyn (modele dopasowane w przeglądarce). Praca zespołu zapisuje się w przeglądarce; plik zespołu można pobrać i wczytać.
+const HELP_GUIDE_OTHER=`APLIKACJA „AI Project Lab – Rybex” (warsztat: projekt AI od zadania do raportu). Fikcyjny zakład konserw rybnych Rybex. Zespół wybiera jedno z pięciu zadań: wizyjna kontrola jakości (zdjęcia puszek, model trenowany w przeglądarce), asystent wiedzy firmowej (RAG), analiza reklamacji (model językowy z poleceniem i przykładami), prognozowanie popytu, wykrywanie awarii maszyn (modele dopasowane w przeglądarce). Praca zespołu zapisuje się w przeglądarce; plik zespołu można pobrać i wczytać.
 
 MENU (u góry): Start · Opis projektu · Dane · Proces · Laboratorium · Architektura · Wyniki i raport. Pasek ścieżki pod menu pokazuje następny krok i żółty przycisk z następną czynnością. Czerwony „Reset” czyści pracę zespołu (najpierw ostrzeżenie, potem można cofnąć).
 

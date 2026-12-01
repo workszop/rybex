@@ -42,7 +42,7 @@ function PD_HELP_FILES(k){if(!pdTrack(k))return null;const fc=k==='forecast';
 // and what can go wrong. It names controls exactly as the app does; it holds no quiz answers, no puzzle order, no
 // list of useful folders and no data decisions.
 function PD_HELP_GUIDE(k){if(!pdTrack(k))return'';const fc=k==='forecast';
- return`APLIKACJA „AI Project Lab – Rybex”, zadanie „${fc?'Prognoza popytu':'Przewidywanie awarii maszyn'}”. Fikcyjny zakład konserw rybnych Rybex. ${fc?'Zespół buduje prognozę miesięcznej sprzedaży puszek na 6 miesięcy dla planisty, który zamawia surowiec i puszki.':'Zespół buduje alarm awarii zamykarki Z2 i autoklawu A1 na linii 2 dla utrzymania ruchu.'} Model to mała sieć neuronowa (TensorFlow.js), która uczy się w przeglądarce zespołu: bez modelu językowego i bez kodu zajęć (kod zajęć potrzebny jest tylko pomocnikowi). Ten sam zestaw ustawień i danych daje zawsze ten sam model. Praca zespołu zapisuje się w przeglądarce; plik zespołu można pobrać i wczytać (pasek zespołu u góry).
+ return`APLIKACJA „AI Project Lab – Rybex”, zadanie „${fc?'Prognoza popytu':'Wykrywanie awarii maszyn'}”. Fikcyjny zakład konserw rybnych Rybex. ${fc?'Zespół buduje prognozę miesięcznej sprzedaży puszek na 6 miesięcy dla planisty, który zamawia surowiec i puszki.':'Zespół buduje alarm awarii zamykarki Z2 i autoklawu A1 na linii 2 dla utrzymania ruchu.'} Model to mała sieć neuronowa (TensorFlow.js), która uczy się w przeglądarce zespołu: bez modelu językowego i bez kodu zajęć (kod zajęć potrzebny jest tylko pomocnikowi). Ten sam zestaw ustawień i danych daje zawsze ten sam model. Praca zespołu zapisuje się w przeglądarce; plik zespołu można pobrać i wczytać (pasek zespołu u góry).
 
 MENU (u góry): Start · Opis projektu · Dane · Proces · Laboratorium · Architektura · Wdrożenie · Wyniki i raport. Pasek ścieżki pod menu pokazuje krok „X z 10” i żółty przycisk z następną czynnością – to najprostsza podpowiedź, co robić dalej. Na każdej stronie ramka „Do zrobienia” wymienia zadania; zrobione są odhaczone. Czerwony „Reset” czyści pracę zespołu (z ostrzeżeniem i możliwością cofnięcia).
 
@@ -98,7 +98,7 @@ ${PD_HELP_GUIDE(k)}`}
 // It reports what the team decided, never whether a decision is right.
 function pdHelpContext(t){if(!pdTrack(t.track))return'';const k=t.track,fc=k==='forecast',ps=pathState(t),step=PATH_STEPS(t).find(s=>s.id===(ps.next||{}).id),L=t.lab[pdK(k)],d=pdD(L),R=fc?fcData(L):mtData(L),real=R.issues.filter(x=>x.kind!=='missing'),runs=fc?fcLabRuns(t):mtLabRuns(t),pk=fc?fcPickedRun(t):mtPickedRun(t),D=isObj(t.deploy)?t.deploy:{},P=pdOf(t),folders=(PD_FOLDERS(k)||[]).filter(g=>(t.dataFolders||[]).includes(g.id)).map(g=>g.path),need=fc?PD_FC_FILES.length:PD_MT_FILES.length,now=pdlCfgNow(k,L),trained=fc?fcTrained(L):mtTrained(L),nr=trained?pdlNowRes(k):null;
  return[`Strona: ${S.view}${S.sub[S.view]?'/'+S.sub[S.view]:''}${S.view==='lab'&&X.room&&X.room.handle?` (stacja: ${document.querySelector('.room-root')?.dataset.roomStation||'brak'})`:''}`,
-  `Zadanie: ${fc?'prognoza popytu':'przewidywanie awarii maszyn'}`,
+  `Zadanie: ${fc?'prognoza popytu':'wykrywanie awarii maszyn'}`,
   `Krok ścieżki: ${ps.doneCount} z ${ps.steps.length} zrobione; następny: ${ps.next?`${ps.next.label} – ${step&&step.hint||''}`:'wszystkie zrobione'}`,
   `Nieskończone kroki: ${ps.steps.filter(s=>!s.done).map(s=>s.id).join(', ')||'brak'}`,
   `Kod zajęć (tylko dla pomocnika): ${AIS.state==='ready'?'połączony':AIS.state}`,

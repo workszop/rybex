@@ -184,6 +184,7 @@ dialog:has(.rep-frame){max-width:min(860px,calc(100vw - 24px))}
 .demo-sep{width:1px;align-self:stretch;margin:6px 8px;background:var(--line-2)}
 .exp-delta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 0;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--paper-2)}
 .exp-delta[hidden]{display:none}
+.exp-delta .ed-fp{grid-column:1/-1;margin:0;font-size:13.5px;color:var(--ink-2)}
 .ed-item{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ed-item b{font-size:15px;color:var(--ink)}
 .exp-diff{margin:8px 0 0;padding:6px 10px;border-radius:var(--r-sm);background:var(--paper-2);border:1px dashed var(--line-strong);font-size:13.5px;color:var(--ink)}
