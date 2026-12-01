@@ -83,7 +83,7 @@ function helpInit(){if($('#helpBot'))return;
  icons(b);icons(p);helpSync()}
 function helpOpen(v){const p=$('#helpPanel'),b=$('#helpBot');p.hidden=!v;b.setAttribute('aria-expanded',String(v));b.classList.toggle('is-open',v);if(v){helpSync();const q=$('#helpQ');(q||$('#helpX')).focus()}else b.focus()}
 // Labels, the lock (no class code yet) and the input; called on open, after every render and after a connect.
-function helpSync(){const b=$('#helpBot');if(!b)return;const ready=AIS.state==='ready',lbl=T('Pomocnik warsztatu','Workshop helper');
+function helpSync(){const b=$('#helpBot');if(!b)return;const ready=AIS.state==='ready'&&!AIS.replayOnly,lbl=T('Pomocnik warsztatu','Workshop helper');
  b.setAttribute('aria-label',lbl+(ready?'':' – '+T('najpierw wpiszcie kod zajęć','enter the class code first')));b.title=b.getAttribute('aria-label');b.classList.toggle('is-locked',!ready);b.hidden=!!S.example;
  const p=$('#helpPanel');if(!p||p.hidden)return;$('#helpTitle').textContent=lbl;$('#helpX').setAttribute('aria-label',T('Zamknij','Close'));
  const f=$('#helpFoot'),had=$('#helpQ'),val=had?had.value:'';
@@ -95,7 +95,7 @@ function helpMsgs(){const box=$('#helpMsgs');if(!box)return;const M=X.help||(X.h
  const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
  box.innerHTML=(M.length?'':`<div class="help-m help-a">${fmt((typeof pdHelpHi==='function'&&pdHelpHi())||(team().track==='complaints'?T('Cześć! Jestem pomocnikiem warsztatu. Zapytajcie, jeśli nie wiecie, co zrobić dalej, coś nie działa albo chcecie zrozumieć, jak działa wasza analiza reklamacji.','Hi! I am the workshop helper. Ask if you do not know what to do next, something does not work, or you want to understand how your complaint analysis works.'):T('Cześć! Jestem pomocnikiem warsztatu. Zapytajcie, jeśli nie wiecie, co zrobić dalej, coś nie działa albo chcecie zrozumieć, jak działa wasz asystent RAG.','Hi! I am the workshop helper. Ask if you do not know what to do next, something does not work, or you want to understand how your RAG assistant works.')))}</div>`)
   +M.map(m=>`<div class="help-m ${m.who==='u'?'help-u':'help-a'}${m.wait?' is-wait':''}${m.err?' is-err':''}">${m.wait?esc(m.wait):fmt(m.text)}</div>`).join('');box.scrollTop=box.scrollHeight}
-async function helpAsk(q){q=String(q||'').trim();if(!q||X.helpBusy)return;if(AIS.state!=='ready'){helpSync();return}
+async function helpAsk(q){q=String(q||'').trim();if(!q||X.helpBusy)return;if(AIS.state!=='ready'||AIS.replayOnly){helpSync();return}
  const M=X.help||(X.help=[]),pend={who:'a',wait:T('Myślę…','Thinking…')};const hist=M.filter(m=>!m.wait&&!m.err).slice(-HELP_HISTORY);M.push({who:'u',text:q},pend);$('#helpQ').value='';X.helpBusy=true;$('#helpSend').disabled=true;helpMsgs();
  const msgs=[{role:'system',content:HELP_SYS()},{role:'user',content:'STAN ZESPOŁU:\n'+helpContext()},...hist.map(m=>({role:m.who==='u'?'user':'assistant',content:m.who==='u'?m.text:JSON.stringify({answer:m.text,read:[]})})),{role:'user',content:q}];
  try{let ans='';for(let round=0;round<3;round++){const x=await callModel({messages:msgs,maxTokens:600}),d=isObj(x.data)?x.data:{},reads=Array.isArray(d.read)?d.read.filter(r=>r&&r.path):[];

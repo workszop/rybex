@@ -15,7 +15,7 @@ const aiErrText=k=>({example:T('W podglądzie przykładu model nie działa: nic 
 // One shared load of replay.json: parallel calls in a batch all wait for the same fetch.
 async function aiReplay(key){if(AIS.replay===undefined)AIS.replay=(async()=>{try{const r=await fetch('replay.json',{cache:'no-store'});if(r.ok){const o=await r.json();if(isObj(o))return o}}catch(e){}return null})();const rp=await AIS.replay;return rp&&isObj(rp[key])?rp[key]:null}
 const aiRecordedJSON=()=>JSON.stringify(Object.fromEntries(AIS.rec));
-// Without a class code a team can go on with the recorded answers only (replay.json); the mode lasts for the session.
+// Without a class code a team can go on with the recorded answers only (replay.json); the mode is stored (S.ai.replay) and lasts until a code connects.
 function aiReplayOnly(on){AIS.replayOnly=on;if(on)S.ai.replay=true;else delete S.ai.replay;save();if(on){AIS.state='ready';AIS.err='';AIS.replayed=true}renderAiState()}
 function aiReplayMiss(){AIS.err='replay_miss';renderAiState()}
 function aiSetErr(k){AIS.state=k==='network'?'offline':k==='nocode'?'nocode':'error';AIS.err=k;AIS.replayed=false;renderAiState()}
@@ -26,7 +26,7 @@ function aiResult(j,m,ms,key,json,replayed){const msg=j.choices&&j.choices[0]&&j
 async function callModel({messages,maxTokens=300,json=true,signal,model}={}){if(S.example)throw new AiError('example');
  const m=aiModel(model),body={model:m.id,messages,max_tokens:maxTokens};if(json)body.response_format={type:'json_object'};
  const key=hashStr(JSON.stringify(body));
- if(AIS.replayOnly){const rp=await aiReplay(key);if(!rp){aiReplayMiss();throw new AiError('replay_miss')}const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);return out}
+ if(AIS.replayOnly){const rp=await aiReplay(key);if(!rp){aiReplayMiss();throw new AiError('replay_miss')}const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);if(AIS.err==='replay_miss'){AIS.err='';renderAiState()}return out}
  if(!S.ai.code){aiSetErr('nocode');throw new AiError('nocode')}
  if(signal&&signal.aborted)throw new AiError('aborted');
  let timedOut=false;const ctl=new AbortController(),onAbort=()=>ctl.abort(),timer=setTimeout(()=>{timedOut=true;ctl.abort()},AIS.timeoutMs),t0=performance.now();
@@ -55,7 +55,7 @@ async function embedTexts(texts,{signal}={}){if(S.example)throw new AiError('exa
   if(rows.length!==texts.length||rows.some(r=>!isObj(r)||!Array.isArray(r.embedding)||r.embedding.length!==m.dim))throw new AiError('upstream','embedding_shape');
   const u=isObj(j.usage)?j.usage:{},cached=replayed||!!(isObj(j.rybex)&&j.rybex.cached),tin=numOr(u.prompt_tokens,0),cost=numOr(u.cost,tin*m.pin/1e6);
   return{vecs:rows.map(r=>Float32Array.from(r.embedding)),usage:{in:tin,out:0,cost,paid:cached?0:cost},ms,cached,replayed,model:m.id,key}};
- if(AIS.replayOnly){const rp=await aiReplay(key);if(!rp){aiReplayMiss();throw new AiError('replay_miss')}const out=read(rp,0,true);aiTally(out.usage);return out}
+ if(AIS.replayOnly){const rp=await aiReplay(key);if(!rp){aiReplayMiss();throw new AiError('replay_miss')}const out=read(rp,0,true);aiTally(out.usage);if(AIS.err==='replay_miss'){AIS.err='';renderAiState()}return out}
  let timedOut=false;const ctl=new AbortController(),onAbort=()=>ctl.abort(),timer=setTimeout(()=>{timedOut=true;ctl.abort()},AIS.timeoutMs),t0=performance.now();
  if(signal)signal.addEventListener('abort',onAbort,{once:true});
  let r,j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
@@ -105,7 +105,7 @@ function renderAiState(){if(typeof helpSync==='function')helpSync();const b=$('#
 function renderAiStats(){const el=$('#aiSpend');if(!el)return;const lim=AIS.limits&&isFinite(AIS.limits.team)?` ${T('z limitu')} ${usd(AIS.limits.team)}`:'';
  el.textContent=`${AIS.teamSpend!=null?`${T('Zespół dziś')}: ${usd(AIS.teamSpend)}${lim} · `:''}${T('w tej sesji')}: ${cnt(AIS.calls,'call')}, ${num(AIS.inTok,0)} + ${cnt(AIS.outTok,'token',num(AIS.outTok,0))}, ${usd(AIS.cost)}`}
 function bindAiBar(){const c=$('#aiCode');if(!c)return;
- c.oninput=e=>{S.ai.code=e.target.value.trim();save();AIS.checked=false;if(!S.ai.code)aiSetErr('nocode');else if(AIS.state==='nocode'||AIS.err==='bad_code'){AIS.state='idle';AIS.err='';renderAiState()}};
+ c.oninput=e=>{S.ai.code=e.target.value.trim();save();AIS.checked=false;if(!S.ai.code){if(!AIS.replayOnly)aiSetErr('nocode')}else if(AIS.state==='nocode'||AIS.err==='bad_code'){AIS.state='idle';AIS.err='';renderAiState()}};
  c.onkeydown=e=>{if(e.key==='Enter')aiCheck()};
  $('#aiConnect').onclick=()=>aiCheck();
  const nc=$('#aiNoCode');if(nc)nc.onclick=()=>{aiReplayOnly(true);toast(T('Pracujecie na nagranych odpowiedziach: działają ustawienia domyślne.','You work with recorded answers: the default settings work.'))};
