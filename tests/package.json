@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node i18n.mjs && node ai.mjs && node vision.mjs && node worker.mjs && node guided.mjs && node presentation.mjs"
+    "test": "node i18n.mjs && node ai.mjs && node vision.mjs && node guided.mjs && node presentation.mjs"
   },
   "devDependencies": {
     "acorn": "^8.19.0",

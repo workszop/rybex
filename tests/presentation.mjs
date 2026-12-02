@@ -1,6 +1,6 @@
 // Probes for the workshop presentation. Usage: node tests/presentation.mjs [section...]   (sections: shots, ai, deck, facts)
-// With no section it runs shots, deck and facts. The ai section is opt-in (name it explicitly): it makes one /status call
-// to the class server with a wrong code (spends nothing) and checks the committed AI images.
+// With no section it runs shots, deck and facts. The ai section is opt-in (name it explicitly): it makes one activation
+// attempt at the class server with a wrong code (spends nothing) and checks the committed AI images.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

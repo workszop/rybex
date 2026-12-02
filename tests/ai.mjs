@@ -72,10 +72,13 @@ try {
     ok('wrong code -> error state + bad_code', await aiState(p) === 'error' && await p.$eval('#aiBar', e => e.dataset.aiError) === 'bad_code');
     await connect(p);
     ok('good code -> ready', await aiState(p) === 'ready');
-    ok('team spend shown from status', /0[,.]01/.test(await p.$eval('#aiSpend', e => e.textContent)), await p.$eval('#aiSpend', e => e.textContent));
+    ok('connect makes one session and no model call', (await mock('sessions')).activations === 1 && (await mock('calls')).calls === 0);
     const r = await p.evaluate(async () => { const x = await callModel({ messages: [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }] }); return { data: x.data, cost: x.usage.cost, inTok: x.usage.in, ms: x.ms, model: x.model }; });
     ok('callModel returns parsed JSON + usage', r.data && r.data.answer === 'Szew co 30 minut.' && r.cost > 0 && r.inTok > 0 && r.ms >= 0 && r.model === 'deepseek/deepseek-v4.1-flash', JSON.stringify(r));
     const last = (await mock('calls')).last;
+    ok('team spend and its limit come from the answer (gateway.team)', /0[,.]01/.test(await p.$eval('#aiSpend', e => e.textContent)) && /1[,.]00/.test(await p.$eval('#aiSpend', e => e.textContent)), await p.$eval('#aiSpend', e => e.textContent));
+    const lh = (await mock('calls')).lastHeaders;
+    ok('every call carries X-Team (the team slot) and the session token, not the class code', lh.session === true && lh.classCode === null && /^[1-8]$/.test(lh.team), JSON.stringify(lh));
     ok('request asks for JSON and default model', last.response_format && last.response_format.type === 'json_object' && last.model === 'deepseek/deepseek-v4.1-flash');
     await p.selectOption('#aiModel', 'haiku');
     await p.evaluate(() => callModel({ messages: [{ role: 'user', content: 'x' }] }));
@@ -84,6 +87,18 @@ try {
     ok('code and model persist after reload', await p.$eval('#aiCode', e => e.value) === 'test-code' && await p.$eval('#aiModel', e => e.value) === 'haiku');
     const bad = await p.evaluate(() => callModel({ messages: [{ role: 'user', content: 'y' }], model: 'deepseek' }).then(() => 'resolved', e => e.kind));
     ok('callModel accepts explicit model key', bad === 'resolved');
+    // The session: a reload restores it (no new activation); a session the gateway lost is activated again silently; a new code logs the old session out.
+    let ss = await mock('sessions');
+    ok('reload restores the stored session: still one activation, no logout', ss.activations === 1 && ss.logouts === 0, JSON.stringify(ss));
+    await mock('expire');
+    const gone = await p.evaluate(() => callModel({ messages: [{ role: 'user', content: 'z' }], model: 'deepseek' }).then(() => 'resolved', e => e.kind));
+    ss = await mock('sessions');
+    ok('a lost session is activated again once, silently, and the call goes through', gone === 'resolved' && ss.activations === 2 && await aiState(p) !== 'error', gone + ' ' + JSON.stringify(ss));
+    const spent = await p.evaluate(() => { S.ai.code = 'broke'; return callModel({ messages: [{ role: 'user', content: 'w' }], model: 'deepseek' }).then(() => 'resolved', e => e.kind); });
+    ss = await mock('sessions');
+    ok('a new code logs the previous session out first; a spent team budget (quota_team) reads as budget', spent === 'budget' && ss.logouts === 1 && ss.activations === 3 && await p.$eval('#aiBar', e => e.dataset.aiError) === 'budget', spent + ' ' + JSON.stringify(ss));
+    await p.evaluate(() => { S.ai.code = 'test-code'; save(); });
+    ok('back on the working code the next call goes through', await p.evaluate(() => callModel({ messages: [{ role: 'user', content: 'v' }], model: 'deepseek' }).then(() => 'resolved', e => e.kind)) === 'resolved');
     // replay fallback: record, then point the app at an unreachable Worker
     const rec = await p.evaluate(async () => { await callModel({ model: 'deepseek', messages: [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }] }); return aiRecordedJSON(); });
     await mock('replay', { method: 'POST', body: rec });

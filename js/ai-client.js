@@ -1,4 +1,4 @@
-// js/ai-client.js - AI client: calls through the Worker, retries, cost, recorded replies.
+// js/ai-client.js - AI client: calls through the shared edu-gateway (js/edu-gateway.js), retries, cost, recorded replies.
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // ─── AI client ───
 class AiError extends Error{constructor(kind,detail){super(kind);this.kind=kind;this.detail=detail||''}}
@@ -14,13 +14,46 @@ const aiModelName=id=>(Object.values(AI_MODELS).find(m=>m.id===id)||{name:id}).n
 const aiErrText=k=>({example:T('W podglądzie przykładu model nie działa: nic nie zostanie wysłane ani doliczone do budżetu. Wróćcie do swojej pracy, aby uruchomić model.'),nocode:T('Wpiszcie kod zajęć, aby korzystać z modelu.'),bad_code:T('Nieprawidłowy kod zajęć. Kod zajęć dostaniecie od prowadzącego. Nie macie kodu? Pracujcie dalej na nagranych odpowiedziach – zobaczycie wszystkie stacje, ale działają tylko ustawienia domyślne.','Wrong class code. You get the class code from the trainer. No code? Carry on with recorded answers – you will see every station, but only the default settings work.'),replay_miss:T('Bez kodu zajęć działają tylko nagrane odpowiedzi dla ustawień domyślnych, a dla tego przebiegu nagrania nie ma. Wróćcie do ustawień domyślnych albo wpiszcie kod od prowadzącego.','Without the class code only the recorded answers for the default settings work, and this run has no recording. Go back to the default settings or enter the code from the trainer.'),budget:T('Wyczerpano dzienny budżet na wywołania modelu. Nowych przebiegów modelu nie da się teraz uruchomić; zapisane wyniki zostają. Powiedzcie o tym prowadzącemu.'),network:T('Brak połączenia z serwerem modelu. Bez niego laboratorium pokazuje tylko nagrane odpowiedzi dla ustawień domyślnych, a dla tego przebiegu nagrania nie ma.'),not_configured:T('Serwer modelu nie jest jeszcze skonfigurowany (brak klucza API lub kodu zajęć).'),upstream:T('Dostawca modelu zwrócił błąd. Spróbujcie ponownie za chwilę.'),bad_request:T('Serwer odrzucił zapytanie (zbyt duże lub nieprawidłowe).'),parse:T('Model nie zwrócił poprawnego JSON.'),partial:T('Zbyt wiele wywołań nie powiodło się (zwykle limit zapytań u dostawcy). Przebieg nie został zapisany: spróbujcie ponownie za chwilę.'),no_embed:T('Serwer zajęć nie ma jeszcze funkcji zamiany tekstu na wektory (wymaga aktualizacji). Powiedzcie o tym prowadzącemu.'),aborted:T('Przerwano.'),timeout:T('Model nie odpowiedział w czasie. Spróbujcie ponownie.')})[k]||k;
 // One shared load of replay.json: parallel calls in a batch all wait for the same fetch.
 async function aiReplay(key){if(AIS.replay===undefined)AIS.replay=(async()=>{try{const r=await fetch('replay.json',{cache:'no-store'});if(r.ok){const o=await r.json();if(isObj(o))return o}}catch(e){}return null})();const rp=await AIS.replay;return rp&&isObj(rp[key])?rp[key]:null}
+// A recorded answer is the model's reply only: the gateway's per-call info (team spend, code usage) does not belong in replay.json.
+const aiRecorded=j=>{const{gateway,...r}=j;return r};
 const aiRecordedJSON=()=>JSON.stringify(Object.fromEntries(AIS.rec));
 // Without a class code a team can go on with the recorded answers only (replay.json); the mode is stored (S.ai.replay) and lasts until a code connects.
 function aiReplayOnly(on){AIS.replayOnly=on;if(on)S.ai.replay=true;else delete S.ai.replay;save();if(on){AIS.state='ready';AIS.err='';AIS.replayed=true}renderAiState()}
 function aiReplayMiss(){AIS.err='replay_miss';renderAiState()}
 function aiSetErr(k){AIS.state=k==='network'?'offline':k==='nocode'?'nocode':'error';AIS.err=k;AIS.replayed=false;renderAiState()}
-function aiTally(u,j){AIS.calls++;AIS.inTok+=u.in;AIS.outTok+=u.out;AIS.cost+=u.paid;if(j&&isObj(j.rybex)){AIS.teamSpend=numOr(j.rybex.teamSpend,AIS.teamSpend);if(isObj(j.rybex.limits))AIS.limits=j.rybex.limits}renderAiStats()}
-function aiResult(j,m,ms,key,json,replayed){const msg=j.choices&&j.choices[0]&&j.choices[0].message,text=msg&&typeof msg.content==='string'?msg.content:'',u=isObj(j.usage)?j.usage:{},cached=replayed||!!(isObj(j.rybex)&&j.rybex.cached),tin=numOr(u.prompt_tokens,0),tout=numOr(u.completion_tokens,0);
+function aiTally(u,j){AIS.calls++;AIS.inTok+=u.in;AIS.outTok+=u.out;AIS.cost+=u.paid;const t=j&&isObj(j.gateway)&&isObj(j.gateway.team)?j.gateway.team:null;if(t){AIS.teamSpend=numOr(t.spendUsd,AIS.teamSpend);if(typeof t.limitUsd==='number')AIS.limits={team:t.limitUsd}}renderAiStats()}
+// ─── Gateway session ───
+// The class code is exchanged for a session at the shared gateway (activate); every call then carries the session token and X-Team.
+// The token lives in localStorage (the client keeps it), next to a tag naming the gateway and code it was made for: a reload tries restore()
+// first and activates only when no live session is left, so a page load does not use up one of the code's sessions. A new code, or a
+// session the gateway no longer knows, logs the old session out before activating again.
+const GW=EduGateway.create({base:AI_URL,app:'rybex'});
+const AI_SESS_KEY='rybex.gwSess';
+const aiSessGet=()=>{try{return localStorage.getItem(AI_SESS_KEY)}catch(e){return null}};
+const aiSessSet=v=>{try{if(v)localStorage.setItem(AI_SESS_KEY,v);else localStorage.removeItem(AI_SESS_KEY)}catch(e){}};
+// Gateway error kinds -> the kinds the UI knows. A spent code, team, app or class budget all read as 'budget'.
+const AI_KIND={nocode:'nocode',bad_code:'bad_code',expired:'bad_code',quota_code:'budget',quota_team:'budget',quota_app:'budget',quota_global:'budget',app_not_allowed:'not_configured',rate_limited:'upstream',network:'network',bad_request:'bad_request',upstream:'upstream'};
+const aiKind=k=>AI_KIND[k]||'upstream';
+const aiErrKind=e=>e instanceof AiError?e.kind:e instanceof GatewayError?aiKind(e.kind):'upstream';
+const aiErrDetail=e=>e instanceof GatewayError?e.kind+(e.status?' '+e.status:''):e&&e.detail||'';
+let aiEnsuring=null;
+// Makes sure a live session exists for this code. Resolves null, or the UI error kind of the failed activation.
+// verify: ask the gateway even when this page already holds a session (the Connect button). force: the session is known to be gone.
+function aiEnsure(code,{verify=false,force=false}={}){const tag=AI_URL+'|'+code;
+ if(!force&&!verify&&AIS.gw===tag)return Promise.resolve(null);
+ if(aiEnsuring&&aiEnsuring.tag===tag&&!force)return aiEnsuring.p;
+ const p=(async()=>{
+  if(!force&&(AIS.gw===tag||aiSessGet()===tag)&&await GW.restore()){AIS.gw=tag;aiSessSet(tag);return null}
+  AIS.gw='';aiSessSet(null);await GW.logout();
+  const r=await GW.activate(code);if(!r.ok)return aiKind(r.kind);
+  AIS.gw=tag;aiSessSet(tag);return null})();
+ const cur={tag,p};aiEnsuring=cur;p.then(()=>{if(aiEnsuring===cur)aiEnsuring=null});return p}
+// One chat or embeddings call through the gateway. Rejects with GatewayError, a raw AbortError, or AiError for a failed activation;
+// a session the gateway lost (nocode) is activated again once, silently, with the stored code.
+async function aiGw(op,body,signal){const code=S.ai.code,k=await aiEnsure(code);if(k)throw new AiError(k);
+ const go=()=>GW[op](body,{team:S.team,signal});
+ try{return await go()}catch(e){if(!(e instanceof GatewayError&&e.kind==='nocode'))throw e;const k2=await aiEnsure(code,{force:true});if(k2)throw new AiError(k2);return await go()}}
+function aiResult(j,m,ms,key,json,replayed){const msg=j.choices&&j.choices[0]&&j.choices[0].message,text=msg&&typeof msg.content==='string'?msg.content:'',u=isObj(j.usage)?j.usage:{},cached=replayed||!!(isObj(j.gateway)&&j.gateway.cached),tin=numOr(u.prompt_tokens,0),tout=numOr(u.completion_tokens,0);
  const cost=numOr(u.cost,(tin*m.pin+tout*m.pout)/1e6);return{text,data:json?parseJsonLoose(text):null,usage:{in:tin,out:tout,cost,paid:cached?0:cost},ms,cached,replayed,model:m.id,key}}
 // One model call. Resolves {text,data,usage:{in,out,cost},ms,cached,replayed,model}; rejects with AiError.
 async function callModel({messages,maxTokens=300,json=true,signal,model}={}){if(S.example)throw new AiError('example');
@@ -31,19 +64,18 @@ async function callModel({messages,maxTokens=300,json=true,signal,model}={}){if(
  if(signal&&signal.aborted)throw new AiError('aborted');
  let timedOut=false;const ctl=new AbortController(),onAbort=()=>ctl.abort(),timer=setTimeout(()=>{timedOut=true;ctl.abort()},AIS.timeoutMs),t0=performance.now();
  if(signal)signal.addEventListener('abort',onAbort,{once:true});
- let r,j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
- try{try{r=await fetch(AI_URL+'/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Class-Code':S.ai.code,'X-Team':String(S.team)},body:JSON.stringify(body),signal:ctl.signal})}
-  catch(e){stopped();const rp=await aiReplay(key);if(rp){const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}aiSetErr('network');throw new AiError('network')}
-  // The timeout and the cancel button also cover reading the body, not only the wait for headers.
-  try{j=await r.json()}catch(e){stopped()}}
+ let j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
+ try{try{j=await aiGw('chat',body,ctl.signal)}
+  catch(e){stopped();const k=aiErrKind(e);
+   if(k==='network'){const rp=await aiReplay(key);if(rp){const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
+   if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,aiErrDetail(e))}}
  finally{clearTimeout(timer);if(signal)signal.removeEventListener('abort',onAbort)}
- if(!r.ok){const k=r.status===401?'bad_code':r.status===429?'budget':r.status===400?'bad_request':j&&j.error==='not_configured'?'not_configured':'upstream';if(k==='budget'&&j)AIS.teamSpend=numOr(j.teamSpend,AIS.teamSpend);if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,j&&j.error)}
  if(!isObj(j)||!Array.isArray(j.choices))throw new AiError('upstream');
- const out=aiResult(j,m,Math.round(performance.now()-t0),key,json,false);AIS.rec.set(key,j);aiTally(out.usage,j);
+ const out=aiResult(j,m,Math.round(performance.now()-t0),key,json,false);AIS.rec.set(key,aiRecorded(j));aiTally(out.usage,j);
  if(AIS.state!=='ready'||AIS.replayed){AIS.state='ready';AIS.err='';AIS.replayed=false;renderAiState()}
  return out}
 // ─── Embeddings: texts to vectors (the knowledge assistant's search) ───
-// The ready embedding model behind the class server: one fixed model and vector size (the Worker accepts no other). pin: USD per 1M tokens.
+// The ready embedding model behind the class server: one fixed model and vector size (the gateway accepts no other for this app). pin: USD per 1M tokens.
 const AI_EMBED={id:'openai/text-embedding-3-small',name:'text-embedding-3-small',dim:256,pin:.02,batch:16};
 // One embeddings call for up to AI_EMBED.batch texts. Resolves {vecs:[Float32Array],usage:{in,out:0,cost,paid},ms,cached,replayed,model,key};
 // rejects with AiError exactly as callModel does (code, budget, network with the replay lookup, timeout, cancel).
@@ -53,19 +85,18 @@ async function embedTexts(texts,{signal}={}){if(S.example)throw new AiError('exa
  if(signal&&signal.aborted)throw new AiError('aborted');
  const read=(j,ms,replayed)=>{const rows=isObj(j)&&Array.isArray(j.data)?[...j.data].sort((a,b)=>(a.index||0)-(b.index||0)):[];
   if(rows.length!==texts.length||rows.some(r=>!isObj(r)||!Array.isArray(r.embedding)||r.embedding.length!==m.dim))throw new AiError('upstream','embedding_shape');
-  const u=isObj(j.usage)?j.usage:{},cached=replayed||!!(isObj(j.rybex)&&j.rybex.cached),tin=numOr(u.prompt_tokens,0),cost=numOr(u.cost,tin*m.pin/1e6);
+  const u=isObj(j.usage)?j.usage:{},cached=replayed||!!(isObj(j.gateway)&&j.gateway.cached),tin=numOr(u.prompt_tokens,0),cost=numOr(u.cost,tin*m.pin/1e6);
   return{vecs:rows.map(r=>Float32Array.from(r.embedding)),usage:{in:tin,out:0,cost,paid:cached?0:cost},ms,cached,replayed,model:m.id,key}};
  if(AIS.replayOnly){const rp=await aiReplay(key);if(!rp){aiReplayMiss();throw new AiError('replay_miss')}const out=read(rp,0,true);aiTally(out.usage);if(AIS.err==='replay_miss'){AIS.err='';renderAiState()}return out}
  let timedOut=false;const ctl=new AbortController(),onAbort=()=>ctl.abort(),timer=setTimeout(()=>{timedOut=true;ctl.abort()},AIS.timeoutMs),t0=performance.now();
  if(signal)signal.addEventListener('abort',onAbort,{once:true});
- let r,j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
- try{try{r=await fetch(AI_URL+'/embed',{method:'POST',headers:{'Content-Type':'application/json','X-Class-Code':S.ai.code,'X-Team':String(S.team)},body:JSON.stringify(body),signal:ctl.signal})}
-  catch(e){stopped();const rp=await aiReplay(key);if(rp){const out=read(rp,0,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}aiSetErr('network');throw new AiError('network')}
-  try{j=await r.json()}catch(e){stopped()}}
+ let j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
+ try{try{j=await aiGw('embeddings',body,ctl.signal)}
+  catch(e){stopped();const k=aiErrKind(e);
+   if(k==='network'){const rp=await aiReplay(key);if(rp){const out=read(rp,0,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
+   if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,aiErrDetail(e))}}
  finally{clearTimeout(timer);if(signal)signal.removeEventListener('abort',onAbort)}
- // A Worker deployed before the embeddings endpoint existed answers 404: say that the class server needs an update.
- if(!r.ok){const k=r.status===401?'bad_code':r.status===429?'budget':r.status===404?'no_embed':r.status===400?'bad_request':j&&j.error==='not_configured'?'not_configured':'upstream';if(k==='budget'&&j)AIS.teamSpend=numOr(j.teamSpend,AIS.teamSpend);if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,j&&j.error)}
- const out=read(j,Math.round(performance.now()-t0),false);AIS.rec.set(key,j);aiTally(out.usage,j);
+ const out=read(j,Math.round(performance.now()-t0),false);AIS.rec.set(key,aiRecorded(j));aiTally(out.usage,j);
  if(AIS.state!=='ready'||AIS.replayed){AIS.state='ready';AIS.err='';AIS.replayed=false;renderAiState()}
  return out}
 // Run fn over items with limited concurrency. A fatal error (code, budget, network, cancel) stops the batch and rejects;
@@ -86,15 +117,15 @@ const aiSumText=s=>`${aiModelName(s.model)} · ${cnt(s.calls,'call')} · ${num(s
 function aiAbort(){if(AIS.run){AIS.run.abort();AIS.run=null}}
 async function aiCheck(){if(S.example)return;const code=S.ai.code;AIS.checked=true;if(!code){if(!AIS.replayOnly)aiSetErr('nocode');return}if(AIS.replayOnly){AIS.replayOnly=false;delete S.ai.replay;save()}
  AIS.state='busy';AIS.err='';renderAiState();
- try{const r=await fetch(AI_URL+'/status',{headers:{'X-Class-Code':code,'X-Team':String(S.team)}});let j=null;try{j=await r.json()}catch(e){}
-  if(r.status===401||(j&&j.error==='bad_code'))aiSetErr('bad_code');else if(!r.ok)aiSetErr(j&&j.error==='not_configured'?'not_configured':'upstream');
-  else if(!isObj(j))aiSetErr('upstream');else{AIS.state='ready';AIS.teamSpend=numOr(j.teamSpend,null);AIS.totalSpend=numOr(j.totalSpend,null);AIS.limits=isObj(j.limits)?j.limits:null;renderAiState();renderAiStats()}}
- catch(e){aiSetErr('network')}}
+ // Connect = a live session for this code: the stored one when the gateway still knows it (restore), else a new activation.
+ // The gateway has no free probe of the team's spend: it appears with the first answer.
+ const k=await aiEnsure(code,{verify:true});
+ if(k)aiSetErr(k);else{AIS.state='ready';AIS.err='';renderAiState();renderAiStats()}}
 function aiBar(){const opts=Object.entries(AI_MODELS).map(([k,m])=>`<option value="${k}" ${S.ai.model===k?'selected':''}>${m.name}</option>`).join(''),prices=Object.values(AI_MODELS).map(m=>`${m.name} – $${num(m.pin,3)} / $${num(m.pout,2)}`).join('; ');
  // Plain lead first; API, tokens and dollar prices are folded under "Dla zaawansowanych" (persona walk, round 2).
  return`<div class="ai-slot" id="aiBar" data-ai-state="${AIS.state}" data-ai-error="${AIS.err}">${card('cpu',T('Model językowy (jak czat) przez serwer zajęć'),`<p class="ai-lead"><b>${T('Koszt pokrywa prowadzący – nic nie zepsujecie.')}</b> ${T('Wpiszcie kod zajęć od prowadzącego i naciśnijcie „Połącz”. Limit na zespół jest ustawiony z góry. Gdy serwer zajęć jest niedostępny, laboratorium pokazuje tylko nagrane odpowiedzi dla ustawień domyślnych.')}</p>
  <div class="grid3 mt ai-grid"><div class="field"><label for="aiCode">${T('Kod zajęć')}</label><input id="aiCode" class="input" type="text" autocomplete="off" spellcheck="false" value="${esc(S.ai.code)}"${S.example?' disabled':''}></div><div class="field"><label for="aiModel">${T('Model')}</label><select id="aiModel" class="input"${S.example?' disabled':''}>${opts}</select></div><div class="field"><button type="button" class="btn-ink" id="aiConnect"${S.example?' disabled':''}>${ic('plug')}${T('Połącz')}</button></div></div>
- <p class="mt" id="aiStatus" role="status"></p><p id="aiNoCodeRow" hidden><button type="button" class="btn-ghost btn-sm" id="aiNoCode">${ic('play')}${T('Przejdźcie dalej bez kodu','Carry on without a code')}</button></p><details class="ai-adv mt" id="aiAdv"><summary>${T('Dla zaawansowanych: API, tokeny i koszt')}</summary><p>${T('Wywołania idą przez serwer zajęć (API): klucz API nie trafia do przeglądarki. Każda odpowiedź pokazuje liczbę tokenów (kawałków tekstu), koszt i czas.')}</p><p class="hint">${T('Cena za 1 mln tokenów (wejście / wyjście)')}: ${prices}</p><p class="hint ai-cost" id="aiSpend"></p></details>${S.trainer?`<p class="hint"><button type="button" class="linkbtn" id="aiRecord">${T('Dla prowadzącego: pobierz odpowiedzi z tej sesji jako replay.json')}</button></p>`:''}`,{tone:'ink',meta:`<span id="aiChip" class="edu-chip tone-stone"></span>`})}</div>`}
+ <p class="mt" id="aiStatus" role="status"></p><p id="aiNoCodeRow" hidden><button type="button" class="btn-ghost btn-sm" id="aiNoCode">${ic('play')}${T('Przejdźcie dalej bez kodu','Carry on without a code')}</button></p><details class="ai-adv mt" id="aiAdv"><summary>${T('Dla zaawansowanych: API, tokeny i koszt')}</summary><p>${T('Kod zajęć jest wymieniany na tymczasową sesję, a wywołania idą przez serwer zajęć (API): klucz API nie trafia do przeglądarki. Każda odpowiedź pokazuje liczbę tokenów (kawałków tekstu), koszt i czas.')}</p><p class="hint">${T('Cena za 1 mln tokenów (wejście / wyjście)')}: ${prices}</p><p class="hint ai-cost" id="aiSpend"></p></details>${S.trainer?`<p class="hint"><button type="button" class="linkbtn" id="aiRecord">${T('Dla prowadzącego: pobierz odpowiedzi z tej sesji jako replay.json')}</button></p>`:''}`,{tone:'ink',meta:`<span id="aiChip" class="edu-chip tone-stone"></span>`})}</div>`}
 function renderAiState(){if(typeof helpSync==='function')helpSync();const b=$('#aiBar');if(!b)return;b.dataset.aiState=AIS.state;b.dataset.aiError=AIS.err;const cb=$('#aiConnect');if(cb)cb.className=AIS.state==='ready'?'btn-ghost':'btn';const chip=$('#aiChip'),st=$('#aiStatus');
  const L=AIS.replayOnly?[T('nagrane odpowiedzi','recorded answers'),'yellow']:{nocode:[T('brak kodu'),'stone'],idle:[T('niesprawdzone'),'stone'],busy:[T('łączenie…'),'yellow'],ready:[T('połączono'),'green'],error:[T('błąd','error'),'red'],offline:['offline','red']}[AIS.state]||['','stone'];
  chip.textContent=L[0];chip.className='edu-chip tone-'+L[1];

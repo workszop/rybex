@@ -916,7 +916,7 @@ window.I18N_EN={
 "Wytrenujcie model: wyzwanie sprawdza jego wynik na zestawie ćwiczeniowym, który jest na ekranie.":"Train the model: the challenge checks its result on the practice set, the one on screen.",
 "Wywiesimy ją z dopiskiem „w razie wątpliwości sprawdź u kierownika zmiany”.":"We post it with a note: “if in doubt, check with the shift supervisor”.",
 "Wywiesimy ją, jeśli dwie osoby z jakości uznają, że zgadza się z obecną praktyką.":"We post it if two people from quality agree it matches current practice.",
-"Wywołania idą przez serwer zajęć (API): klucz API nie trafia do przeglądarki. Każda odpowiedź pokazuje liczbę tokenów (kawałków tekstu), koszt i czas.":"Calls go through the class server (API): the API key never reaches the browser. Every answer shows the tokens (pieces of text), cost and time.",
+"Kod zajęć jest wymieniany na tymczasową sesję, a wywołania idą przez serwer zajęć (API): klucz API nie trafia do przeglądarki. Każda odpowiedź pokazuje liczbę tokenów (kawałków tekstu), koszt i czas.":"The class code is exchanged for a temporary session, and calls go through the class server (API): the API key never reaches the browser. Every answer shows the tokens (pieces of text), cost and time.",
 "Wywołań miesięcznie":"Calls per month",
 "Wyzwanie: sprawdźcie granice systemu":"Challenge: find the system's limits",
 "Wyślij":"Send",

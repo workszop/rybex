@@ -3,7 +3,7 @@
 // Usage (from the repo root, costs about $0.04 of team 8's daily budget; repeated requests come free from the Worker cache):
 //   CC='class-code' node tools/record-replay.mjs
 // Options (environment):
-//   AI=<url>   Worker URL passed to the app as ?ai= (the app accepts only localhost); default: the app's real Worker.
+//   AI=<url>   Worker URL passed to the app as ?ai= (the app accepts only localhost or the staging gateway); default: the app's real Worker.
 //              The tool checks after loading that the app really uses this URL and stops before any call if not.
 //   PORT=<n>   port of the local app server the tool starts (tests/mock-server.mjs); default 8800.
 //   OUT=<path> where to write the recording; default: replay.json in the repo root.
@@ -36,7 +36,7 @@ try {
   await p.goto(`http://127.0.0.1:${PORT}/rybex-ai-workshop.html${Q}#/lab/rag`);
   await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
   if (AI) { const used = await p.evaluate(() => AI_URL), want = AI.replace(/\/+$/, '');
-    if (used !== want) throw Object.assign(new Error(`The app ignored AI=${AI} and would call ${used} (it accepts only a localhost URL). Nothing was run.`), { code: 'AI_IGNORED' }); }
+    if (used !== want) throw Object.assign(new Error(`The app ignored AI=${AI} and would call ${used} (it accepts only a localhost or staging-gateway URL). Nothing was run.`), { code: 'AI_IGNORED' }); }
   await p.evaluate(() => { S.team = 8; S.lang = 'pl'; save(); render(); });
   // Every language-model lab shows the AI bar; the knowledge assistant is open already.
   await p.waitForSelector('#aiBar');

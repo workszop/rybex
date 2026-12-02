@@ -1679,7 +1679,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.evaluate(() => { const L = lab().rag; L.docs = DOCS.map(d => d.id).filter(id => !/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)); L.read = DOCS.map(d => d.id); save(); render(); }); await p.click('#ragBuildBtn'); await p.waitForTimeout(100);
       ok('fresh missing class code focuses the code field', await p.evaluate(() => document.activeElement.id === 'aiCode' && (r => r.top >= 0 && r.bottom <= innerHeight)(document.activeElement.getBoundingClientRect())));
       await p.fill('#aiCode', 'broke'); await p.keyboard.press('Enter'); await p.waitForFunction(() => AIS.state === 'ready');
-      ok('fresh used-up budget is said at connect time', /budżet/.test(await p.$eval('#aiStatus', e => e.textContent)));
+      // The gateway has no free probe of the team's spend: a used-up budget is said with the first call, not at connect time.
+      ok('fresh used-up budget is said with the first call', await p.evaluate(() => callModel({ messages: [{ role: 'user', content: 'x' }] }).then(() => 'resolved', e => e.kind)) === 'budget' && /budżet/.test(await p.$eval('#aiStatus', e => e.textContent)));
       await p.close(); }
     // 9. The results page lists what the report lacks.
     { const p = await fresh('#/lab/complaints'); await p.evaluate(() => { team().track = 'complaints'; save(); render(); });

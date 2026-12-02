@@ -135,7 +135,7 @@ function cmFileView(f,v){const tbl=src=>{const rows=CM_POOL.filter(x=>x.src===sr
  if(f.startsWith('p:')){const s=f.slice(2);v.innerHTML=card('table',esc(CM_EXPORT[s]),`<p class="hint" style="margin-top:0">${T('Eksport ze skrzynki reklamacji: treść wiadomości i kategoria, którą nadał dział reklamacji. Wiadomości są takie, jak przyszły – z podpisami klientów.','An export from the complaints inbox: the message text and the category the complaints team gave it. The messages are as they came – with the customers’ signatures.')}</p>${tbl(s)}`,{tone:'blue',meta:`<span class="edu-chip tone-stone">${CM_POOL.filter(x=>x.src===s).length} ${T('wierszy')}</span>`});return}
  if(f==='g:guide'){v.innerHTML=card('file-text','instrukcja_kategorii_reklamacji.pdf',`<pre style="white-space:pre-wrap">${esc(COMPL_GUIDE())}</pre>`,{tone:'blue'});return}
  if(f.startsWith('doc:')){const d=DOCS.find(x=>x.id===f.slice(4)),i=langIx();v.innerHTML=card('file-text',esc(DOC_NAME(d.id)),`<pre>${esc(d.p[i].map((p,n)=>`§${n+1} ${p}`).join('\n\n'))}</pre>`,{tone:'blue'});return}
- const name=f.slice(2);v.innerHTML=card('file',esc(name),`<p style="margin-top:0">${esc(CM_XFILES()[name]||'')}</p>`,{tone:'stone'})}
+ const name=f.slice(2);v.innerHTML=card('file',esc(name),`${fpView(name)}<p style="margin-top:0">${esc(CM_XFILES()[name]||'')}</p>`,{tone:'stone'})}
 
 // ─── Examples, the message to the model and the runs ───
 const CM_KS=[0,1,2,3,4,5,6,8,10];

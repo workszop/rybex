@@ -1,3 +1,5 @@
+> **Deprecated.** The workshop app no longer calls this Worker (`rybex-ai`). Model calls go through the shared edu-gateway Worker (app id `rybex`, repo `edu-gateway`; browser client `js/edu-gateway.js`). This directory stays only as a reference until `rybex-ai` is deleted from Cloudflare.
+
 # rybex-ai – class proxy for real model calls
 
 The workshop app (`rybex-ai-workshop.html`) calls small models through this Cloudflare Worker.

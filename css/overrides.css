@@ -547,3 +547,50 @@ body.in-room .room-panel .room-panel-foot{padding-right:max(88px,calc((100% - 12
 /* Stacked grids (e.g. two rows of stat tiles under the token slider) keep the same air as inside a grid */
 :is(.grid2,.grid3,.grid4)+:is(.grid2,.grid3,.grid4){margin-top:18px}
 #lifeCount .linkbtn{color:var(--ink,#1C1917)}
+/* ─── Drive file previews (js/file-preview.js) ─── */
+.fp-wrap{margin:0 0 12px}
+.fp{border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--surface);overflow:hidden}
+.fp-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--paper-2);border-bottom:1px solid var(--line-2);font-size:var(--caption)}
+.fp-bar svg{width:16px;height:16px;flex:none}
+.fp-bar span{color:var(--ink-3);margin-left:auto}
+.fp .tscroll{border:0;border-radius:0;max-height:300px;overflow:auto}
+.fp-tbl{font-size:13px;border-collapse:collapse;width:100%}
+.fp-tbl th,.fp-tbl td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.fp-tbl td svg{width:14px;height:14px;vertical-align:-2px;margin-right:6px;color:var(--ink-3)}
+.fp-sheet .fp-tbl td,.fp-sheet .fp-tbl th{border:1px solid var(--line);white-space:nowrap}
+.fp-sheet .fp-col,.fp-sheet .fp-rn{background:var(--paper-2);color:var(--ink-3);text-align:center;font-weight:400;min-width:28px}
+.fp-head td{font-weight:700;background:color-mix(in srgb,var(--blue) 8%,white)}
+.fp-csv .fp-tbl{font-family:var(--font-mono);font-size:12px}
+.fp-more{margin:0;padding:6px 10px;font-size:var(--caption);color:var(--ink-3);border-top:1px solid var(--line)}
+.fp-slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;padding:10px;background:var(--paper-3)}
+.fp-slide{margin:0}
+.fp-slide-in{aspect-ratio:16/9;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-xs);padding:8px 10px;font-size:11px;line-height:1.3;overflow:hidden;box-shadow:var(--shadow-sm)}
+.fp-slide-in b{display:block;font-size:12px;margin-bottom:4px;color:var(--blue-600)}
+.fp-slide-in ul{margin:0;padding-left:14px}
+.fp-slide.is-title .fp-slide-in{background:var(--blue-600);color:var(--blue-ink);display:flex;flex-direction:column;justify-content:center;position:relative}
+.fp-slide.is-title .fp-slide-in b{color:inherit;font-size:13px}
+.fp-slide.is-title .fp-slide-in ul{list-style:none;padding:0;opacity:.85}
+.fp-slide.is-title img{position:absolute;right:6px;bottom:6px;height:60%;opacity:.9}
+.fp-slide.is-title .fp-slide-in>:not(img){max-width:62%}
+.fp-slide figcaption{font-size:11px;color:var(--ink-3);text-align:center;margin-top:2px}
+.fp-pages{display:flex;gap:12px;padding:12px;background:var(--paper-3);overflow-x:auto}
+.fp-page{flex:0 0 min(340px,100%);min-height:220px;background:var(--surface);box-shadow:var(--shadow-sm);padding:16px 18px 26px;font-size:12px;position:relative}
+.fp-page p{margin:0 0 6px}
+.fp-ph{display:block;font-size:13px;margin-bottom:10px}
+.fp-pl{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dotted var(--line-2);padding:3px 0}
+.fp-pn{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:10px;color:var(--ink-3)}
+.fp-page.is-scan{background:color-mix(in srgb,var(--yellow) 10%,var(--paper-2));transform:rotate(-.8deg);filter:blur(.4px);color:var(--ink-2);letter-spacing:.5px}
+.fp-mailh{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;display:grid;gap:2px}
+.fp-mailh span{display:inline-block;min-width:56px;color:var(--ink-3)}
+.fp-mailb{padding:8px 12px;font-size:13px}
+.fp-mailb p{margin:0 0 6px}
+.fp-txt pre{margin:0;padding:10px 12px;font-size:12px;white-space:pre-wrap;max-height:260px;overflow:auto;background:var(--surface)}
+.fp-err p{margin:0;padding:10px 12px;font-size:13px}
+.fp-err .fp-bar{background:color-mix(in srgb,var(--yellow) 25%,white)}
+.fp-img{padding:12px;background:var(--paper-3)}
+.fp-img svg{display:block;width:100%;max-width:300px;background:var(--surface);border:1px solid var(--line-2);fill:var(--ink)}
+.fp-news{max-width:420px;margin:12px auto;background:var(--surface);border:1px solid var(--line-2);font-size:13px}
+.fp-news-h{background:var(--blue-600);color:var(--blue-ink);padding:8px 12px;font-weight:700}
+.fp-news img{display:block;height:120px;margin:10px auto}
+.fp-news b,.fp-news p{display:block;margin:0 12px 8px;font-size:13px}
+.fp-news-f{font-size:11px;color:var(--ink-3)}
