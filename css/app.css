@@ -130,6 +130,7 @@ p{margin:6px 0}
 
 /* ─── Buttons and chips ─── */
 .btn,.btn-ghost,.btn-ink{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--r-pill);padding:9px 18px;font-family:var(--font-display);font-weight:600;font-size:15px;cursor:pointer;text-decoration:none;transition:background-color .15s}
+.btn[hidden],.btn-ghost[hidden],.btn-ink[hidden]{display:none}
 .btn{background:var(--yellow);color:var(--on-primary);border:1px solid var(--yellow)}
 .btn:hover{background:var(--yellow-600)}
 .btn-ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong)}

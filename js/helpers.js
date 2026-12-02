@@ -7,6 +7,8 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const mainEl=$('#main'),toastEl=$('#toast'),liveEl=$('#live'),inspEl=$('#insp');
 
 // ─── Helpers ───
+// A success criterion counts only with something measurable: a number, or an absolute (no / every) the result can be held to.
+const goalOk=t=>{const g=String(t&&t.goal||'').trim();return g.length>=10&&/\d|żadn|zero|wszystk|każd|\b(no|none|every|all|zero)\b/i.test(g)};
 const catName=k=>k==='other'?T('inne (nic nie pasuje)'):CAT[k]?CAT[k][langIx()]:k;
 const typeName=k=>({dent:T('wgniecenie'),label:T('etykieta'),code:T('kod partii'),ok:'OK'})[k]||k;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -147,10 +149,12 @@ function recapText(track,m,{set,n}={}){const z=RSET(set),N=x=>num(Math.round(x),
  return''}
 const plainRecap=(track,m,ctx)=>`<p class="recap" data-track="${track}" data-set="${ctx.set}">${esc(recapText(track,m,ctx))}</p>`;
 const MOBILE_MQ=matchMedia('(max-width:768px)');
-function chart(series,o){const narrow=!o.w&&MOBILE_MQ.matches,W=o.w||(narrow?380:720),H=o.h||250,fs=narrow?12:10,m={l:42,r:14,t:10,b:24};
+function chart(series,o){const narrow=!o.w&&MOBILE_MQ.matches,W=o.w||(narrow?380:720),H=o.h||250,fs=narrow?12:10,m={l:52,r:14,t:10,b:24};
+ // Y ticks in the page language (comma decimals), thousands shortened, so long sums never run past the left edge.
+ const yf=o.yfmt||(v=>{const a=Math.abs(v),r=Math.round(v*10)/10;return a>=1000?num(v/1000,a>=10000?0:1)+T(' tys.',' k'):num(r,Number.isInteger(r)?0:1)});
  const sx=x=>m.l+(x-o.x0)/(o.x1-o.x0)*(W-m.l-m.r),sy=y=>H-m.b-(Math.min(Math.max(y,o.y0),o.y1)-o.y0)/(o.y1-o.y0)*(H-m.t-m.b);
  let s=`<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(o.label||'')}" font-family="'IBM Plex Sans',sans-serif">`;
- for(let i=0;i<=4;i++){const v=o.y0+(o.y1-o.y0)*i/4;s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="${LINE}"/><text x="${m.l-6}" y="${sy(v)+4}" text-anchor="end" font-size="${fs}" fill="${INK3}">${Math.round(v*10)/10}</text>`}
+ for(let i=0;i<=4;i++){const v=o.y0+(o.y1-o.y0)*i/4;s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="${LINE}"/><text x="${m.l-6}" y="${sy(v)+4}" text-anchor="end" font-size="${fs}" fill="${INK3}">${esc(yf(v))}</text>`}
  (o.bands||[]).forEach(b=>s+=`<rect x="${sx(b[0])}" y="${m.t}" width="${Math.max(2,sx(b[1])-sx(b[0]))}" height="${H-m.t-m.b}" fill="${b[2]}"/>`);
  (o.vlines||[]).forEach(v=>s+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${INK}" stroke-dasharray="4 3"/>`);
  if(o.hline!=null)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(o.hline)}" y2="${sy(o.hline)}" stroke="${RED}" stroke-dasharray="5 3"/>`;

@@ -145,7 +145,7 @@
 }
 .room-full-btn:hover { background: var(--paper-3, #EAE6E0); }
 .room-full-btn[aria-pressed="true"] { background: var(--surface, #fff); }
-.room-panel.is-full { position: fixed; inset: 0; top: var(--hdr-h, 0px); width: auto; z-index: 40; border: 0; border-radius: 0; animation: none; }
+.room-panel.is-full { position: fixed; inset: 0; top: var(--hdr-vis, var(--hdr-h, 0px)); width: auto; z-index: 40; border: 0; border-radius: 0; animation: none; }
 .room-panel.is-full .room-wide-btn { display: none; }
 .room-panel.is-full .room-panel-head, .room-panel.is-full .room-panel-foot { border-radius: 0; }
 .room-panel.is-full .room-panel-head, .room-panel.is-full .room-panel-do, .room-panel.is-full .room-panel-body, .room-panel.is-full .room-panel-foot { padding-left: max(24px, calc((100% - 1240px) / 2)); padding-right: max(24px, calc((100% - 1240px) / 2)); }

@@ -201,15 +201,15 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('picked task is marked', await p.$eval('#main [data-t=forecast]', e => e.getAttribute('aria-pressed') === 'true') && await p.$eval('#main [data-t=vision]', e => e.getAttribute('aria-pressed') === 'false'));
     ok('next step asks for the success criterion or data', ['task', 'join', 'cycle'].includes(await p.$eval('#pathBar', e => e.dataset.next)));
     ok('goal field labelled', await p.$eval('label[for=goal]', e => e.textContent.includes('Kryterium sukcesu jednym zdaniem')));
-    await p.fill('#goal', 'Błąd prognozy niższy niż średnia historyczna');
+    await p.fill('#goal', 'Błąd prognozy niższy niż 10%');
     ok('goal saved', await p.evaluate(() => team().goal.startsWith('Błąd prognozy')));
     // Every track is a wizard track: vision has its own Proces (vis, split, metr, cost); forecast and machine failures add the cost demo and the process puzzle (key 'rag').
     ok('reqDemos per track', await p.evaluate(() => JSON.stringify(['vision', 'complaints', 'rag', 'forecast', 'maint'].map(reqDemos))) === '[["vis","split","metr","cost"],["split","metr","tok","rag"],["split","metr","tok","rag"],["split","metr","tok","rag"],["split","metr","tok","rag"]]');
-    const st = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'maint'; t.goal = 'g'; t.seen.data = true; return pathState(t); });
+    const st = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'maint'; t.goal = '9 z 10 trafnych'; t.seen.data = true; return pathState(t); });
     ok('pathState picks the first open step (a wizard track has the go-live step: 10 steps)', st.next.id === 'cycle' && st.steps.length === 10, JSON.stringify(st.next));
     ok('PATH_STEPS order and minutes: every track is a wizard track with the go-live step', await p.evaluate(() => { const v = defaultTeam(); v.track = 'vision'; return PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,deploy,report' && PATH_STEPS(v).map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,deploy,report' && [...PATH_STEPS(), ...PATH_STEPS(v)].every(s => s.label && s.min > 0); }));
     // Vision is a wizard track: the data audit, the four Proces demos with the risk cards, three experiments, then the version pick.
-    const rules = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'vision'; t.goal = 'g'; t.seen.data = true; const qv = (...ks) => ks.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES('vision')[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' }; }); qv('life'); t.disc = Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['life' + i, 'odpowiedź zespołu, etap ' + (i + 1)]));
+    const rules = await p.evaluate(() => { const t = defaultTeam(); t.onboardedAt = 'x'; t.site.newsRead = true; t.track = 'vision'; t.goal = '9 z 10 trafnych'; t.seen.data = true; const qv = (...ks) => ks.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES('vision')[k].map(q => [q.id, q.answer])), first: {}, doneAt: 'x' }; }); qv('life'); t.disc = Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['life' + i, 'odpowiedź zespołu, etap ' + (i + 1)]));
       const a = pathState(t).next.id; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; const b = pathState(t).next.id; qv('vis', 'split', 'metr', 'cost'); const c = pathState(t).next.id; t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; const d = pathState(t).next.id;
       t.log = [1, 2, 3].map(i => ({ id: 'l' + i, ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train', n: 30, rounds: 100, hidden: 0, thr: .5, excl: [] }, res: { val: { tp: 1, fp: 0, fn: 17, tn: 42, r: 1 / 18 }, primary: { m: 'x', v: 1 / 18, hi: true } } })); const e = [pathState(t).next.id, step7(t)]; t.lab.vision.pick = 'l2'; const f = pathState(t).next.id;
       return [a, b, c, d, ...e, f, demoDone(t, 'tok'), demoDone(t, 'rag')]; });
@@ -264,11 +264,11 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const f = await fresh('#/home');
     // (The generic nine-step walk "Next acts on its own page" ran on an old-flow track; every track is a wizard track now,
     // whose Next behaviour is covered per track: fcwiz, mtwiz, cmflow, labsteps and the vision path checks.)
-    await seed(f, () => { S.teams[S.team] = defaultTeam(); const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: 'g' }); t.log = []; pdAudit(t, 'forecast'); qz(t, 'life', 'split'); delete t.quizzes.metr; });
+    await seed(f, () => { S.teams[S.team] = defaultTeam(); const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'forecast', goal: '9 z 10 trafnych' }); t.log = []; pdAudit(t, 'forecast'); qz(t, 'life', 'split'); delete t.quizzes.metr; });
     await f.evaluate(() => go('demos', 'split')); await f.click('#pathNext'); await f.waitForTimeout(50);
     ok('Next moves from one required demo to the next', await f.evaluate(() => location.hash) === '#/demos/metr');
     ok('Next focuses the working element', await f.evaluate(() => { S.teams[S.team] = defaultTeam(); save(); go('home'); document.querySelector('#pathNext').click(); return document.activeElement.id === 'onboardName'; }));
-    await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: 'g' }); pdAudit(t, 'maint'); qz(t, 'life', 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.log = []; t.lab.mt.thr = .3; });
+    await seed(f, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: '9 z 10 trafnych' }); pdAudit(t, 'maint'); qz(t, 'life', 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.log = []; t.lab.mt.thr = .3; });
     await f.evaluate(() => go('lab', 'maint')); await pdTrainA(f, 'maint'); await f.click('#sv');
     ok('bar fresh after saving an experiment', await f.evaluate(() => document.querySelector('#pathBar').dataset.next === pathState(team()).next.id && pathState(team()).next.id === 'iterate'));
     await seed(f, () => { const t = team(); t.track = 'vision'; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; t.log = [1, 2, 3].map(i => ({ id: 'v' + i, ts: '', track: 'vision', note: '', testViews: 0, cfg: { mode: 'train', n: 30, rounds: 100, hidden: 0, thr: .5, excl: [], folders: ['cam2a', 'cam2b'] }, res: { val: { tp: 14, fp: 5, fn: 4, tn: 37, r: 14 / 18 }, typeOk: 50, n: 60, primary: { m: 'x', v: 14 / 18, hi: true } } })); t.lab.vision.pick = null; });
@@ -412,7 +412,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
   if (run('exit1')) {
     // 1 + 6: the note field says when a conclusion is required.
     { const p = await fresh('#/lab/maint');
-      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: 'g' }); pdAudit(t, 'maint'); qz(t, 'life', 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.log = []; });
+      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'maint', goal: '9 z 10 trafnych' }); pdAudit(t, 'maint'); qz(t, 'life', 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; t.log = []; });
       await pdTrainA(p, 'maint');
       const saveWith = async (thr, note) => { await p.evaluate(v => { lab().mt.thr = v; save(); render(); }, thr); if (note) await p.fill('#expNote', note); await p.click('#sv'); };
       ok('exit1 note not required before the first experiment', await p.$eval('#expNote', e => e.dataset.noteRequired === 'false' && e.getAttribute('aria-required') === 'false'));
@@ -990,7 +990,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
   if (run('exit2')) {
     // A complaints team (a wizard track) past the demos with n saved practice-set experiments; the example pool and the
     // anonymisation done; a practice-set run on screen made on the current settings ('rd'), unless runs: false.
-    const prepC = (opt = {}) => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'complaints', goal: 'g' }); t.seen.data = true; t.dataOk = true; t.risks = { privacy: 1, hallucination: 1, aiact: 1, bias: 1 }; qz(t, 'life', 'split', 'metr', 'tok', 'rag');
+    const prepC = (opt = {}) => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: 'complaints', goal: '9 z 10 trafnych' }); t.seen.data = true; t.dataOk = true; t.risks = { privacy: 1, hallucination: 1, aiact: 1, bias: 1 }; qz(t, 'life', 'split', 'metr', 'tok', 'rag');
       const L = t.lab.compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.prev = true; L.k = 0; L.draft = COMPL_PROMPT();
       t.log = []; for (let i = 1; i <= (opt.n ?? 3); i++) t.log.push({ id: 'ce' + i, ts: '', track: 'complaints', cfg: { ...cmCfgNow(L), k: i - 1, shots: i - 1 }, res: { acc: .3 + i / 100, macro: .3, safety: 1, safetyFalse: 0, ok: 5 + i, n: 16, hit: 4, hzN: 4, test: null, primary: { m: 'x', v: .3 + i / 100, hi: true, test: false } }, note: 'n' + i, testViews: 0 });
       L.revealed = false; L.testViews = 0; L.runs = opt.runs === false ? [] : [{ ...mkComplRun('rd', 'dev16'), sig: cmSig(L) }]; L.rsel = opt.runs === false ? '' : 'rd'; };
@@ -1150,7 +1150,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('trainer chip links to the view', await p.$eval('#trChip', e => !e.hidden && getComputedStyle(e).display !== 'none' && e.getAttribute('href') === '#/trainer'));
     ok('trainer view is no menu item', await p.$$eval('#nav [data-v]', e => e.every(b => b.dataset.v !== 'trainer')));
     // Slot 3 seeded from an older file (a baseline entry and a method decision, both ignored now); the current team stays slot 1.
-    await seed(p, () => { S.teams[3] = normTeam({ name: 'Dorsz', track: 'forecast', goal: 'x', site: { newsRead: true }, decision: { forecast: { m: 1, why: 'bo sezonowość jest silna' } }, log: [{ track: 'forecast', base: true, res: { primary: { v: 20, hi: false } } }, { track: 'forecast', note: 'lepiej', res: { primary: { v: 12, hi: false, base: 20 } } }] }); });
+    await seed(p, () => { S.teams[3] = normTeam({ name: 'Dorsz', track: 'forecast', goal: '9 z 10 trafnych', site: { newsRead: true }, decision: { forecast: { m: 1, why: 'bo sezonowość jest silna' } }, log: [{ track: 'forecast', base: true, res: { primary: { v: 20, hi: false } } }, { track: 'forecast', note: 'lepiej', res: { primary: { v: 12, hi: false, base: 20 } } }] }); });
     ok('trainer slot row reflects the seeded slot', await p.$eval('#trSlots tbody tr[data-slot="3"]', r => /Dorsz/.test(r.textContent) && !r.querySelector('[data-col=baseline], [data-col=why], [data-col=beaten]') && r.querySelector('[data-col=experiments]').textContent.trim() === '1' && r.querySelector('[data-col=noteCount]').textContent.trim() === '1'));
     ok('teamSummary is pure (not the current team)', await p.evaluate(() => { const a = teamSummary(S.teams[3]), b = teamSummary(defaultTeam()); return S.team === 1 && a.name === 'Dorsz' && a.experiments === 1 && !('baseline' in a) && !('beaten' in a) && !('why' in a) && b.steps === 0 && b.finalSaved === null; }));
     // Clear all teams: asks first, then empties every slot in storage and keeps language, class code and model; one undo restores it all.
@@ -1162,7 +1162,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('trainer clear all teams: asks before removing anything', wipe.enabled && wipe.asked, JSON.stringify(wipe));
     ok('trainer clear all teams: slots emptied, language and class code kept', wipe.cleared, JSON.stringify(wipe));
     ok('trainer clear all teams: one undo restores the stored state', wipe.undone, JSON.stringify(wipe));
-    ok('pathState of another team uses that team', await p.evaluate(() => { const t = normTeam({ track: 'rag', onboardedAt: 'x', site: { newsRead: true }, goal: 'g' }); team().track = null; return pathState(t).steps.find(s => s.id === 'task').done === true && pathState(t).doneCount === teamSummary(t).steps; }));
+    ok('pathState of another team uses that team', await p.evaluate(() => { const t = normTeam({ track: 'rag', onboardedAt: 'x', site: { newsRead: true }, goal: '9 z 10 trafnych' }); team().track = null; return pathState(t).steps.find(s => s.id === 'task').done === true && pathState(t).doneCount === teamSummary(t).steps; }));
     ok('PATH_STEPS of another team uses that team', await p.evaluate(() => { const t = normTeam({ track: 'rag' }); team().track = null; S.sub.lab = 'vision'; return PATH_STEPS(t).find(s => s.id === 'build').go[1] === 'rag' && PATH_STEPS().find(s => s.id === 'build').go[1] === 'vision'; }));
     const file = (t, name = t.name + '.json') => ({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'rybex-ai-workshop', version: 3, team: 2, data: t })) });
     const slot0 = await p.evaluate(() => JSON.stringify(S.teams)), store0 = await p.evaluate(() => localStorage.getItem(STORE_KEY));
@@ -1212,7 +1212,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const RM = { reducedMotion: 'reduce' };
     // Walks the main views with state that shows results, feedback and warnings; calls fn(tag) on each.
     const tour = async (p, fn) => {
-      await fn('home first visit'); await seed(p, () => { const t = team(); t.onboardedAt = 'x'; t.track = 'complaints'; t.goal = 'g'; });
+      await fn('home first visit'); await seed(p, () => { const t = team(); t.onboardedAt = 'x'; t.track = 'complaints'; t.goal = '9 z 10 trafnych'; });
       for (const v of ['home', 'brief', 'data', 'deliver', 'trainer']) { await p.evaluate(v => go(v), v); await fn(v); }
       for (const d of ['life', 'tok', 'rag', 'split', 'metr']) { await p.evaluate(d => go('demos', d), d); const o = await p.$$('.quiz [data-o]'); if (o[0]) await o[0].click(); if (o[3]) await o[3].click(); await fn('demo ' + d); }
       await p.evaluate(() => go('demos', 'risk')); for (const [id, o] of [['privacy', 1], ['hallucination', 0], ['aiact', 1], ['bias', 2]]) await p.click(`#riskDemo [data-r="${id}"] [data-o="${o}"]`); await fn('risk tab with feedback');
@@ -1304,7 +1304,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.close(); }
     // 4g. Focus is never left on BODY after the listed actions.
     { const p = await fresh('#/home', '', { width: 1280, height: 800 }); const lost = []; const at = async tag => { const a = await p.evaluate(() => { const a = document.activeElement; return !a || a === document.body ? 'BODY' : a.tagName + '#' + a.id; }); if (a === 'BODY') lost.push(tag); };
-      const done = { join: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => qz(t, 'life'), task: t => { t.track = 'maint'; t.goal = 'g'; }, data: t => { pdAudit(t, 'maint'); }, demos: t => { qz(t, 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; },
+      const done = { join: t => { t.onboardedAt = 'x'; t.site.newsRead = true; }, cycle: t => qz(t, 'life'), task: t => { t.track = 'maint'; t.goal = '9 z 10 trafnych'; }, data: t => { pdAudit(t, 'maint'); }, demos: t => { qz(t, 'split', 'metr', 'tok', 'rag'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; },
         build: t => { t.log.push({ id: 'b', ts: '', track: 'maint', note: 'n', testViews: 0 }); }, iterate: t => { for (const i of [1, 2, 3]) t.log.push({ id: 'e' + i, ts: '', track: 'maint', note: 'n', testViews: 0 }); } };
       for (let i = 0; i < 9; i++) { const nx = await p.$eval('#pathBar', e => e.dataset.next); if (!done[nx]) break;
         await p.click('#pathNext'); await p.waitForTimeout(80); await at('Dalej to ' + nx); if (await p.$('#pathNext[data-mode=here]')) { await p.click('#pathNext'); await p.waitForTimeout(80); await at('Dalej on ' + nx); }
@@ -1359,7 +1359,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.evaluate(() => toast('Zapisano', { action: ['Cofnij', () => {}] })); for (const x of await p.evaluate(lowContrast, { root: '#toast' })) bad.push('toast: ' + x);
       ok(`a11y text contrast at least 4.5:1 (3:1 large) in every view (${lang})`, !bad.length, bad.slice(0, 12).join(' | ')); await p.close(); }
     // 6. Team selector shows the whole label; the path bar position and next step do not contradict.
-    { const p = await fresh('#/home', '', { width: 1280, height: 800 }); await p.fill('#teamName', 'Zespół 1');
+    { const p = await fresh('#/home', '', { width: 1280, height: 800 }); await p.fill('#onboardName', 'Zespół 1');
       const fit = await p.$eval('#teamSel', e => { const c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(e); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; const w = c.measureText(e.selectedOptions[0].textContent).width; return { w: Math.round(w), box: e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) }; });
       ok('a11y team selector shows "Zespół 1 – Zespół 1" uncut', fit.w <= fit.box, JSON.stringify(fit));
       await p.evaluate(() => go('arch')); const t = await p.$eval('#pathBar .pb-txt', e => e.textContent);
@@ -1401,7 +1401,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // A failed click is reported by the assertions that follow, not by aborting the section.
     const tap = (p, sel) => p.click(sel, { timeout: 3000 }).catch(() => console.log('  (click failed)', sel));
     // A team at step 7 on track k: path steps 1–6 done, three practice-set experiments saved, test never seen.
-    const at7 = (p, k) => p.evaluate(k => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: k, goal: 'g' }); t.seen.data = true; qz(t, 'life', ...reqDemos(k));
+    const at7 = (p, k) => p.evaluate(k => { const t = team(); t.site.newsRead = true; Object.assign(t, { onboardedAt: 'x', track: k, goal: '9 z 10 trafnych' }); t.seen.data = true; qz(t, 'life', ...reqDemos(k));
       const e = (id, x) => ({ id, ts: '2026-11-13T10:00:00.000Z', track: k, cfg: { x }, res: { primary: { m: 'x', v: .5 + x / 10, hi: true, test: false } }, note: 'n', testViews: 0 });
       t.log = [e('e1', 1), e('e2', 2), e('e3', 3)]; save(); render(); }, k);
     // The language model was run on the final test after the reveal: its run is on screen. (The trained vision model is scored on the test at once.)
@@ -1448,7 +1448,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const hero = () => p.evaluate(() => { const b = document.querySelector('#heroNext'), s = pathState(team()).next; return { go: b && b.dataset.go, want: s ? s.go.join('/') : 'deliver', txt: b && b.textContent.trim(), bar: document.querySelector('#pathNext .pb-lbl').textContent.trim() }; });
       let h = await hero(); ok('final 3 after onboarding the hero leads where the path does', h.go === h.want && h.go === 'rybex/news' && h.txt === h.bar, JSON.stringify(h));
       // A vision (wizard) team past its data audit, Proces and risk cards: the hero leads to the lab.
-      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { track: 'vision', goal: 'g' }); t.seen.data = true; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; qz(t, 'life', 'vis', 'split', 'metr', 'cost'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; go('home'); });
+      await seed(p, () => { const t = team(); t.site.newsRead = true; Object.assign(t, { track: 'vision', goal: '9 z 10 trafnych' }); t.seen.data = true; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; qz(t, 'life', 'vis', 'split', 'metr', 'cost'); t.risks = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 }; go('home'); });
       h = await hero(); ok('final 3 a team at step 6: hero leads to the lab', h.go === h.want && h.go === 'lab/vision' && h.txt === h.bar, JSON.stringify(h));
       await tap(p, '#heroNext'); ok('final 3 hero click goes there', await p.evaluate(() => S.view === 'lab' && S.sub.lab === 'vision'));
       await p.evaluate(() => go('home'));
@@ -1487,7 +1487,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // 7. Caps on free text in team files.
     await B(async () => { const p = await fresh('#/home');
       const r = await p.evaluate(() => { const many = n => Object.fromEntries(Array.from({ length: n }, (_, i) => ['k' + i, true]));
-        const t = normTeam({ name: 'N'.repeat(500), goal: 'G'.repeat(900), notes: { s1: 'x'.repeat(300000), s2: 'krótka' }, decision: { vision: { m: 1, why: 'w'.repeat(5000) } }, log: [{ id: 'a', ts: 't', track: 'vision', note: 'n'.repeat(5000), cfg: { x: 1 }, res: { primary: { v: .5 } } }, { id: 'b', track: 'vision', note: 'ok' }],
+        const t = normTeam({ name: 'N'.repeat(500), goal: '9 z 10 trafnych'.repeat(900), notes: { s1: 'x'.repeat(300000), s2: 'krótka' }, decision: { vision: { m: 1, why: 'w'.repeat(5000) } }, log: [{ id: 'a', ts: 't', track: 'vision', note: 'n'.repeat(5000), cfg: { x: 1 }, res: { primary: { v: .5 } } }, { id: 'b', track: 'vision', note: 'ok' }],
           seen: many(80), challenges: Object.fromEntries(Array.from({ length: 80 }, (_, i) => ['c' + i, 'done'])), risks: Object.fromEntries(Array.from({ length: 80 }, (_, i) => ['r' + i, 1])), badges: Array.from({ length: 60 }, (_, i) => 'b' + i), track: 'vision' });
         return { name: t.name.length, goal: t.goal.length, n1: t.notes.s1.length, n2: t.notes.s2, dec: 'decision' in t, ln: t.log[0].note.length, l2: t.log[1].note, cfg: t.log[0].cfg.x, seen: Object.keys(t.seen).length, ch: Object.keys(t.challenges).length, rk: Object.keys(t.risks).length, bd: t.badges.length, tr: t.track }; });
       ok('final 7 oversized fields are cut to the caps', r.name === 120 && r.goal === 300 && r.n1 === 4000 && r.dec === false && r.ln === 1000 && r.seen === 50 && r.ch === 50 && r.rk === 50 && r.bd === 30, JSON.stringify(r));
@@ -1565,7 +1565,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
       ok('final r1 a stored version-2 slot without such an entry gets the marker', await p.evaluate(() => team().seen.testSave === true));
       const v = await p.evaluate(() => { const e = (id, tv) => ({ id, ts: '2026-11-10T10:00:00.000Z', track: 'vision', cfg: { x: id }, res: { dev: .5, primary: { m: 'x', v: .5, base: .4, hi: true } }, note: 'n', testViews: tv });
-        const base = { onboardedAt: 'x', track: 'vision', goal: 'g', site: { newsRead: true }, lab: { vision: { testViews: 1 } } };
+        const base = { onboardedAt: 'x', track: 'vision', goal: '9 z 10 trafnych', site: { newsRead: true }, lab: { vision: { testViews: 1 } } };
         const a = normTeam({ ...base, log: [e('a', 0), e('b', 0), e('c', 1)] }), b = normTeam({ ...base, log: [e('a', 0), e('b', 0), e('c', 0)] });
         const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['k' + i, true])), c = normTeam({ ...base, seen: { ...many, testSave: true }, log: [e('c', 1)] });
         return { a: !a.seen.testSave, b: b.seen.testSave === true, c: c.seen.testSave === true }; });
@@ -1691,7 +1691,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('fresh the name gap leads to the name field', await p.evaluate(() => document.activeElement.id) === 'teamName');
       await p.click('#delivGaps [data-gap="lab"]');
       ok('fresh the missing lab result leads to the team lab', await p.evaluate(() => S.view === 'lab' && S.sub.lab === 'complaints'));
-      await seed(p, () => { const t = team(); t.name = 'Z'; t.goal = 'g'; t.log = [{ id: 'g1', ts: '', track: 'complaints', cfg: { mode: 'llm', model: 'deepseek', ver: 'v1', shots: 0, set: 'dev' }, res: { acc: .5, macro: .5, safety: 1, safetyFalse: 0, test: null, primary: { m: 'x', v: .5, hi: true, test: false } }, note: 'n', testViews: 0 }]; t.arch.sel = { mailbox: true, rules: true, review: true }; GO_LIVE_DECISIONS(t).forEach(d => t.arch.decisions[d.id] = d.options[0].id); RISK_SCENARIOS().forEach(s => t.risks[s.id] = 0); SEC().forEach(s => s.items.forEach((_, n) => t.checks[s.id + '.' + n] = true)); });
+      await seed(p, () => { const t = team(); t.name = 'Z'; t.goal = '9 z 10 trafnych'; t.log = [{ id: 'g1', ts: '', track: 'complaints', cfg: { mode: 'llm', model: 'deepseek', ver: 'v1', shots: 0, set: 'dev' }, res: { acc: .5, macro: .5, safety: 1, safetyFalse: 0, test: null, primary: { m: 'x', v: .5, hi: true, test: false } }, note: 'n', testViews: 0 }]; t.arch.sel = { mailbox: true, rules: true, review: true }; GO_LIVE_DECISIONS(t).forEach(d => t.arch.decisions[d.id] = d.options[0].id); RISK_SCENARIOS().forEach(s => t.risks[s.id] = 0); SEC().forEach(s => s.items.forEach((_, n) => t.checks[s.id + '.' + n] = true)); });
       await p.evaluate(() => go('deliver'));
       ok('fresh no gaps list when the report is complete', await p.$eval('#delivGaps', e => e.hidden), await p.$eval('#delivGaps', e => e.textContent));
       await p.close(); }
@@ -1704,7 +1704,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       await p.close(); }
     // 11. Demo tabs show what the task needs and what is passed; the hint names what is left.
     // A vision (wizard) team after the data audit: its own Proces tabs; the quiz opens once the demo task is done.
-    { const p = await fresh('#/demos/split'); await seed(p, () => { const t = team(); t.track = 'vision'; t.goal = 'g'; t.onboardedAt = 'x'; t.site.newsRead = true; t.seen.data = true; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; qz(t, 'life'); Object.assign(t.seen, { 'demo.split': true, 'split.green': true }); });
+    { const p = await fresh('#/demos/split'); await seed(p, () => { const t = team(); t.track = 'vision'; t.goal = '9 z 10 trafnych'; t.onboardedAt = 'x'; t.site.newsRead = true; t.seen.data = true; t.dataFolders = ['cam2a', 'cam2b']; t.dataOk = true; qz(t, 'life'); Object.assign(t.seen, { 'demo.split': true, 'split.green': true }); });
       const st = () => p.$$eval('#demoTabs button', a => Object.fromEntries(a.map(b => [b.dataset.s, b.dataset.state])));
       const a = await st(); ok('fresh demo tabs mark done and to-do', a.life === 'done' && a.vis === 'todo' && a.split === 'todo' && a.metr === 'todo' && a.cost === 'todo' && a.risk === 'todo' && !('tok' in a) && !('rag' in a), JSON.stringify(a));
       ok('fresh demos hint names the remaining demos', /Jak działa model wizyjny, Podział zdjęć, Miary i próg decyzji/.test(await p.$eval('#pathBar', e => e.textContent)));
@@ -2333,7 +2333,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     const nx = () => p.evaluate(() => (pathState(team()).next || { id: null }).id);
     const st = (fn, arg) => p.evaluate(`(${fn})(${JSON.stringify(arg)}); save(); render();`);
     const range = (id, v) => p.$eval(id, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
-    await st(k => { const t = team(); t.onboardedAt = 'x'; t.site.newsRead = true; setTrack(t, k); t.goal = 'Kryterium zespołu.'; }, k);
+    await st(k => { const t = team(); t.onboardedAt = 'x'; t.site.newsRead = true; setTrack(t, k); t.goal = 'Kryterium zespołu: 9 z 10.'; }, k);
     ok(`${W} path: ten steps with the go-live, the lifecycle next`, await p.evaluate(() => PATH_STEPS().map(s => s.id).join() === 'join,task,cycle,data,demos,build,iterate,risk,deploy,report' && /^Wdrożenie: panel (planisty|alarmów)$/.test(PATH_STEPS().find(s => s.id === 'deploy').label)) && await nx() === 'cycle');
     await st(() => { qz(team(), 'life'); });
     ok(`${W} after the lifecycle the data audit is next`, await nx() === 'data');
