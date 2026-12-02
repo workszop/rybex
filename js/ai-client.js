@@ -2,7 +2,7 @@
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // ─── AI client ───
 class AiError extends Error{constructor(kind,detail){super(kind);this.kind=kind;this.detail=detail||''}}
-const AI_FATAL=new Set(['example','nocode','bad_code','replay_miss','budget','network','not_configured','no_embed','aborted']);
+const AI_FATAL=new Set(['example','nocode','bad_code','sessions','rate_limited','replay_miss','budget','network','not_configured','no_embed','aborted']);
 const usd=x=>'$'+num(x,x<1?4:2);
 // An earlier build of this copy could keep an own OpenRouter key in the browser; that option is gone, so drop any stored key.
 try{localStorage.removeItem('rybex.orKey');sessionStorage.removeItem('rybex.orKey')}catch(e){}
@@ -11,7 +11,7 @@ function hashStr(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){
 function parseJsonLoose(t){if(typeof t!=='string')return null;const s=t.replace(/```(?:json)?/gi,''),a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<=a)return null;try{const o=JSON.parse(s.slice(a,b+1));return isObj(o)?o:null}catch(e){return null}}
 const aiModel=k=>AI_MODELS[k]||AI_MODELS[S.ai.model]||AI_MODELS.deepseek;
 const aiModelName=id=>(Object.values(AI_MODELS).find(m=>m.id===id)||{name:id}).name;
-const aiErrText=k=>({example:T('W podglądzie przykładu model nie działa: nic nie zostanie wysłane ani doliczone do budżetu. Wróćcie do swojej pracy, aby uruchomić model.'),nocode:T('Wpiszcie kod zajęć, aby korzystać z modelu.'),bad_code:T('Nieprawidłowy kod zajęć. Kod zajęć dostaniecie od prowadzącego. Nie macie kodu? Pracujcie dalej na nagranych odpowiedziach – zobaczycie wszystkie stacje, ale działają tylko ustawienia domyślne.','Wrong class code. You get the class code from the trainer. No code? Carry on with recorded answers – you will see every station, but only the default settings work.'),replay_miss:T('Bez kodu zajęć działają tylko nagrane odpowiedzi dla ustawień domyślnych, a dla tego przebiegu nagrania nie ma. Wróćcie do ustawień domyślnych albo wpiszcie kod od prowadzącego.','Without the class code only the recorded answers for the default settings work, and this run has no recording. Go back to the default settings or enter the code from the trainer.'),budget:T('Wyczerpano dzienny budżet na wywołania modelu. Nowych przebiegów modelu nie da się teraz uruchomić; zapisane wyniki zostają. Powiedzcie o tym prowadzącemu.'),network:T('Brak połączenia z serwerem modelu. Bez niego laboratorium pokazuje tylko nagrane odpowiedzi dla ustawień domyślnych, a dla tego przebiegu nagrania nie ma.'),not_configured:T('Serwer modelu nie jest jeszcze skonfigurowany (brak klucza API lub kodu zajęć).'),upstream:T('Dostawca modelu zwrócił błąd. Spróbujcie ponownie za chwilę.'),bad_request:T('Serwer odrzucił zapytanie (zbyt duże lub nieprawidłowe).'),parse:T('Model nie zwrócił poprawnego JSON.'),partial:T('Zbyt wiele wywołań nie powiodło się (zwykle limit zapytań u dostawcy). Przebieg nie został zapisany: spróbujcie ponownie za chwilę.'),no_embed:T('Serwer zajęć nie ma jeszcze funkcji zamiany tekstu na wektory (wymaga aktualizacji). Powiedzcie o tym prowadzącemu.'),aborted:T('Przerwano.'),timeout:T('Model nie odpowiedział w czasie. Spróbujcie ponownie.')})[k]||k;
+const aiErrText=k=>({example:T('W podglądzie przykładu model nie działa: nic nie zostanie wysłane ani doliczone do budżetu. Wróćcie do swojej pracy, aby uruchomić model.'),nocode:T('Wpiszcie kod zajęć, aby korzystać z modelu.'),bad_code:T('Nieprawidłowy kod zajęć. Kod zajęć dostaniecie od prowadzącego. Nie macie kodu? Pracujcie dalej na nagranych odpowiedziach – zobaczycie wszystkie stacje, ale działają tylko ustawienia domyślne.','Wrong class code. You get the class code from the trainer. No code? Carry on with recorded answers – you will see every station, but only the default settings work.'),replay_miss:T('Bez kodu zajęć działają tylko nagrane odpowiedzi dla ustawień domyślnych, a dla tego przebiegu nagrania nie ma. Wróćcie do ustawień domyślnych albo wpiszcie kod od prowadzącego.','Without the class code only the recorded answers for the default settings work, and this run has no recording. Go back to the default settings or enter the code from the trainer.'),budget:T('Wyczerpano dzienny budżet na wywołania modelu. Nowych przebiegów modelu nie da się teraz uruchomić; zapisane wyniki zostają. Powiedzcie o tym prowadzącemu.'),sessions:T('Ten kod zajęć ma już komplet aktywnych sesji. Powiedzcie o tym prowadzącemu.','This class code has all its sessions in use. Tell the trainer.'),rate_limited:T('Serwer modelu chwilowo odpowiada zbyt wolno z powodu liczby zapytań. Spróbujcie ponownie za chwilę.','The model server is limiting requests for a moment. Try again shortly.'),network:T('Brak połączenia z serwerem modelu. Bez niego laboratorium pokazuje tylko nagrane odpowiedzi dla ustawień domyślnych, a dla tego przebiegu nagrania nie ma.'),not_configured:T('Serwer modelu nie jest jeszcze skonfigurowany (brak klucza API lub kodu zajęć).'),upstream:T('Dostawca modelu zwrócił błąd. Spróbujcie ponownie za chwilę.'),bad_request:T('Serwer odrzucił zapytanie (zbyt duże lub nieprawidłowe).'),parse:T('Model nie zwrócił poprawnego JSON.'),partial:T('Zbyt wiele wywołań nie powiodło się (zwykle limit zapytań u dostawcy). Przebieg nie został zapisany: spróbujcie ponownie za chwilę.'),no_embed:T('Serwer zajęć nie ma jeszcze funkcji zamiany tekstu na wektory (wymaga aktualizacji). Powiedzcie o tym prowadzącemu.'),aborted:T('Przerwano.'),timeout:T('Model nie odpowiedział w czasie. Spróbujcie ponownie.')})[k]||k;
 // One shared load of replay.json: parallel calls in a batch all wait for the same fetch.
 async function aiReplay(key){if(AIS.replay===undefined)AIS.replay=(async()=>{try{const r=await fetch('replay.json',{cache:'no-store'});if(r.ok){const o=await r.json();if(isObj(o))return o}}catch(e){}return null})();const rp=await AIS.replay;return rp&&isObj(rp[key])?rp[key]:null}
 // A recorded answer is the model's reply only: the gateway's per-call info (team spend, code usage) does not belong in replay.json.
@@ -32,27 +32,47 @@ const AI_SESS_KEY='rybex.gwSess';
 const aiSessGet=()=>{try{return localStorage.getItem(AI_SESS_KEY)}catch(e){return null}};
 const aiSessSet=v=>{try{if(v)localStorage.setItem(AI_SESS_KEY,v);else localStorage.removeItem(AI_SESS_KEY)}catch(e){}};
 // Gateway error kinds -> the kinds the UI knows. A spent code, team, app or class budget all read as 'budget'.
-const AI_KIND={nocode:'nocode',bad_code:'bad_code',expired:'bad_code',quota_code:'budget',quota_team:'budget',quota_app:'budget',quota_global:'budget',app_not_allowed:'not_configured',rate_limited:'upstream',network:'network',bad_request:'bad_request',upstream:'upstream'};
+// A session that is gone is never shown as "type the class code" (the code is filled in): it is a retryable 'upstream' error.
+const AI_KIND={nocode:'upstream',bad_code:'bad_code',expired:'bad_code',quota_code:'budget',quota_team:'budget',quota_app:'budget',quota_global:'budget',app_not_allowed:'not_configured',rate_limited:'rate_limited',network:'network',bad_request:'bad_request',upstream:'upstream'};
 const aiKind=k=>AI_KIND[k]||'upstream';
 const aiErrKind=e=>e instanceof AiError?e.kind:e instanceof GatewayError?aiKind(e.kind):'upstream';
 const aiErrDetail=e=>e instanceof GatewayError?e.kind+(e.status?' '+e.status:''):e&&e.detail||'';
+// The client clears its stored token only on a definitive 401, so a token still stored after a failed restore() means a transient failure.
+const AI_TOKEN_KEY='eduGateway.rybex.token';
+const aiHasToken=()=>{try{return!!localStorage.getItem(AI_TOKEN_KEY)}catch(e){return false}};
 let aiEnsuring=null;
 // Makes sure a live session exists for this code. Resolves null, or the UI error kind of the failed activation.
 // verify: ask the gateway even when this page already holds a session (the Connect button). force: the session is known to be gone.
+// One activation at a time per code: parallel callers (also forced ones) share the same promise, so a batch makes one session, not four.
+// A transient restore failure (network, 5xx, 429) keeps the stored session: Connect says 'network', a call just tries with the stored token.
 function aiEnsure(code,{verify=false,force=false}={}){const tag=AI_URL+'|'+code;
  if(!force&&!verify&&AIS.gw===tag)return Promise.resolve(null);
- if(aiEnsuring&&aiEnsuring.tag===tag&&!force)return aiEnsuring.p;
+ if(aiEnsuring&&aiEnsuring.tag===tag)return aiEnsuring.p;
  const p=(async()=>{
-  if(!force&&(AIS.gw===tag||aiSessGet()===tag)&&await GW.restore()){AIS.gw=tag;aiSessSet(tag);return null}
+  if(!force&&(AIS.gw===tag||aiSessGet()===tag)){
+   if(await GW.restore()){AIS.gw=tag;aiSessSet(tag);return null}
+   if(aiHasToken()){if(verify)return'network';AIS.gw=tag;return null}}
   AIS.gw='';aiSessSet(null);await GW.logout();
-  const r=await GW.activate(code);if(!r.ok)return aiKind(r.kind);
-  AIS.gw=tag;aiSessSet(tag);return null})();
+  const r=await GW.activate(code);
+  if(!r.ok)return r.body&&r.body.error&&r.body.error.code==='too_many_sessions'?'sessions':aiKind(r.kind);
+  AIS.gwGen=(AIS.gwGen||0)+1;AIS.gw=tag;aiSessSet(tag);return null})();
  const cur={tag,p};aiEnsuring=cur;p.then(()=>{if(aiEnsuring===cur)aiEnsuring=null});return p}
-// One chat or embeddings call through the gateway. Rejects with GatewayError, a raw AbortError, or AiError for a failed activation;
-// a session the gateway lost (nocode) is activated again once, silently, with the stored code.
-async function aiGw(op,body,signal){const code=S.ai.code,k=await aiEnsure(code);if(k)throw new AiError(k);
- const go=()=>GW[op](body,{team:S.team,signal});
- try{return await go()}catch(e){if(!(e instanceof GatewayError&&e.kind==='nocode'))throw e;const k2=await aiEnsure(code,{force:true});if(k2)throw new AiError(k2);return await go()}}
+// Waits ms (abortable by the run's signal); resolves early on abort, the caller checks the signal.
+const aiWait=(ms,signal)=>new Promise(r=>{if(signal&&signal.aborted)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);if(signal)signal.removeEventListener('abort',done);r()}if(signal)signal.addEventListener('abort',done,{once:true})});
+const AI_RATE_TRIES=8;
+// One chat or embeddings call through the gateway. Rejects with GatewayError, a raw AbortError, or AiError for a failed activation.
+// rate_limited: every parallel caller waits for the gateway's retry-after (2 s if unknown, at most 20 s, one shared pause) and tries again.
+// nocode (session gone): activated again once, silently, with the stored code; a caller whose session was replaced meanwhile just retries.
+async function aiGw(op,body,signal){const code=S.ai.code;let n=0;
+ for(;;){
+  const wait=(AIS.rlUntil||0)-Date.now();if(wait>0){await aiWait(wait,signal);if(signal&&signal.aborted)throw new DOMException('Aborted','AbortError')}
+  const k=await aiEnsure(code);if(k)throw new AiError(k);
+  const gen=AIS.gwGen||0,go=()=>GW[op](body,{team:S.team,signal});
+  try{return await go()}catch(e){
+   if(e instanceof GatewayError&&e.kind==='rate_limited'&&++n<AI_RATE_TRIES){const sec=Math.min(20,Math.max(1,numOr(e.retryAfter,2)));AIS.rlUntil=Math.max(AIS.rlUntil||0,Date.now()+sec*1000+Math.random()*400);continue}
+   if(!(e instanceof GatewayError&&e.kind==='nocode'))throw e;
+   if((AIS.gwGen||0)===gen){const k2=await aiEnsure(code,{force:true});if(k2)throw new AiError(k2)}
+   try{return await GW[op](body,{team:S.team,signal})}catch(e2){if(e2 instanceof GatewayError&&e2.kind==='nocode'){const k3=await aiEnsure(code,{force:true});if(k3)throw new AiError(k3);return await GW[op](body,{team:S.team,signal})}throw e2}}}}
 function aiResult(j,m,ms,key,json,replayed){const msg=j.choices&&j.choices[0]&&j.choices[0].message,text=msg&&typeof msg.content==='string'?msg.content:'',u=isObj(j.usage)?j.usage:{},cached=replayed||!!(isObj(j.gateway)&&j.gateway.cached),tin=numOr(u.prompt_tokens,0),tout=numOr(u.completion_tokens,0);
  const cost=numOr(u.cost,(tin*m.pin+tout*m.pout)/1e6);return{text,data:json?parseJsonLoose(text):null,usage:{in:tin,out:tout,cost,paid:cached?0:cost},ms,cached,replayed,model:m.id,key}}
 // One model call. Resolves {text,data,usage:{in,out,cost},ms,cached,replayed,model}; rejects with AiError.

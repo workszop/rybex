@@ -1,6 +1,7 @@
 // Static server for the app + a mock of the edu-gateway contract (POST /v1/activate, GET /v1/session, POST /v1/logout, POST /v1/chat,
 // POST /v1/embeddings under /mock; no real model calls). Codes: test-code (works), broke (activates, every call 429 quota_team), else 401 invalid_code.
 // Reset params: delay=<ms>, fail=<substring> (502), hang=<substring> (answer after 3 s), cache=1.
+// reset?rate=<n>: the next n chat/embeddings calls answer 429 rate_limited (retryAfterSeconds 1); reset?sessfail=1: GET /v1/session answers 503.
 // GET /mock/sessions -> {activations, logouts, live}; GET /mock/expire ends every live session (the next call answers 401 session_expired).
 // Usage: node tests/mock-server.mjs [port=8794]  ->  open http://127.0.0.1:8794/rybex-ai-workshop.html?ai=http://127.0.0.1:8794/mock
 import http from 'node:http';
@@ -87,10 +88,10 @@ http.createServer((req, res) => {
   if (url.pathname.startsWith('/mock/')) {
     const route = url.pathname.slice(6);
     if (route === 'calls') return send(res, 200, { calls: state.calls, last: state.last, lastHeaders: state.lastHeaders });
-    if (route === 'reset') { state.activations = 0; state.logouts = 0; state.calls = 0; state.replay = null; state.last = null; state.delay = +(url.searchParams.get('delay') || 30); state.fail = url.searchParams.get('fail') || ''; state.hang = url.searchParams.get('hang') || ''; state.cache = url.searchParams.get('cache') === '1'; state.seen = new Map(); return send(res, 200, { ok: true }); }
+    if (route === 'reset') { state.activations = 0; state.logouts = 0; state.calls = 0; state.replay = null; state.last = null; state.delay = +(url.searchParams.get('delay') || 30); state.fail = url.searchParams.get('fail') || ''; state.hang = url.searchParams.get('hang') || ''; state.cache = url.searchParams.get('cache') === '1'; state.rateLeft = +(url.searchParams.get('rate') || 0); state.rateHits = 0; state.sessFail = url.searchParams.get('sessfail') === '1'; state.seen = new Map(); return send(res, 200, { ok: true }); }
     if (route === 'replay' && req.method === 'POST') { let b = ''; req.on('data', c => b += c); req.on('end', () => { state.replay = b; send(res, 200, { ok: true }); }); return; }
     // ─── edu-gateway session endpoints ───
-    if (route === 'sessions') return send(res, 200, { activations: state.activations, logouts: state.logouts, live: state.live.size });
+    if (route === 'sessions') return send(res, 200, { activations: state.activations, logouts: state.logouts, live: state.live.size, rateHits: state.rateHits });
     if (route === 'expire') { state.live.clear(); return send(res, 200, { ok: true }); }
     if (route === 'v1/activate' && req.method === 'POST') {
       let b = ''; req.on('data', c => b += c); req.on('end', () => {
@@ -99,11 +100,11 @@ http.createServer((req, res) => {
         if (body.code !== 'test-code' && body.code !== 'broke') return gwErr(res, 401, 'invalid_code', 'Unknown code.');
         const token = `mock-${++state.tokenN}-${Math.random().toString(36).slice(2)}`;
         state.live.set(token, body.code); state.activations++;
-        send(res, 200, { token, session: { app: 'rybex', sessionRef: token.slice(0, 8), label: 'mock', expiresAt: new Date(Date.now() + 864e5).toISOString(), usage: codeUsage() } });
+        setTimeout(() => send(res, 200, { token, session: { app: 'rybex', sessionRef: token.slice(0, 8), label: 'mock', expiresAt: new Date(Date.now() + 864e5).toISOString(), usage: codeUsage() } }), 80);
       });
       return;
     }
-    if (route === 'v1/session') { const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''); return m && state.live.has(m[1]) ? send(res, 200, { app: 'rybex', usage: codeUsage() }) : gwErr(res, 401, 'unauthorized', 'Missing or unknown session.'); }
+    if (route === 'v1/session') { if (state.sessFail) return gwErr(res, 503, 'upstream_unavailable', 'Down.'); const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''); return m && state.live.has(m[1]) ? send(res, 200, { app: 'rybex', usage: codeUsage() }) : gwErr(res, 401, 'unauthorized', 'Missing or unknown session.'); }
     if (route === 'v1/logout' && req.method === 'POST') { const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''); if (m && state.live.delete(m[1])) state.logouts++; return send(res, 204, {}); }
     // Session and team checks of chat and embeddings; answers the error itself and returns null when a call may not go on.
     const gate = () => {
@@ -111,6 +112,7 @@ http.createServer((req, res) => {
       if (!code) { gwErr(res, 401, 'session_expired', 'Session ended.'); return null; }
       const team = Number(req.headers['x-team']);
       if (!Number.isInteger(team) || team < 1 || team > 8) { gwErr(res, 400, 'bad_team', 'This access code has teams; send X-Team with a team number from 1 to 8.'); return null; }
+      if (state.rateLeft > 0) { state.rateLeft--; state.rateHits++; gwErr(res, 429, 'rate_limited', 'Too many requests.', { retryAfterSeconds: 1 }); return null; }
       if (code === 'broke') { gwErr(res, 429, 'quota_team', 'The team budget for today is spent.', { retryAfterSeconds: 3600 }); return null; }
       return { code, team };
     };

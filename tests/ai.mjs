@@ -99,6 +99,26 @@ try {
     ok('a new code logs the previous session out first; a spent team budget (quota_team) reads as budget', spent === 'budget' && ss.logouts === 1 && ss.activations === 3 && await p.$eval('#aiBar', e => e.dataset.aiError) === 'budget', spent + ' ' + JSON.stringify(ss));
     await p.evaluate(() => { S.ai.code = 'test-code'; save(); });
     ok('back on the working code the next call goes through', await p.evaluate(() => callModel({ messages: [{ role: 'user', content: 'v' }], model: 'deepseek' }).then(() => 'resolved', e => e.kind)) === 'resolved');
+    // 429 rate_limited: all parallel workers pause for the retry-after and try again; it never counts as a failed item.
+    await mock('reset?rate=2');
+    const rl = await p.evaluate(async () => { const t0 = performance.now(); const res = await runBatch([1, 2, 3, 4, 5, 6], i => callModel({ messages: [{ role: 'user', content: 'rl' + i }], model: 'deepseek' })); return { ok: res.filter(x => x.ok).length, failed: aiCheckFailed(res), ms: performance.now() - t0, err: AIS.err }; });
+    ss = await mock('sessions');
+    ok('429 rate_limited: waits the retry-after, then every item succeeds, none counted as failed', rl.ok === 6 && rl.failed === 0 && rl.err === '' && ss.rateHits === 2 && rl.ms >= 900, JSON.stringify({ rl, ss }));
+    // A session that ends while four workers run: exactly one activation, no "enter the class code".
+    await mock('reset'); await mock('expire');
+    const par2 = await p.evaluate(async () => { const res = await runBatch([1, 2, 3, 4], i => callModel({ messages: [{ role: 'user', content: 'par' + i }], model: 'deepseek' })); return { ok: res.filter(x => x.ok).length, err: AIS.err, state: AIS.state }; });
+    ss = await mock('sessions');
+    ok('parallel calls on an ended session: one shared activation, all succeed, no nocode', par2.ok === 4 && ss.activations === 1 && par2.err !== 'nocode', JSON.stringify({ par2, ss }));
+    // restore() failing on a 503 keeps the stored session: no logout, no new activation; the next call reuses it.
+    await mock('reset?sessfail=1');
+    await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
+    await p.waitForFunction(() => !['busy', 'idle'].includes(AIS.state), null, { timeout: 5000 });
+    ss = await mock('sessions');
+    ok('restore failing with 503 does not drop the session or activate another', ss.activations === 0 && ss.logouts === 0 && ss.live >= 1, JSON.stringify(ss));
+    await mock('reset');
+    const kept = await p.evaluate(() => callModel({ messages: [{ role: 'user', content: 'kept' }], model: 'deepseek' }).then(() => 'resolved', e => e.kind));
+    ss = await mock('sessions');
+    ok('after the blip the stored session still works: no activation', kept === 'resolved' && ss.activations === 0 && ss.logouts === 0, kept + ' ' + JSON.stringify(ss));
     // replay fallback: record, then point the app at an unreachable Worker
     const rec = await p.evaluate(async () => { await callModel({ model: 'deepseek', messages: [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }] }); return aiRecordedJSON(); });
     await mock('replay', { method: 'POST', body: rec });
