@@ -299,6 +299,11 @@ body.in-room #pathNext { display: none; }
 .btn.btn-danger{background:var(--red-600);border-color:var(--red-600);color:var(--red-ink)}.btn.btn-danger:hover:not(:disabled){background:var(--red-700);border-color:var(--red-700)}
 .hdr-reset:disabled{opacity:.45;cursor:not-allowed}
 .hdr-reset .ic,.hdr-reset svg{width:15px;height:15px}
+/* Test-mode button right of the language switch (js/tester.js): small and quiet, it is for the trainer. */
+.hdr-test{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line,var(--paper-2));background:transparent;color:var(--ink-3,var(--ink-2));font:700 13px/1 var(--font-mono,monospace);cursor:pointer;padding:0}
+.hdr-test:hover:not(:disabled){background:var(--paper-2);color:var(--ink)}
+.hdr-test:disabled{opacity:.4;cursor:not-allowed}
+@media print{.hdr-test{display:none}}
 @media (min-width:769px) and (max-width:1400px){.nav button{padding:8px 9px;font-size:14px;gap:6px}}
 
 /* Lifecycle stage questions: the choice question and the team discussion side by side (stacked on narrow screens). */

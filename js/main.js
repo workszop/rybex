@@ -11,7 +11,7 @@ $('#teamSel').onchange=e=>{const v=+e.target.value;if(S.example){e.target.value=
 $('#tbToggle').onclick=()=>{const b=$('#teamBar'),on=b.classList.toggle('open');$('#tbToggle').setAttribute('aria-expanded',on);renderProg()};
 MOBILE_MQ.addEventListener('change',()=>{if(!isTyping()&&!inspEl.open)softRender()});
 $('#teamName').oninput=e=>{team().name=e.target.value;const on=$('#onboardName');if(on)on.value=e.target.value;save();renderTeamOptions();renderProg();const h=$('#main .app-title');if(S.view==='data'&&h)h.textContent=`${T('Folder zespołu')} – ${team().name||T('Zespół')+' '+S.team}`};
-$('#teamExport').onclick=exportTeam;$('#teamReset').onclick=resetTeamDialog;$('#teamImport').onclick=()=>$('#teamFile').click();
+$('#teamExport').onclick=exportTeam;$('#teamReset').onclick=resetTeamDialog;$('#testBtn').onclick=testerDialog;$('#teamImport').onclick=()=>$('#teamFile').click();
 $('#teamFile').onchange=e=>{const f=e.target.files[0];if(f)importTeam(f);e.target.value=''};
 $$('#langSeg button').forEach(b=>b.onclick=()=>guardRun(()=>{const l=b.dataset.l;(l==='en'?needEn():Promise.resolve()).then(()=>{S.lang=l;clearTimeout(liveTimer);liveBuf=[];liveEl.textContent='';if(S.example)exTeam=buildExample();save();render();const a=$(`#langSeg button[data-l=${S.lang}]`);if(a)a.focus()})}));
 toastEl.addEventListener('mouseenter',()=>{clearTimeout(toastTimer);toastEl.dataset.paused='true'});toastEl.addEventListener('focusin',()=>{clearTimeout(toastTimer);toastEl.dataset.paused='true'});

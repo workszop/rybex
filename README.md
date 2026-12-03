@@ -115,6 +115,10 @@ The route `#/rybex/<page>` shows the Rybex website inside a frame, with a back b
 
 Team files are JSON with `version: 3` (`FILE_VERSION`). Version 3 adds the path, onboarding, site, inbox, quiz, challenge, risk, badge and go-live state. The vision lab stores its training settings (`n`, `rounds`, `hidden`, `thr`, `excl`, `opened`, `poolOk`, `pick`, `fit`) and the team its go-live state (`vdeploy`); older vision fields are dropped on load. Version 2 files still load: missing fields get their defaults and the log is kept.
 
+### Test mode (the solved app)
+
+The small "T" button right of the language switch asks for the test code (shared by the trainer, not printed here) and loads a finished, fully solved team for each of the 5 tasks (knowledge assistant, complaints, visual inspection, forecast, maintenance) into free team slots of this browser, then opens the first one; the team switch moves between them. Every step is done, the report export included. Slots already holding those teams are refreshed; other teams' work is kept, and when no slot is free the dialog names the teams that would be replaced and asks before replacing them (highest-numbered first). Like the trainer flag it is a convenience, not access control: the code is checked in the browser (`js/tester.js`), and the same teams come from `?demo=1`, `?demo=forecast` and `?demo=maint`.
+
 ### Trainer mode
 
 Open the app with `?trainer=1` (for example `rybex-ai-workshop.html?trainer=1#/trainer`). The flag is never saved: a reload without it is the participant view. It is a convenience, not access control: any participant who knows the parameter can add it to the address. It adds a "Tryb prowadzącego" chip in the header that opens `#/trainer`, where the trainer sees the progress of the eight local team slots of this browser and of team files imported from the participants' laptops (select several JSON files at once; they stay in memory only and are never written to a slot). The tables show the task, path steps, experiments, test views, whether the final test result is saved, quizzes, risk cards, go-live decisions, notes, news read, intranet opened and contact form sent, never a test-set score; "Pobierz CSV" exports both tables for Excel. The `replay.json` download in the AI panel and the skipping of the reveal gate and of the note requirement are also trainer-only. The class code never appears in the trainer view, the CSV, reports or team files.
@@ -135,7 +139,7 @@ Classic scripts and plain CSS, no bundler, no modules (they must keep working fr
 |---|---|
 | `rybex-ai-workshop.html` | The shell: head, markup, and the ordered `<link>` and `<script defer>` tags |
 | `css/tokens.css`, `css/app.css`, `css/overrides.css` | Design tokens, the app styles, and the later focus-pass layers that override `app.css` on purpose (fold a rule back into `app.css` when you touch it) |
-| `js/*.js` | The app in load order: `data`, `docs`, `constants`, `state`, `helpers`, `tf-core`, `vision-tf`, `vision-engine`, `ai-client`, `logging`, `routing-path`, `views-start`, `site-personas`, `demos`, `lab-core`, `lab-vision`, `vision-proces`, `vision-pages`, `prompt-versions`, `lab-rag`, `lab-complaints`, `lab-forecast`, `lab-maint`, `challenges`, `golive`, `deliver`, `trainer`, `main` |
+| `js/*.js` | The app in load order: `data`, `docs`, `constants`, `state`, `helpers`, `tf-core`, `vision-tf`, `vision-engine`, `ai-client`, `logging`, `routing-path`, `views-start`, `site-personas`, `demos`, `lab-core`, `lab-vision`, `vision-proces`, `vision-pages`, `prompt-versions`, `lab-rag`, `lab-complaints`, `lab-forecast`, `lab-maint`, `challenges`, `golive`, `deliver`, `trainer`, `tester`, `main` |
 | `i18n/en.js` | The English texts, keyed by the Polish text |
 | `vendor/icons.js` | The lucide icons the app uses (`node tools/build-icons.mjs`) |
 | `vendor/three/`, `rooms/` | three.js, the 3D room engine and one script per track room, fetched when a lab first needs them |
