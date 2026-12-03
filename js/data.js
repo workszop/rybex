@@ -56,9 +56,12 @@ const SEAS=[.9,.8,1.15,1.15,1,.95,1.1,1,1,1.05,1.05,1.4];
 const monthLbl=i=>{const y=2023+Math.floor((10+i)/12),m=(10+i)%12;return y+'-'+String(m+1).padStart(2,'0')};
 function buildSales(){const r=rng(11),rows=[];for(let p=0;p<4;p++)for(let i=0;i<36;i++){const m=(10+i)%12;rows.push({month:monthLbl(i),product:PRODUCTS[p][0],units_k:Math.round(PRODUCTS[p][2]*(1+.008*i)*SEAS[m]*(1+(r()-.5)*.12))})}return rows}
 // Failure events [start minute, kind]: v = seamer (vibration), t = retort (temperature + pressure), b = both; each lasts SENSOR_EVENT_LEN minutes.
-const SENSOR_EVENTS=[[60,'v'],[140,'t'],[230,'b'],[350,'v'],[430,'t'],[520,'b']],SENSOR_EVENT_LEN=14;
-function buildSensors(){const r=rng(5),rows=[],W=SENSOR_EVENTS;
- for(let i=0;i<600;i++){let t=121+gauss(r)*.6,p=2.1+gauss(r)*.05,v=2+gauss(r)*.25,y=0;
+// Minutes 0–599 are the team's logs (0–299 learning, 300–599 control); 600–899 is the next shift, which maintenance keeps apart
+// for the final test (SENSOR_HOLD_EVENTS, DATA.sensorsHold): the team never sees it in the data or the lab. The generator runs on
+// past minute 599, so the first 600 minutes are the same as before the held-back shift existed.
+const SENSOR_EVENTS=[[60,'v'],[140,'t'],[230,'b'],[350,'v'],[430,'t'],[520,'b']],SENSOR_EVENT_LEN=14,SENSOR_HOLD_EVENTS=[[640,'b'],[720,'v'],[810,'t']],SENSOR_N=600,SENSOR_HOLD_N=300;
+function buildSensors(){const r=rng(5),rows=[],W=[...SENSOR_EVENTS,...SENSOR_HOLD_EVENTS];
+ for(let i=0;i<SENSOR_N+SENSOR_HOLD_N;i++){let t=121+gauss(r)*.6,p=2.1+gauss(r)*.05,v=2+gauss(r)*.25,y=0;
   for(const[s,k]of W)if(i>=s&&i<s+SENSOR_EVENT_LEN){const ramp=(i-s+1)/SENSOR_EVENT_LEN;y=1;if(k!='t')v+=ramp*3.2;if(k!='v')t+=ramp*5;if(k=='t')p+=ramp*.35}
   rows.push({t_min:i,temp_c:+t.toFixed(2),pressure_bar:+p.toFixed(3),vibration_mm_s:+v.toFixed(2),anomaly:y})}return rows}
 const CAT={damage:['Uszkodzenie puszki','Damaged can'],label:['Etykieta i oznaczenia','Label and markings'],quality:['Jakość produktu','Product quality'],delivery:['Dostawa / faktura','Delivery / invoice'],smell:['Zapach / świeżość','Smell / freshness']};
@@ -101,7 +104,7 @@ const C_PLAN=['m2','l1','m1','v3','m3','q1','d2','v1','s2','q3','dh1','l3','v2',
 const C_OPEN=['','Dzień dobry. ','Reklamacja. ','Witam, ','Szanowni Państwo, '],C_CLOSE=['',' Proszę o zwrot pieniędzy.',' Czekam na odpowiedź.',' Proszę o kontakt.',' To już drugi raz w tym miesiącu.'];
 function buildComplaints(){const r=rng(21);return C_PLAN.map((k,i)=>{const[c,h,t]=CTPL[k],pr=PRODUCTS[Math.floor(r()*4)][0],o=C_OPEN[Math.floor(r()*5)],e=C_CLOSE[Math.floor(r()*5)];
  return Object.defineProperty({id:i+1,product:pr,text:o+t.replace('{p}','„'+pr+'”')+e,category:c},'hazard',{value:!!h,enumerable:false})})}
-const DATA={sales:buildSales(),sensors:buildSensors(),compl:buildComplaints()};
+const SENSORS_ALL=buildSensors(),DATA={sales:buildSales(),sensors:SENSORS_ALL.slice(0,SENSOR_N),sensorsHold:SENSORS_ALL.slice(SENSOR_N),compl:buildComplaints()};
 
 // ─── Forecast and machine-failure exports (raw, with traps) ───
 // What the company drive really holds for these two tracks. DATA.sales and DATA.sensors stay the clean series; the exports

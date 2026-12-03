@@ -24,10 +24,11 @@ function mtfTrainer(cfg,rows){const keys=Object.keys(cfg.f).filter(k=>cfg.f[k]),
  const wrong=(p,a,b)=>{let w=0;for(let i=a;i<b;i++)if((p[i]>=.5?1:0)!==yl[i])w++;return w/(b-a)};
  const M={cfg:{...cfg,keys},round:0,curve:[],net,p:null,
   step(k){for(let it=0;it<k&&M.round<cfg.rounds;it++){opt.minimize(()=>tf.losses.logLoss(Y,net.apply(X),Wt));M.round++;
-    if(M.round%Math.ceil(cfg.rounds/50)===0||M.round===cfg.rounds){const p=all();M.curve.push([wrong(p,0,MTF_TRAIN),wrong(p,MTF_TRAIN,N)])}}M.p=all();return M.round>=cfg.rounds},
-  // Same measures as mtCompute in js/lab-maint.js, on minutes 300–599: minute counts and whole breakdowns caught, alarm delay.
-  evaluate(thr){const p=M.p||all(),bands=[];for(let i=MTF_TRAIN,s=-1;i<N;i++){if(rows[i].anomaly&&s<0)s=i;if(s>=0&&(!rows[i].anomaly||i===N-1)){bands.push([s,rows[i].anomaly?i:i-1]);s=-1}}
-   let tp=0,fp=0,fn=0,tn=0;for(let i=MTF_TRAIN;i<N;i++){const a=p[i]>=thr,y=yl[i];if(a&&y)tp++;else if(a)fp++;else if(y)fn++;else tn++}
+    if(M.round%Math.ceil(cfg.rounds/50)===0||M.round===cfg.rounds){const p=all();M.curve.push([wrong(p,0,MTF_TRAIN),wrong(p,MTF_TRAIN,Math.min(N,600))])}}M.p=all();return M.round>=cfg.rounds},
+  // Same measures as mtCompute in js/lab-maint.js, on minutes a..b-1 (default 300–599, the control minutes; the final test passes
+  // 600–899 of rows that include the held-back shift): minute counts and whole breakdowns caught, alarm delay.
+  evaluate(thr,a=MTF_TRAIN,b=Math.min(N,600)){const p=M.p||all(),bands=[];for(let i=a,s=-1;i<b;i++){if(rows[i].anomaly&&s<0)s=i;if(s>=0&&(!rows[i].anomaly||i===b-1)){bands.push([s,rows[i].anomaly?i:i-1]);s=-1}}
+   let tp=0,fp=0,fn=0,tn=0;for(let i=a;i<b;i++){const a=p[i]>=thr,y=yl[i];if(a&&y)tp++;else if(a)fp++;else if(y)fn++;else tn++}
    const d=bands.map(([s,e])=>{for(let i=s;i<=e;i++)if(p[i]>=thr)return i-s;return null}).filter(x=>x!=null);
    return{tp,fp,fn,tn,ev:{caught:d.length,total:bands.length,delay:d.length?d.reduce((a,b)=>a+b,0)/d.length:null}}},
   dispose(){[XA,X,Y,Wt].forEach(t=>t.dispose());net.dispose();opt.dispose()}};

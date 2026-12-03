@@ -19,7 +19,8 @@ function testerPlan(replace){const slots=Array.from({length:TEAM_COUNT},(_,i)=>i
  return plan}
 function testerLoad(replace){const plan=testerPlan(replace);if(plan.some(p=>!p.slot))return false;roomDispose();
  // The demo teams leave the report export to the presenter; here every step is done, the export included.
- for(const p of plan){const t=normTeam(p.mk());t.seen.report=true;t.badges=earnedBadges(t);S.teams[p.slot]=t}
+ // The knowledge-assistant team also has the optional refusal challenge done, so all its badges show.
+ for(const p of plan){const t=normTeam(p.mk());t.seen.report=true;if(p.k==='rag'){t.challenges=isObj(t.challenges)?t.challenges:{};t.challenges.rag_oos='done'}t.badges=earnedBadges(t);S.teams[p.slot]=t}
  S.team=plan[0].slot;save();
  // save() stores only the open team: the other demo slots are written here too.
  try{const cur=readStore()||{};cur.teams={...(cur.teams||{})};for(const p of plan)cur.teams[p.slot]=S.teams[p.slot];localStorage.setItem(STORE_KEY,JSON.stringify(cur))}catch(e){}

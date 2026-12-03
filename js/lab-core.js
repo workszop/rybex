@@ -12,7 +12,7 @@ function bindJump(){setHdrH();
 // The labels name what the team does on its track; the done-state comes only from the team's saved work.
 const LAB_STEPS=k=>[['task',T('Zadanie')],['data',({vision:T('Zdjęcia puszek'),rag:T('Dokumenty firmy'),complaints:T('Zgłoszenia klientów'),forecast:T('Historia sprzedaży'),maint:T('Odczyty czujników')})[k]||T('Dane')],
  ['build',({rag:T('Budowa bazy wiedzy'),complaints:T('Polecenie i przykłady')})[k]||T('Trenowanie modelu')],['experiment',T('Eksperymenty')],
- ['result',Object.hasOwn(TEST_TRACKS,k)?T('Test końcowy'):k==='forecast'?T('Wynik na ukrytych miesiącach'):T('Wynik na nowych minutach')]];
+ ['result',Object.hasOwn(TEST_TRACKS,k)?T('Test końcowy'):k==='forecast'?T('Wynik na miesiącach kontrolnych'):T('Wynik na minutach kontrolnych')]];
 // Built: a model run exists (complaints), the knowledge base is built on the current settings (knowledge assistant, ragBuilt) or the model is trained on the current settings (vision, forecast, machine failures); a saved experiment also counts.
 function labBuilt(t,k){const L=t.lab;if(expOf(t,k)>0)return true;
  if(k==='vision')return typeof visTrained==='function'&&visTrained(L.vision);if(k==='complaints')return L.compl.runs.length>0;if(k==='rag')return typeof ragBuilt==='function'&&ragBuilt(L.rag);

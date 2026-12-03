@@ -82,6 +82,8 @@ function pathState(t){const k=t.track,ne=k?expOf(t,k):0,tl=k?testLabOf(t,k):null
   nx=all.find(s=>!done[s.id]),here=all.filter(onStep),last=[...all].reverse().find(isDone);
  const cur=(here.find(s=>!isDone(s))||here[here.length-1]||last||all[0]).id;
  return{steps,cur,next:nx?{id:nx.id,label:nx.label,go:nx.go}:null,doneCount:steps.filter(s=>s.done).length}}
+// Every step of the open team's path is done (the task box then says so instead of pointing at the next step).
+const pathAllDone=(t=team())=>!pathState(t).next;
 // Risk step: all four go-live decisions taken, plus a diagram (wizard tracks: the risk cards are in Proces) or at least four risk cards.
 function riskDone(t){return goLiveCount(t)===GO_LIVE_DECISIONS(t).length&&(wizTrack(t.track)?Object.values(t.arch.sel||{}).some(Boolean):riskCount(t)>=4)}
 const riskCount=t=>RISK_SCENARIOS().filter(s=>riskChoice(t,s)>=0).length;
