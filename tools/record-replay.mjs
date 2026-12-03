@@ -65,7 +65,7 @@ try {
     await lab('complaints');
     // The complaints wizard: the good tickets of both exports in the example pool, anonymisation done, the default instruction;
     // the practice set with 0 and 5 examples, then the final test as the go-live runs it (the picked version's settings).
-    await p.evaluate(() => { const t = team(), L = lab().compl; t.cmFolders = ['cs09', 'cs10', 'qual']; L.pool = CM_POOL.filter(x => !x.trap).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.k = 0; L.revealed = false; L.draft = null; save(); render(); });
+    await p.evaluate(() => { const t = team(), L = lab().compl; setTrack(t, 'complaints'); t.cmFolders = ['cs09', 'cs10', 'qual']; L.pool = CM_POOL.filter(x => !x.trap).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.k = 0; L.revealed = false; L.draft = null; save(); render(); });
     await run('#cRun', model + ' compl dev k=0');
     await p.evaluate(() => { lab().compl.k = 5; save(); render(); }); await run('#cRun', model + ' compl dev k=5');
     await p.evaluate(() => cmRunLLM({ rows: CM_TEST(), setName: 'test', L: lab().compl }).then(() => 0, () => 0)); console.log('done', model + ' compl test');
