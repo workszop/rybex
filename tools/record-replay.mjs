@@ -64,12 +64,17 @@ try {
     await p.evaluate(() => { lab().rag.revealed = false; save(); });
     await lab('complaints');
     // The complaints wizard: the good tickets of both exports in the example pool, anonymisation done, the default instruction;
-    // the practice set with 0 and 5 examples, then the final test as the go-live runs it (the picked version's settings).
+    // the practice set with 0 and 5 examples, then the go-live inbox and the final test as a picked version runs them (k=0 and k=5).
     await p.evaluate(() => { const t = team(), L = lab().compl; setTrack(t, 'complaints'); t.cmFolders = ['cs09', 'cs10', 'qual']; L.pool = CM_POOL.filter(x => !x.trap).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.k = 0; L.revealed = false; L.draft = null; save(); render(); });
     await run('#cRun', model + ' compl dev k=0');
     await p.evaluate(() => { lab().compl.k = 5; save(); render(); }); await run('#cRun', model + ' compl dev k=5');
-    await p.evaluate(() => cmRunLLM({ rows: CM_TEST(), setName: 'test', L: lab().compl }).then(() => 0, () => 0)); console.log('done', model + ' compl test');
-    await p.evaluate(() => { lab().compl.k = 0; save(); });
+    // A team without the code can pick only a recorded version (k=0 or k=5): its go-live inbox sort and its final test, for both.
+    for (const k of [5, 0]) {
+      await p.evaluate(k => { lab().compl.k = k; save(); }, k);
+      const bad = await p.evaluate(() => runBatch(CM_NEW(), ([, x]) => cmClassify(x)).then(r => r.filter(x => !x || !x.ok).length, () => -1));
+      await p.evaluate(() => cmRunLLM({ rows: CM_TEST(), setName: 'test', L: lab().compl }).then(() => 0, () => 0));
+      console.log('done', model + ` compl go-live inbox + test k=${k}`, bad ? `(${bad} inbox calls failed)` : '');
+    }
   }
   const json = await p.evaluate(() => aiRecordedJSON());
   fs.writeFileSync(OUT, json);

@@ -47,17 +47,22 @@ try {
     if (model === 'deepseek') await run('#ragBuildBtn', 'rag base build');
     await p.waitForFunction(() => document.querySelector('#ragBase').dataset.built === 'true', null, { timeout: 60000 }).catch(() => {});
     await run('#ragRun', model + ' rag practice run');
-    // The recorded test runs too: the test set after the reveal, then the complaints final test at k=5 as the tool records it.
+    // The recorded test runs too: the test set after the reveal, then the complaints go-live inbox and final test at k=5 and k=0.
     await p.evaluate(() => { lab().rag.revealed = true; save(); render(); }); await run('#ragRun', model + ' rag test run');
     await p.evaluate(() => { lab().rag.revealed = false; save(); });
     await lab('complaints');
     await p.evaluate(() => { const t = team(), L = lab().compl; setTrack(t, 'complaints'); t.cmFolders = ['cs09', 'cs10', 'qual']; L.pool = CM_POOL.filter(x => !x.trap).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.k = 0; L.revealed = false; L.draft = null; save(); render(); });
     await run('#cRun', model + ' complaints practice run, k=0 (experiment 1)');
     await p.evaluate(() => { lab().compl.k = 5; save(); render(); }); await run('#cRun', model + ' complaints practice run, k=5');
-    await p.evaluate(() => { window.__rp = { hit: 0, miss: 0 }; AIS.err = ''; });
-    const tr = await p.evaluate(() => cmRunLLM({ rows: CM_TEST(), setName: 'test', L: lab().compl }).then(() => '', e => String((e && e.code) || e)).then(e => ({ ...window.__rp, err: AIS.err || e })));
-    ok(`${model} complaints final test, k=5: every call answered from replay.json`, tr.miss === 0 && tr.hit > 0 && !tr.err, JSON.stringify(tr));
-    await p.evaluate(() => { lab().compl.k = 0; save(); });
+    // Without the code a team can pick only a recorded version, k=0 or k=5: its go-live inbox sort and final test must replay.
+    for (const k of [5, 0]) {
+      await p.evaluate(k => { lab().compl.k = k; save(); window.__rp = { hit: 0, miss: 0 }; AIS.err = ''; }, k);
+      const ib = await p.evaluate(() => runBatch(CM_NEW(), ([, x]) => cmClassify(x)).then(r => ({ ...window.__rp, failed: r.filter(x => !x || !x.ok).length }), e => ({ ...window.__rp, failed: String((e && e.kind) || e) })));
+      ok(`${model} go-live inbox sort, k=${k}: every call answered from replay.json`, ib.miss === 0 && ib.hit > 0 && !ib.failed, JSON.stringify(ib));
+      await p.evaluate(() => { window.__rp = { hit: 0, miss: 0 }; AIS.err = ''; });
+      const tr = await p.evaluate(() => cmRunLLM({ rows: CM_TEST(), setName: 'test', L: lab().compl }).then(() => '', e => String((e && e.code) || e)).then(e => ({ ...window.__rp, err: AIS.err || e })));
+      ok(`${model} complaints final test, k=${k}: every call answered from replay.json`, tr.miss === 0 && tr.hit > 0 && !tr.err, JSON.stringify(tr));
+    }
   }
   ok('no request left the machine', !outside.length, outside.slice(0, 3).join(' | '));
   ok('no page errors', !errs.length, errs.join(' | '));
