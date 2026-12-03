@@ -1348,10 +1348,10 @@ ok('story site preview is a still picture with one working button', await p.$eva
       for (const pg of ['home', 'news', 'contact', 'intranet']) { await p.evaluate(pg => go('rybex', pg), pg); await chk('site ' + pg); }
       await p.evaluate(() => go('home')); await p.click('#showExample'); await chk('example');
       ok('a11y visible focus ring with 3:1 contrast on the new components', n > 100 && !bad.length, n + ' ' + bad.join(' | ')); await p.close(); }
-    // 4i. Header tab order: skip link, menu, language, path bar button, team bar, then main.
+    // 4i. Header tab order: skip link, menu, language (and the test-mode T button after it), path bar button, team bar, then main.
     { const p = await fresh('#/home', '', { width: 1280, height: 800 }); await seed(p, () => { team().onboardedAt = 'x'; }); await p.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
       const order = ['skip', 'menu', 'lang', 'path', 'team', 'main'], seq = [];
-      for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); const g = await p.evaluate(() => { const a = document.activeElement; return a.id === 'skip' ? 'skip' : a.closest('#langSeg') ? 'lang' : a.closest('.edu-header') ? 'menu' : a.closest('#pathBar, #caseBar') ? 'path' : a.closest('#teamBar') ? 'team' : a.closest('#main') ? 'main' : '?' + a.tagName; }); if (seq.at(-1) !== g) seq.push(g); if (g === 'main') break; }
+      for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); const g = await p.evaluate(() => { const a = document.activeElement; return a.id === 'skip' ? 'skip' : a.closest('#langSeg, #testBtn') ? 'lang' : a.closest('.edu-header') ? 'menu' : a.closest('#pathBar, #caseBar') ? 'path' : a.closest('#teamBar') ? 'team' : a.closest('#main') ? 'main' : '?' + a.tagName; }); if (seq.at(-1) !== g) seq.push(g); if (g === 'main') break; }
       ok('a11y header tab order: skip, menu, language, path bar, team bar, main', JSON.stringify(seq) === JSON.stringify(order), seq.join(' > ')); await p.close(); }
     // 5. Contrast of all text in every view, Polish and English, at 1280 px.
     for (const lang of ['pl', 'en']) { const p = await fresh('#/home', '&trainer=1', { width: 1280, height: 800 }, RM); if (lang === 'en') await p.click('#langSeg button[data-l=en]'); const bad = [];
