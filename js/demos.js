@@ -8,6 +8,8 @@ const DEMO_SUBS=(k=team().track)=>trackProces(k)?trackProces(k).subs():PD_SUBS(k
 function demoTabState(t,key){if(key==='risk')return riskCount(t)>=4?'done':'todo';if(quizDone(t,key))return'done';return[...(t.track?['life']:[]),...reqDemos(t.track)].includes(key)?'todo':''}
 function paintDemoTabs(){const t=team();$$('#demoTabs button').forEach(b=>{const st=demoTabState(t,b.dataset.s);if(b.dataset.state===st)return;b.dataset.state=st;const m=$('.tab-mark',b);if(m)m.remove();if(st){b.insertAdjacentHTML('beforeend',st==='done'?`<span class="tab-mark">${ic('check')}<span class="sr-only"> (${T('zaliczona')})</span></span>`:`<span class="tab-mark edu-chip tone-stone">${T('do zrobienia')}</span>`);icons(b)}})}
 function vDemos(){const subs=DEMO_SUBS(),t=team(),byKey=Object.fromEntries(subs);
+ // The open tab can belong to another track (the team was switched on Proces, or a link names a tab this track lacks): open this track's first tab.
+ if(!byKey[S.sub.demos])S.sub.demos=subs[0][0];
  const tabBtn=s=>`<button type="button" data-s="${s[0]}" class="${S.sub.demos===s[0]?'on':''}" ${S.sub.demos===s[0]?'aria-current="true"':''}>${s[1]}</button>`;
  const tabHtml=t.track?(()=>{const req=['life',...reqDemos(t.track),'risk'].filter(k=>byKey[k]),opt=subs.map(s=>s[0]).filter(k=>!req.includes(k));
   return`<span class="demo-grp">${T('Wymagane','Required')}</span>${req.map(k=>tabBtn([k,byKey[k]])).join('')}${opt.length?`<span class="demo-sep" aria-hidden="true"></span><span class="demo-grp">${T('Dodatkowe','Optional')}</span>${opt.map(k=>tabBtn([k,byKey[k]])).join('')}`:''}`})():subs.map(tabBtn).join('');
@@ -307,7 +309,7 @@ const RP_SLOTS=['A0','A1','A2','A3','B0','B1','B2','B3','B4','X0','X1'];
 const rpRight=(slot,b)=>!!b&&(slot[0]==='X'?b[0]==='x':b===slot[0].toLowerCase()+slot.slice(1));
 const RP_POOL=['b2','a1','x0','b4','a3','b0','x1','a0','b3','a2','b1'];
 function dRag(){const B=Object.fromEntries(RP_BLOCKS().map(x=>[x[0],x])),t=team(),solvedBefore=!!t.seen['demo.ragPuzzle'];
- if(!X.rp)X.rp={place:{},sel:null,checks:0,shown:false};const R=X.rp;
+ const R=puzzleState('rp');
  if(solvedBefore&&!R.shown){RP_SLOTS.forEach(s=>R.place[s]=s[0]==='X'?'x'+s[1]:s[0].toLowerCase()+s[1]);R.shown=true}
  const slot=(s,label)=>`<button type="button" class="rp-slot" data-slot="${s}" aria-label="${esc(label)}"></button>`;
  const lane=(key,title,n,start)=>`<div class="rp-lane" data-lane="${key}"><p class="edu-overline" style="margin:0 0 8px">${title}</p><div class="rp-row">${Array.from({length:n},(_,i)=>(i?`<span class="rp-arrow" aria-hidden="true">→</span>`:'')+slot(key+i,T(`${title}, miejsce ${i+1}`,`${title}, place ${i+1}`))).join('')}</div></div>`;
@@ -323,8 +325,8 @@ function dRag(){const B=Object.fromEntries(RP_BLOCKS().map(x=>[x[0],x])),t=team(
  const figure=()=>`<div class="rp-fig mt"><div class="callout tone-green edu-block"><p style="margin:0"><b>${T('Poprawny proces RAG','The correct RAG process')}.</b> ${T('Bazę buduje się raz (i od nowa po zmianie dokumentów). Przy każdym pytaniu asystent szuka najbliższych fragmentów; jeśli nic nie przekracza progu, odmawia zamiast zgadywać. Modelu nikt nie trenuje i nie szuka on w internecie.','The base is built once (and again when documents change). For every question the assistant finds the closest fragments; if nothing passes the threshold it refuses instead of guessing. Nobody trains the model and it does not search the internet.')}</p></div>
   <img class="rp-img mt" src="assets/figures/rag_budowa_bazy.png" alt="${esc(T('Raz: budowa bazy wiedzy – dokumenty firmy, podział na fragmenty, wektory fragmentów, baza wektorowa.','Once: building the knowledge base – company documents, split into fragments, fragment vectors, vector database.'))}" loading="lazy">
   <img class="rp-img mt" src="assets/figures/rag_przy_pytaniu.png" alt="${esc(T('Przy każdym pytaniu: pytanie pracownika, wektor pytania, najbliższe fragmenty; potem odpowiedź ze źródłem albo odmowa, gdy nic nie przekracza progu.','For every question: the employee question, the question vector, the closest fragments; then an answer with a source, or a refusal when nothing passes the threshold.'))}" loading="lazy"></div>`;
- const draw=()=>{RP_SLOTS.forEach(s=>{const el=$(`.rp-slot[data-slot="${s}"]`),id=R.place[s];el.innerHTML=id?blockHtml(id):`<span class="rp-empty">${s[0]==='X'?'×':+s[1]+1}</span>`;el.dataset.filled=!!id;delete el.dataset.state});
-  $('#rpPool').innerHTML=RP_POOL.filter(id=>!where(id)).map(blockHtml).join('')||`<span class="hint">${T('Wszystkie klocki są ułożone – naciśnijcie „Sprawdźcie”.','All blocks are placed – press “Check”.')}</span>`;
+ const draw=()=>{RP_SLOTS.forEach(s=>{const el=$(`.rp-slot[data-slot="${s}"]`),id=R.place[s];el.innerHTML=id?blockHtml(id):`<span class="rp-empty">${s[0]==='X'?'×':+s[1]+1}</span>`;el.dataset.filled=!!id;if(R.shown&&id)el.dataset.state='ok';else delete el.dataset.state});
+  $('#rpPool').innerHTML=RP_POOL.filter(id=>!where(id)).map(blockHtml).join('')||puzzlePoolHint(R);
   $('#rpReveal').hidden=R.shown||R.checks<2;$('#rpFig').innerHTML=R.shown?figure():'';bind()};
  const place=(id,s)=>{const from=where(id);if(s){const occ=R.place[s];if(occ&&occ!==id){if(from)R.place[from]=occ;else delete R.place[s]}if(from&&!(occ&&occ!==id))delete R.place[from];R.place[s]=id}else if(from)delete R.place[from];R.sel=null;$('#rpMsg').innerHTML='';draw()};
  const check=()=>{R.checks++;let ok=0;RP_SLOTS.forEach(s=>{const el=$(`.rp-slot[data-slot="${s}"]`),r=rpRight(s,R.place[s]);if(R.place[s])el.dataset.state=r?'ok':'no';if(r)ok++});

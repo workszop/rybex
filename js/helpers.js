@@ -19,6 +19,10 @@ const pct=x=>isFinite(x)?num(x*100,1)+'%':'–';
 // Writes markup only when it differs from the last write to this element (icons and handlers then stay in place).
 const setHTML=(el,h)=>{if(el._h===h)return false;el._h=h;el.innerHTML=h;return true};
 const ic=n=>`<i data-lucide="${n}" class="ic" aria-hidden="true"></i>`;
+// The process puzzles (Proces): the board state lives in memory per team and track, so switching teams never shows one team's
+// board to another. A solved board shows every place green and says so where the block pool was.
+const puzzleState=key=>{const who=(S.example?'ex':S.team)+'|'+team().track;if(!X[key]||X[key].who!==who)X[key]={who,place:{},sel:null,checks:0,shown:false};return X[key]};
+const puzzlePoolHint=R=>`<span class="hint">${R.shown?T('Proces ułożony poprawnie – wszystkie pola są zielone, schemat jest poniżej.','The process is in place – every place is green, the diagram is below.'):T('Wszystkie klocki są ułożone – naciśnijcie „Sprawdźcie”.','All blocks are placed – press “Check”.')}</span>`;
 const badge=(n,t='ink',lg)=>`<span class="badge ${lg?'badge-lg ':''}tone-${t}">${ic(n)}</span>`;
 // English texts live in i18n/en.js and are fetched when an English reader needs them: at start, or when the language is switched.
 // ?i18n=all loads them for everyone (the tests flip S.lang directly). A failed fetch leaves the Polish text.

@@ -237,7 +237,7 @@ function pdFigure(k){const B=Object.fromEntries(PD_BLOCKS(k).map(x=>[x[0],x])),f
   <figure class="pd-fig mt" id="pdFig"><p class="edu-overline" style="margin:0 0 6px">${fc?T('Raz: budowa modelu','Once: building the model'):T('Raz: nauka modelu','Once: training the model')}</p>${flow(['a0','a1','a2','a3'])}<p class="edu-overline" style="margin:0 0 6px">${fc?T('Co miesiąc: prognoza dla planisty','Every month: the forecast for the planner'):T('Co minutę na linii','Every minute on the line')}</p>${flow(['b0','b1','b2','b3'])}
   <figcaption class="hint" style="margin:0">${T('Nie należy do procesu','Not part of the process')}: ${B.x0[1]}; ${B.x1[1]}.</figcaption></figure></div>`}
 function pdPuzzle(){pdCss();const k=team().track,fc=k==='forecast',B=Object.fromEntries(PD_BLOCKS(k).map(x=>[x[0],x])),t=team(),P=pdSt(),solved=!!t.seen['demo.pdPuzzle'];
- P.rp=P.rp||{};if(!P.rp[k])P.rp[k]={place:{},sel:null,checks:0,shown:false};const R=P.rp[k];
+ const R=puzzleState('pdrp');
  if(solved&&!R.shown){PD_SLOTS.forEach(s=>R.place[s]=s[0]==='X'?'x'+s[1]:s[0].toLowerCase()+s[1]);R.shown=true}
  const slot=(s,label)=>`<button type="button" class="rp-slot" data-slot="${s}" aria-label="${esc(label)}"></button>`;
  const lane=(key,title,n)=>`<div class="rp-lane" data-lane="${key}"><p class="edu-overline" style="margin:0 0 8px">${title}</p><div class="rp-row">${Array.from({length:n},(_,i)=>(i?`<span class="rp-arrow" aria-hidden="true">→</span>`:'')+slot(key+i,T(`${title}, miejsce ${i+1}`,`${title}, place ${i+1}`))).join('')}</div></div>`;
@@ -250,8 +250,8 @@ function pdPuzzle(){pdCss();const k=team().track,fc=k==='forecast',B=Object.from
   <div id="rpMsg" class="mt" aria-live="polite"></div><div id="rpFig"></div>`,{tone:'blue'});
  const blockHtml=id=>{const b=B[id];return`<button type="button" class="rp-b${R.sel===id?' sel':''}" data-b="${id}" aria-pressed="${R.sel===id}"><b>${b[1]}</b><span>${b[2]}</span></button>`};
  const where=id=>PD_SLOTS.find(s=>R.place[s]===id)||null;
- const draw=()=>{PD_SLOTS.forEach(s=>{const el=$(`.rp-slot[data-slot="${s}"]`),id=R.place[s];el.innerHTML=id?blockHtml(id):`<span class="rp-empty">${s[0]==='X'?'×':+s[1]+1}</span>`;el.dataset.filled=!!id;delete el.dataset.state});
-  $('#rpPool').innerHTML=PD_POOL.filter(id=>!where(id)).map(blockHtml).join('')||`<span class="hint">${T('Wszystkie klocki są ułożone – naciśnijcie „Sprawdźcie”.','All blocks are placed – press “Check”.')}</span>`;
+ const draw=()=>{PD_SLOTS.forEach(s=>{const el=$(`.rp-slot[data-slot="${s}"]`),id=R.place[s];el.innerHTML=id?blockHtml(id):`<span class="rp-empty">${s[0]==='X'?'×':+s[1]+1}</span>`;el.dataset.filled=!!id;if(R.shown&&id)el.dataset.state='ok';else delete el.dataset.state});
+  $('#rpPool').innerHTML=PD_POOL.filter(id=>!where(id)).map(blockHtml).join('')||puzzlePoolHint(R);
   $('#rpReveal').hidden=R.shown||R.checks<2;$('#rpFig').innerHTML=R.shown?pdFigure(k):'';bind()};
  const place=(id,s)=>{const from=where(id);if(s){const occ=R.place[s];if(occ&&occ!==id){if(from)R.place[from]=occ;else delete R.place[s]}if(from&&!(occ&&occ!==id))delete R.place[from];R.place[s]=id}else if(from)delete R.place[from];R.sel=null;$('#rpMsg').innerHTML='';draw()};
  const finish=()=>{R.shown=true;const tt=team();if(!S.example&&!tt.seen['demo.pdPuzzle']){tt.seen['demo.pdPuzzle']=true;save()}$('#rpReveal').hidden=true;$('#rpFig').innerHTML=pdFigure(k);paintTaskBoxes();markDemo('rag')};

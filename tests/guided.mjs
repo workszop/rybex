@@ -1,5 +1,5 @@
 // Probes for the guided simulation path. Starts the mock server itself.
-// Usage: cd tests && node guided.mjs [section...]   (sections: smoke state gloss recap story path quiz labstart vistrain note exit1 gate site world risk golive challenge badges example exit2 trainer a11y copy final fresh ragdata ragtypes persona fcwiz mtwiz simplify simplify2 labsteps nocompare cmflow oldfile)
+// Usage: cd tests && node guided.mjs [section...]   (sections: smoke state gloss recap story path quiz labstart vistrain note exit1 gate site world risk golive challenge badges example exit2 trainer a11y copy final fresh ragdata ragtypes persona fcwiz mtwiz simplify simplify2 labsteps nocompare cmflow oldfile solved)
 // PW_TIMEOUT=<ms> shortens Playwright's waits while iterating on one section.
 // UX regression suite (ux-audit/regression.mjs) – NODE_PATH is ignored by ESM imports, so link the deps once:
 //   ln -sfn ../tests/node_modules ux-audit/node_modules   (ux-audit/* is gitignored)
@@ -2265,6 +2265,20 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('cmflow English: the go-live and the final test in English', /real model/.test(await p.$eval('#main', e => e.textContent)) && await p.evaluate(() => { go('deliver'); return /Final test: 24 tickets/.test(document.querySelector('#main').textContent); }));
     ok('cmflow no page errors', !p.errs.length, p.errs.join(' | '));
     await p.close(); }
+  // The solved teams of the test mode: switching team while Proces shows a tab only the old track has must not break the page,
+  // and a solved process puzzle shows every place green (state kept per team, never carried to another team).
+  if (run('solved')) { const p = await fresh('#/home');
+    await p.evaluate(() => testerLoad(false));
+    const sw = tr => p.evaluate(tr => { const s = Object.keys(S.teams).find(k => S.teams[k].track === tr), e = document.querySelector('#teamSel'); e.value = s; e.dispatchEvent(new Event('change')); }, tr);
+    await sw('vision'); await p.evaluate(() => go('demos', 'vis')); await p.waitForTimeout(300);
+    ok('solved vision puzzle all green', await p.evaluate(() => document.querySelectorAll('#demo .rp-slot[data-state=ok]').length === VP_SLOTS.length && /poprawnie|in place/.test($('#vpPool').innerText)));
+    for (const tr of ['rag', 'complaints', 'forecast', 'maint']) { await sw(tr); await p.evaluate(() => go('demos')); await p.waitForTimeout(200);
+      ok(`solved switch to ${tr} on Proces keeps a valid tab`, await p.evaluate(() => !!$(`#demoTabs button[data-s="${S.sub.demos}"]`) && !document.querySelector('main i[data-lucide]'))); await sw('vision'); await p.evaluate(() => go('demos', 'vis')); }
+    for (const tr of ['rag', 'complaints', 'vision', 'forecast', 'maint']) { await sw(tr);
+      for (const s of await p.evaluate(() => DEMO_SUBS().map(x => x[0]))) { await p.evaluate(s => go('demos', s), s); await p.waitForTimeout(150);
+        const open = await p.evaluate(() => [...document.querySelectorAll('.task-box li')].filter(e => !/✓/.test(e.innerText)).length);
+        if (s !== 'tok' || tr !== 'vision') ok(`solved ${tr} ${s} task box all ticked`, open === 0, String(open)); } }
+    ok('solved no page errors', !p.errs.length, p.errs.join('|')); await p.context().close(); }
   if (run('oldfile')) { const p = await fresh('#/home');
     const e = (id, track, cfg, res, o = {}) => ({ id, ts: '2026-11-10T10:00:00.000Z', track, cfg, res, note: '', testViews: 0, ...o });
     const OLD = { app: 'rybex-ai-workshop', version: 3, team: 4, data: { name: 'Stary zespół', track: 'vision', goal: 'Wykrywamy 9 na 10 wad.', onboardedAt: '2026-11-10T09:00:00.000Z', site: { newsRead: true }, seen: { data: true, 'baseRun.vision': true, testSave: true },

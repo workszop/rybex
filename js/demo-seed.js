@@ -15,7 +15,7 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=p
   life3:'Musi poprawnie odpowiadać ze źródłem na pytania o szew, sterylizację i wstrzymanie partii oraz odmawiać, gdy nie zna odpowiedzi.',
   life4:'Najgroźniejsza jest pewna odpowiedź ze starą wartością (np. kontrola szwu co 60 zamiast co 30 minut). Wyłapiemy ją pytaniami o zmienione procedury w zestawie do oceny.',
   life5:'Właścicielem jest kierownik działu jakości. Zgłoszona błędna odpowiedź trafia do przeglądu w ciągu doby, a poprawka do bazy i do zestawu testowego.'};
- t.seen={data:true,testSave:true,report:false,'demo.life':true,'demo.tok':true,'demo.rag':true,'demo.ragPuzzle':true,'demo.split':true,'demo.metr':true,'room.rag.brief':true,'room.rag.data':true,'room.rag.method':true,'room.rag.experiment':true,'room.rag.results':true};
+ t.seen={data:true,testSave:true,report:false,'demo.life':true,'demo.tok':true,'demo.rag':true,'demo.ragPuzzle':true,'demo.split':true,'demo.metr':true,'split.green':true,'tok.text':true,'tok.k':true,'tok.calls':true,'room.rag.brief':true,'room.rag.data':true,'room.rag.method':true,'room.rag.experiment':true,'room.rag.results':true};
  t.dataFolders=DATA_FOLDERS.filter(g=>g.kind==='useful').map(g=>g.id);t.dataOk=true;
  t.site={newsRead:true,contactSent:false,intranetOpened:true};
  t.risks={privacy:1,hallucination:2,aiact:0,bias:1,injection:2};
