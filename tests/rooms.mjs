@@ -317,7 +317,8 @@ try {
       await p.addInitScript(PD_HELPERS);
       p.on('pageerror', e => ierrs.push(`${hash}${q} pageerror: ${e.message}`));
       p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) ierrs.push(`${hash}${q} console: ${m.text()}`); });
-      p.on('requestfailed', r => { if (/\/mock\/chat/.test(r.url())) aborted.push(r.failure() && r.failure().errorText); });
+      // The mock gateway serves the model at /mock/v1/chat (edu-gateway paths); the old /mock/chat filter matched nothing.
+      p.on('requestfailed', r => { if (/\/mock\/(v1\/)?chat\b/.test(r.url())) aborted.push(r.failure() && r.failure().errorText); });
       await p.goto(APP(q) + hash);
       await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'), null, { timeout: 15000 });
       return p;
