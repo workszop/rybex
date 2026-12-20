@@ -17,14 +17,14 @@ function testerPlan(replace){const slots=Array.from({length:TEAM_COUNT},(_,i)=>i
  for(const p of plan)if(!p.slot){const s=slots.find(s=>!used.has(s)&&pristine(s));if(s){used.add(s);p.slot=s}}
  if(replace)for(const p of plan)if(!p.slot){const s=[...slots].reverse().find(s=>!used.has(s)&&!(has(s)&&names.has(S.teams[s].name)));if(s){used.add(s);p.slot=s;p.over=true}}
  return plan}
-function testerLoad(replace){const plan=testerPlan(replace);if(plan.some(p=>!p.slot))return false;roomDispose();
+function testerLoad(replace){const plan=testerPlan(replace);if(plan.some(p=>!p.slot))return false;roomDispose();resetTransient();
  // The demo teams leave the report export to the presenter; here every step is done, the export included.
  // The knowledge-assistant team also has the optional refusal challenge done, so all its badges show.
  for(const p of plan){const t=normTeam(p.mk());t.seen.report=true;if(p.k==='rag'){t.challenges=isObj(t.challenges)?t.challenges:{};t.challenges.rag_oos='done'}t.badges=earnedBadges(t);S.teams[p.slot]=t}
- S.team=plan[0].slot;save();
+ S.team=plan[0].slot;
  // save() stores only the open team: the other demo slots are written here too.
- try{const cur=readStore()||{};cur.teams={...(cur.teams||{})};for(const p of plan)cur.teams[p.slot]=S.teams[p.slot];localStorage.setItem(STORE_KEY,JSON.stringify(cur))}catch(e){}
- go('home');toast(T(`Wczytano ${plan.length} rozwiązanych zespołów, po jednym na zadanie: ${plan.map(p=>`${p.slot} – ${p.nm}`).join(', ')}. Przełączajcie je w pasku zespołu.`,`Loaded ${plan.length} solved teams, one per task: ${plan.map(p=>`${p.slot} – ${p.nm}`).join(', ')}. Switch between them in the team bar.`));return true}
+ let stored=save();try{const cur=readStore()||{};cur.teams={...(cur.teams||{})};for(const p of plan)cur.teams[p.slot]=S.teams[p.slot];localStorage.setItem(STORE_KEY,JSON.stringify(cur))}catch(e){stored=false}
+ go('home');if(!stored){saveFailed=true;renderSaveWarn();toast(T('Zespoły są wczytane tylko do tej karty: przeglądarka nie zapisała ich (brak miejsca w pamięci przeglądarki). Po odświeżeniu strony znikną.','The teams are loaded into this tab only: the browser did not store them (its storage is full). They disappear on a reload.'));return true}toast(T(`Wczytano ${plan.length} rozwiązanych zespołów, po jednym na zadanie: ${plan.map(p=>`${p.slot} – ${p.nm}`).join(', ')}. Przełączajcie je w pasku zespołu.`,`Loaded ${plan.length} solved teams, one per task: ${plan.map(p=>`${p.slot} – ${p.nm}`).join(', ')}. Switch between them in the team bar.`));return true}
 function testerDialog(){if(S.example||AIS.run)return;
  inspEl.innerHTML=`<div class="card" style="box-shadow:none;border:0"><div class="card-head"><span class="tile-h">${badge('flask-conical','blue')}<h3 id="inspTitle">${T('Tryb testowy: rozwiązana aplikacja','Test mode: the solved app')}</h3></span></div><form id="tsForm"><div class="card-body">
   <p style="margin-top:0">${T('Wczytuje do tej przeglądarki gotowy, w pełni rozwiązany zespół dla każdego z 5 zadań (asystent wiedzy, reklamacje, kontrola wizualna, prognoza, utrzymanie ruchu): odpowiedzi w quizach, eksperymenty, wybrana wersja, wdrożenie, test końcowy i raport. Zajmuje wolne miejsca zespołów; praca innych zespołów zostaje.','Loads into this browser a finished, fully solved team for each of the 5 tasks (knowledge assistant, complaints, visual inspection, forecast, maintenance): quiz answers, experiments, the picked version, go-live, the final test and the report. It takes free team slots; other teams’ work stays.')}</p>

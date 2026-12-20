@@ -1,13 +1,14 @@
 // Room "maint": the machine room behind line 2. Two horizontal retorts (one with a basket of cans waiting at its
 // door), the steam boiler, insulated steam pipework with flanges and valves, the sensor cabinet with blinking LEDs.
 // Stations: brief = shift log, data = sensor cabinet, method = engineer desk, experiment = maintenance console,
-// results = trend screen (draws data.series, vibration in mm/s, with the PROCES-05 alarm line at 4 mm/s).
+// results = trend screen (draws data.series, seamer Z2 vibration in mm/s, with the PROCES-05 service line at 4 mm/s for
+// reference; the alarm itself is the team's TF.js model with its threshold, set in the lab).
 // Classic script; needs rooms/engine.js (window.Rooms) first.
 (function () {
   'use strict';
   if (!window.Rooms) return;
   const W = 14, D = 10, H = 5; // x -7..7, z -5..5, ceiling at 5
-  const ALARM = 4; // mm/s, the PROCES-05 vibration rule used in the workshop
+  const ALARM = 4; // mm/s, the PROCES-05 seamer inspection rule (a reference line, not the lab's alarm)
 
   Rooms.define('maint', ({ THREE: T, kit, lang, data, reducedMotion }) => {
     const tx = (pl, en) => lang === 'en' ? en : pl;
@@ -249,8 +250,8 @@
     kit.prop.sign(g, [0.42, 0.52], [-6.98, 1.6, -0.2], Math.PI / 2, tex.sign('warning', tx('Chemikalia', 'Chemicals')));
     kit.box(g, [0.36, 0.3, 0.12], [-2.6, 1.6, D / 2 - 0.07], kit.mat(0x1f8a4c, { rough: 0.5 }));
     kit.prop.sign(g, [0.2, 0.2], [-2.6, 1.6, D / 2 - 0.135], Math.PI, tex.sign('info', '', '+'));
-    const rsign = (t, x, z) => kit.prop.sign(g, [0.6, 0.18], [x, 2.4, z], 0, kit.canvasTexture(320, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1c1917'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = '#1c1917'; c.font = '800 44px Raleway, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 2); }));
-    rsign('RETORTA 1', -3.9, -4.98); rsign('KOCIOŁ K-1', 4.8, -4.98);
+    const rsign = (t, x, z) => kit.prop.sign(g, [0.6, 0.18], [x, 2.4, z], 0, kit.canvasTexture(320, 96, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1c1917'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = '#1c1917'; let fs = 44; c.font = `800 ${fs}px Raleway, system-ui`; while (fs > 24 && c.measureText(t).width > w - 28) { fs -= 2; c.font = `800 ${fs}px Raleway, system-ui`; } c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 2); }));
+    rsign(tx('AUTOKLAW A1', 'RETORT A1'), -3.9, -4.98); rsign('KOCIOŁ K-1', 4.8, -4.98);
 
     // gauge and chart faces (one batch per texture)
     const dialTex = kit.canvasTexture(128, 128, (c, w, h) => {
@@ -344,7 +345,7 @@
       c.fillStyle = '#f2f5f7'; c.fillRect(0, 0, w, h); c.fillStyle = '#2d5f8f'; c.fillRect(0, 0, w, 42);
       c.fillStyle = '#fff'; c.font = '700 22px Raleway, system-ui'; c.fillText(tx('UTRZYMANIE RUCHU · PLAN', 'MAINTENANCE · PLAN'), 12, 28);
       c.fillStyle = '#1c1917'; c.font = '600 19px Raleway, system-ui';
-      [tx('Które czujniki?', 'Which sensors?'), tx('Jaki próg alarmu?', 'Which alarm threshold?'), tx('Ile minut wygładzania?', 'How many minutes of smoothing?')].forEach((t, i) => { c.fillStyle = '#dfe6ec'; c.fillRect(12, 58 + i * 64, w - 24, 52); c.fillStyle = '#1c1917'; c.fillText(t, 24, 90 + i * 64); });
+      [tx('Które czujniki?', 'Which sensors?'), tx('Jaki próg alarmu?', 'Which alarm threshold?'), tx('Ile minut wstecz (okno)?', 'How many minutes back (window)?')].forEach((t, i) => { c.fillStyle = '#dfe6ec'; c.fillRect(12, 58 + i * 64, w - 24, 52); c.fillStyle = '#1c1917'; c.fillText(t, 24, 90 + i * 64); });
     };
     const engScreen = new T.Mesh(new T.PlaneGeometry(0.56, 0.34), new T.MeshBasicMaterial({ map: tex.screen(drawEng, { w: 560, h: 340 }), toneMapped: false }));
     engScreen.position.set(0, 0, 0.021); deskMon.add(engScreen);
@@ -408,14 +409,14 @@
     const trendFrame = kit.rbox(g, [1.9, 1.15, 0.08], [TX, TY, -D / 2 + 0.05], M.steel, 0.02);
     const drawTrend = (c, w, h) => {
       c.fillStyle = '#0d151b'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#e6eef3'; c.font = '700 34px Raleway, system-ui'; c.fillText(tx('Drgania · retorta', 'Vibration · retort'), 30, 52);
-      c.fillStyle = '#9fb3c0'; c.font = '500 22px Raleway, system-ui'; c.fillText('mm/s', 30, 86);
+      c.fillStyle = '#e6eef3'; c.font = '700 34px Raleway, system-ui'; c.fillText(tx('Drgania · zamykarka Z2', 'Vibration · seamer Z2'), 30, 52);
+      c.fillStyle = '#9fb3c0'; c.font = '500 22px Raleway, system-ui'; c.fillText(tx('mm/s · alarm: wasz model (próg w laboratorium)', 'mm/s · alarm: your model (threshold in the lab)'), 30, 86);
       const x0 = 70, x1 = w - 30, y0 = h - 50, y1 = 110;
       const hi = Math.max(ALARM * 1.4, ...series), lo = 0, sy = v => y0 - (v - lo) / (hi - lo) * (y0 - y1);
       c.strokeStyle = '#2b3b46'; c.lineWidth = 1;
       for (let v = 0; v <= hi; v += 1) { c.beginPath(); c.moveTo(x0, sy(v)); c.lineTo(x1, sy(v)); c.stroke(); c.fillStyle = '#6f8593'; c.font = '500 18px Raleway, system-ui'; c.fillText(String(v), 36, sy(v) + 6); }
       c.setLineDash([14, 10]); c.strokeStyle = '#ff5a4f'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, sy(ALARM)); c.lineTo(x1, sy(ALARM)); c.stroke(); c.setLineDash([]);
-      c.fillStyle = '#ff8a80'; c.font = '600 20px Raleway, system-ui'; c.fillText(tx(`PROCES-05: alarm > ${ALARM} mm/s`, `PROCES-05: alarm > ${ALARM} mm/s`), x0 + 12, sy(ALARM) - 10); // left end: the series is low there, its end is at the right
+      c.fillStyle = '#ff8a80'; c.font = '600 20px Raleway, system-ui'; c.fillText(tx(`PROCES-05: przegląd > ${ALARM} mm/s`, `PROCES-05: inspection > ${ALARM} mm/s`), x0 + 12, sy(ALARM) - 10); // left end: the series is low there, its end is at the right
       if (series.length > 1) {
         c.strokeStyle = '#4fc3f7'; c.lineWidth = 3; c.beginPath();
         series.forEach((v, i) => { const x = x0 + i / (series.length - 1) * (x1 - x0); i ? c.lineTo(x, sy(v)) : c.moveTo(x, sy(v)); });

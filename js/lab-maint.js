@@ -1,15 +1,5 @@
 // js/lab-maint.js - Lab: maintenance.
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
-// ─── Reference model ───
-// The earlier lab model, kept as a reference for the demos and tests: from minutes 0–300 without the failure minutes, per sensor,
-// the normal level and the usual fluctuation; a minute's deviation z = the largest distance from normal in fluctuations, averaged
-// over c.win minutes; alarm when z > c.thr. ev.caught/total count whole breakdowns, ev.delay = minutes to the first alarm.
-function mtCompute(c){const rows=DATA.sensors,keys=Object.keys(c.f).filter(k=>c.f[k]),tr=rows.slice(0,300).filter(r=>!r.anomaly),st={};Object.keys(c.f).forEach(k=>{const v=tr.map(r=>r[k]),m=v.reduce((a,b)=>a+b,0)/v.length;st[k]=[m,Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)]});
- const z0=rows.map(r=>Math.max(0,...keys.map(k=>Math.abs(r[k]-st[k][0])/st[k][1]))),z=z0.map((v,i)=>{const s=z0.slice(Math.max(0,i-c.win+1),i+1);return s.reduce((a,b)=>a+b,0)/s.length});
- const bands=[];for(let i=300,s=-1;i<600;i++){if(rows[i].anomaly&&s<0)s=i;if(s>=0&&(!rows[i].anomaly||i===599)){bands.push([s,rows[i].anomaly?i:i-1]);s=-1}}
- const ev=pf=>{let tp=0,fp=0,fn=0,tn=0;for(let i=300;i<600;i++){const p=pf(i),a=rows[i].anomaly;if(p&&a)tp++;else if(p)fp++;else if(a)fn++;else tn++}
-  const d=bands.map(([s,e])=>{for(let i=s;i<=e;i++)if(pf(i))return i-s;return null}).filter(x=>x!=null);
-  return{...prf(tp,fp,fn,tn),ev:{caught:d.length,total:bands.length,delay:d.length?d.reduce((a,b)=>a+b,0)/d.length:null}}};return{rows,keys,z,st,nTrain:tr.length,m:ev(i=>z[i]>c.thr)}}
 // ─── Shop-floor words ───
 const MT_KEY=k=>({temp_c:T('temperatura'),vibration_mm_s:T('drgania'),pressure_bar:T('ciśnienie')})[k]||k;
 const mtPct=x=>Math.round(x*100)+"%";
@@ -100,14 +90,14 @@ function labMaint(){const L=lab().mt;
   const evName=kind=>kind==='v'?T('Zamykarka (drgania)','Seamer (vibration)'):kind==='t'?T('Retort (temperatura + ciśnienie)','Retort (temperature + pressure)'):T('Zamykarka + retort','Seamer + retort');
   const evRows=evs.map(([st,kind],idx)=>{const en=st+SENSOR_EVENT_LEN-1;let first=-1,hit=0;for(let i=st;i<=en;i++)if(P[i]>=L.thr){if(first<0)first=i-st;hit++}return`<tr data-zm="${idx}" class="${zm===idx?'sel':''}" style="cursor:pointer" title="${esc(T('Kliknijcie, aby powiększyć tę awarię na wykresie','Click to zoom into this breakdown on the chart'))}"><td>${idx+1}. ${evName(kind)}</td><td class="num">${st}–${en}</td><td>${first>=0?`<span class="edu-chip tone-green">${T(`wykryta (+${first} min · ${hit}/${SENSOR_EVENT_LEN} min)`,`detected (+${first} min · ${hit}/${SENSOR_EVENT_LEN} min)`)}</span>`:`<span class="edu-chip tone-red">${T('przeoczona','missed')}</span>`}</td></tr>`}).join('');
   const xlab=zEv?[[x0,String(x0)],[zEv[0],String(zEv[0])],[zEv[0]+SENSOR_EVENT_LEN-1,String(zEv[0]+SENSOR_EVENT_LEN-1)],[x1,String(x1)]]:[[300,'300'],[450,'450'],[599,'600']];
-  const zoomBar=`<div class="row" id="mtZoom" role="group" aria-label="${esc(T('Zakres wykresu','Chart zoom'))}" style="margin-bottom:8px"><button type="button" class="chip" data-zm="all" aria-pressed="${zm==='all'}">${T('Całe 300–600','Full 300–600')}</button>${evs.map(([st],idx)=>`<button type="button" class="chip" data-zm="${idx}" aria-pressed="${zm===idx}">${T(`Awaria ${idx+1} (${st}–${st+SENSOR_EVENT_LEN-1})`,`Breakdown ${idx+1} (${st}–${st+SENSOR_EVENT_LEN-1})`)}</button>`).join('')}</div>`;
+  const zoomBar=`<div class="row" id="mtZoom" role="group" aria-label="${esc(T('Zakres wykresu','Chart zoom'))}" style="margin-bottom:8px"><button type="button" class="chip" data-zm="all" aria-pressed="${zm==='all'}">${T('Całe 300–599','Full 300–599')}</button>${evs.map(([st],idx)=>`<button type="button" class="chip" data-zm="${idx}" aria-pressed="${zm===idx}">${T(`Awaria ${idx+1} (${st}–${st+SENSOR_EVENT_LEN-1})`,`Breakdown ${idx+1} (${st}–${st+SENSOR_EVENT_LEN-1})`)}</button>`).join('')}</div>`;
   o.innerHTML=(D0.dirty?`<p style="margin-top:0">${MT_TRAP()}</p>`:'')+zoomBar+chart([{pts:Array.from({length:x1-x0+1},(_,i)=>[x0+i,P[x0+i]]),c:INK,w:1.2}],{x0,x1,y0:0,y1:1,bands,dots,hline:L.thr,xlab,label:T('Prawdopodobieństwo awarii w czasie','Failure probability over time')})+legend([[INK,T('prawdopodobieństwo awarii wg modelu','failure probability by the model')],[RED,T('próg alarmu'),'5 3'],[GREEN,T('trafny alarm')],[BERRY,T('fałszywy alarm')]])
    +`<p class="hint">${T('Czerwone pasma tła to rzeczywiste awarie. Oś pionowa: prawdopodobieństwo awarii od 0 do 1; oś pozioma: minuty.','Red background bands are the real breakdowns. Vertical axis: failure probability from 0 to 1; horizontal: minutes.')}</p><h4 style="margin:16px 0 8px">${T('Wynik na minutach kontrolnych 300–599, których model nie widział podczas trenowania','Result on the control minutes 300–599, which the model did not see in training')}</h4>`
-   +MT_LESSON(R.ev)+(typeof goalLine==='function'?goalLine('maint'):'')+kpis(R,{kind:'maint',recap:plainRecap('maint',R,{set:'test',n:300})})
-   +`<div class="tscroll mt"><table id="mtEvents"><thead><tr><th>${T('Awaria w minutach 300–600','Breakdown in minutes 300–600')}</th><th class="num">${T('Minuty','Minutes')}</th><th>${T('Wasz alarm','Your alarm')}</th></tr></thead><tbody>${evRows}</tbody></table></div><p class="hint mt">${T('Wczesne minuty awarii są trudne do odróżnienia od normy, dlatego alarm przychodzi z opóźnieniem.')}</p>`;
+   +MT_LESSON(R.ev)+(typeof goalLine==='function'?goalLine('maint'):'')+kpis(R,{kind:'maint',recap:plainRecap('maint',R,{set:'ctrl',n:300})})
+   +`<div class="tscroll mt"><table id="mtEvents"><thead><tr><th>${T('Awaria w minutach kontrolnych 300–599','Breakdown in the control minutes 300–599')}</th><th class="num">${T('Minuty','Minutes')}</th><th>${T('Wasz alarm','Your alarm')}</th></tr></thead><tbody>${evRows}</tbody></table></div><p class="hint mt">${T('Wczesne minuty awarii są trudne do odróżnienia od normy, dlatego alarm przychodzi z opóźnieniem.')}</p>`;
   $$('#mtZoom [data-zm], #mtEvents tbody tr[data-zm]',o).forEach(el=>el.onclick=()=>{const v=el.dataset.zm==='all'?'all':+el.dataset.zm;X.mtZoom=el.tagName==='TR'&&X.mtZoom===v?'all':v;draw(true)});
   const sv=mtSaveShape(L,R,D0.dirty);updateSaveReady('maint',sv.cfg,sv.res,sv.primary);
-  if(!quiet)announce(recapText('maint',R,{set:'test',n:300}));pdlAfterDraw('maint');renderChallenge('maint')};
+  if(!quiet)announce(recapText('maint',R,{set:'ctrl',n:300}));pdlAfterDraw('maint');renderChallenge('maint')};
  X.labRedraw=()=>draw(true);X.pdlLive=(k,key)=>{if(k==='maint'&&key===mtKey(lab().mt))draw(true)};
  $$('#mtSensPick [data-mts]').forEach(b=>b.onclick=()=>{X.mtSens=b.dataset.mts;draw(true)});
  $('#mtTrain').onclick=()=>mtTrainNow();

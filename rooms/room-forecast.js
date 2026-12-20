@@ -2,8 +2,8 @@
 // (cartons printed with data.products, packshots when given as data.packshots), two dock doors (one with a trailer
 // docked, one half open to the yard), staged pallets in marked lanes, and the planner's corner.
 // Stations: brief = dispatch clipboard at the dock, data = sales-history screen and binder, method = planner
-// whiteboard, experiment = planner workstation, results = wall chart over the dock (draws data.monthly as history,
-// the forecast months stay empty: they come from the experiments).
+// whiteboard, experiment = planner workstation, results = wall chart over the dock (draws data.monthly as history:
+// only the months the lab shows, index 0 = 2023-11; the forecast months stay empty: they come from the experiments).
 // Classic script; needs rooms/engine.js (window.Rooms) first.
 (function () {
   'use strict';
@@ -268,7 +268,7 @@
       c.strokeStyle = '#9aa5ad'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y0); c.lineTo(x1, y0); c.stroke();
       if (monthly.length) {
         const mx = Math.max(...monthly) * 1.1, bw = (x1 - x0) / monthly.length;
-        monthly.forEach((v, i) => { const bh = (y0 - y1) * v / mx; c.fillStyle = i % 12 === 11 ? '#1f8a4c' : '#7fbf95'; c.fillRect(x0 + i * bw + 2, y0 - bh, bw - 4, bh); });
+        monthly.forEach((v, i) => { const bh = (y0 - y1) * v / mx; c.fillStyle = i % 12 === 1 ? '#1f8a4c' : '#7fbf95'; /* index 0 = 2023-11: December is i % 12 === 1 */ c.fillRect(x0 + i * bw + 2, y0 - bh, bw - 4, bh); });
         c.fillStyle = '#5b5a56'; c.font = '600 16px Raleway, system-ui'; c.fillText(tx(`${monthly.length} mies.`, `${monthly.length} months`), x1 - 90, y0 + 26);
       } else { c.fillStyle = '#8a8d90'; c.font = '600 22px Raleway, system-ui'; c.fillText(tx('Brak danych', 'No data'), x0 + 30, (y0 + y1) / 2); }
       c.fillStyle = '#5b5a56'; c.font = '600 16px Raleway, system-ui'; names.slice(0, 4).forEach((n, i) => { c.fillStyle = PROD_COL[i % PROD_COL.length]; c.fillRect(x0 + 10 + i * 200, h - 34, 12, 12); c.fillStyle = '#3a3a3a'; let t = n; while (c.measureText(t).width > 175 && t.length > 4) t = t.slice(0, -1); c.fillText(t, x0 + 28 + i * 200, h - 23); });
@@ -297,7 +297,7 @@
       pen('#1c1917', 4); c.beginPath(); [[60, 250], [110, 220], [160, 240], [210, 190], [260, 210], [310, 170], [360, 200], [410, 150], [460, 175], [510, 140]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
       pen('#c0221c', 4); c.setLineDash([14, 12]); c.beginPath(); c.moveTo(510, 140); c.lineTo(w - 70, 140); c.stroke(); c.setLineDash([]); word('?', w - 64, 154, 56);
       word(tx('grudzień!', 'December!'), w - 260, 110, 26);
-      pen('#1f3f8f', 3); word(tx('trend? sezon?', 'trend? season?'), 60, 360, 28);
+      pen('#1f3f8f', 3); word(tx('okno: ile miesięcy wstecz?', 'window: how many months back?'), 60, 360, 28);
       pen('#2f7f3f', 3); word(tx('ukryć ostatnie miesiące i sprawdzić', 'hide the last months and check'), 60, 410, 24);
       c.fillStyle = '#ffe66b'; c.fillRect(w - 230, 330, 170, 120); c.fillStyle = '#3a3a3a'; word(tx('np. błąd < 10%?', 'e.g. error < 10%?'), w - 220, 390, 22);
     };
@@ -322,9 +322,9 @@
       c.fillStyle = '#2f8f47'; c.fillRect(14, h - 58, 170, 42); c.fillStyle = '#fff'; c.font = '700 19px Raleway, system-ui'; c.fillText(tx('PROGNOZUJ', 'FORECAST'), 40, h - 30);
     };
     const drawPlan2 = (c, w, h) => {
-      c.fillStyle = '#1e2226'; c.fillRect(0, 0, w, h); c.fillStyle = '#7fbf95'; c.font = '700 20px ui-monospace, monospace'; c.fillText(tx('sprzedaz_historia.csv', 'sales_history.csv'), 14, 30);
+      c.fillStyle = '#1e2226'; c.fillRect(0, 0, w, h); c.fillStyle = '#7fbf95'; c.font = '700 20px ui-monospace, monospace'; c.fillText(tx('ERP · sprzedaż, tys. szt.', 'ERP · sales, thousand units'), 14, 30);
       c.font = '500 15px ui-monospace, monospace';
-      monthly.slice(-9).forEach((v, i) => { c.fillStyle = '#7f8b93'; c.fillText(tx('mies. ', 'month ') + String(monthly.length - 8 + i).padStart(2, '0'), 14, 62 + i * 24); c.fillStyle = '#d6dde2'; c.fillText(String(v), 150, 62 + i * 24); });
+      monthly.slice(-9).forEach((v, i) => { const m = 10 + Math.max(0, monthly.length - 9) + i; c.fillStyle = '#7f8b93'; c.fillText(`${2023 + Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}`, 14, 62 + i * 24); c.fillStyle = '#d6dde2'; c.fillText(String(v), 150, 62 + i * 24); });
       if (!monthly.length) { c.fillStyle = '#7f8b93'; c.fillText('…', 14, 62); }
     };
     kit.prop.monitor(plan, pDark, [-0.36, 0.757, -0.2], 0.15, drawPlan, [0.56, 0.34]);

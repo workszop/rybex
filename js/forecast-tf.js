@@ -2,8 +2,8 @@
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // Needs js/tf-core.js (tfReady, tfInit, tfStats, tfZ) loaded before it; call tfReady() before ftfTrainer (it trains on the CPU backend).
 // ─── Constants ───
-// The series start in November (month index 0 = calendar month 10). FTF_WINS: how many past months the model sees.
-const FTF_START=10,FTF_WINS=[3,6,12,18],FTF_LR=.01;
+// The series start in November (month index 0 = calendar month 10). The window choices (FC_WINS) live in js/lab-forecast.js.
+const FTF_START=10,FTF_LR=.01;
 // ─── Samples ───
 // One sample per month t of the training part: inputs = the previous `win` months (each product scaled by its own training
 // mean, so products of different size can learn together) + 12 numbers saying which calendar month t is; target = month t.
@@ -27,7 +27,8 @@ function ftfTrainer(cfg,y,others,h){const cut=y.length-h,win=Math.min(cfg.win,cu
  const own=ftfSamples([y],cut,win),on=own.ys.length,OX=tf.tensor2d(tfZ(Float32Array.from(own.xs.flat()),on,D,st),[on,D]);
  const fitted=()=>{const p=tf.tidy(()=>net.predict(OX)),d=p.dataSync();p.dispose();return Array.from(d,v=>v*sc)};
  const forecast=(ahead=h)=>{const hist=y.slice(0,cut).map(v=>v/sc),o=[];for(let k=0;k<ahead;k++){const t=cut+k,m=(FTF_START+t)%12,v=one([...hist.slice(hist.length-win),...Array.from({length:12},(_,j)=>j===m?1:0)]);hist.push(v);o.push(v*sc)}return o};
- const pct=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i])/b[i],0)/a.length*100;
+ // Error % over the months with sales; a month at 0 (e.g. a gap left as 0) has no percentage error and is skipped.
+ const pct=(a,b)=>{let s=0,n=0;a.forEach((v,i)=>{if(b[i]>0){s+=Math.abs(v-b[i])/b[i];n++}});return n?s/n*100:null};
  const M={cfg:{...cfg,win},n,round:0,curve:[],net,fitted,forecast,
   step(k){for(let it=0;it<k&&M.round<cfg.rounds;it++){opt.minimize(()=>tf.losses.meanSquaredError(Y,net.apply(X)));M.round++;
     if(M.round%Math.ceil(cfg.rounds/50)===0||M.round===cfg.rounds)M.curve.push([pct(fitted(),y.slice(win,cut)),h?pct(forecast(),y.slice(cut)):null])}return M.round>=cfg.rounds},

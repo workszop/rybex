@@ -12,7 +12,8 @@ function logTextRaw(l){const c=l.cfg||{},r=l.res||{},pl=plainLine(l);if(legacyRu
  case'maint':return`${mtCfgTxt(c)}: ${resultText(l)}`}
  return JSON.stringify(c)}
 function fmtTs(ts){const d=new Date(ts);return isNaN(d)?String(ts):d.toLocaleString(loc(),{dateStyle:'short',timeStyle:'short'})}
-function logSig(cfg,res){return JSON.stringify([cfg,{...res,primary:{...(res||{}).primary,m:''}}])}
+// The run's telemetry (time, answers from cache or recordings, what was paid now) differs between two saves of the same result: left out.
+function logSig(cfg,res){const r={...res,primary:{...(res||{}).primary,m:''}};if(isObj(r.ai)){const{ms,cached,paid,replayed,...a}=r.ai;r.ai=a}return JSON.stringify([cfg,r])}
 // An entry saved with the final test visible and carrying its result (tracks with a hidden test only).
 const testSaved=l=>Object.hasOwn(TEST_TRACKS,l.track)&&testScore(l)!=null;
 // Lab step 5 lists the saved experiments to pick the version to deploy: redraw it after every save, since the station panel
@@ -90,6 +91,13 @@ function teamFileName(){return`rybex_team_${S.team}.json`}
 // ─── Clearing a team's work ───
 // A warning dialog first: what goes, what stays, a download button to keep a copy, and an explicit red confirm. The clear itself
 // goes through withUndo, so the toast still offers "Cofnij" right after; the room is remounted so its walk starts again.
+// Session-only page state of the open team (X.*: experiment cursors, the last RAG answer and pipeline, open files, the helper's
+// chat and its question in flight). A cleared team, an imported team file and the tester's solved teams start without it.
+// Caches keyed by their own inputs (X.visModel, RAGB) and running jobs' busy flags stay.
+function resetTransient(){if(typeof helpStop==='function')helpStop();if(isObj(X.helpBy))delete X.helpBy[S.team];
+ Object.assign(X,{ragExp:null,ragExpTeam:null,ragExpBase:null,ragLast:null,ragPipe:{},ragPending:null,ragFilter:'all',ragBuildErr:'',ragChunkDoc:'',ragMapDoc:'',
+  visType:'',visExp:null,visExpTeam:null,visExpBase:null,cmExp:null,cmExpTeam:null,cmExpBase:null,cmFile:null,cmReadId:null,pdExp:null,pdExpTeam:null,pdExpBase:null,
+  lifeSeen:null,life:0,roomLast:null})}
 function resetTeamDialog(){if(S.example||AIS.run)return;const t=team(),nm=t.name.trim()||teamLabel(S.team);
  const gone=[T('notatki, kryterium sukcesu i lista kontrolna','notes, the success criterion and the checklist'),T('wyniki laboratorium i dziennik eksperymentów','lab results and the experiment log'),(typeof pdResetLine==='function'&&pdResetLine(t))||T('ustawienia bazy wiedzy i asystenta','knowledge-base and assistant settings'),T('schemat architektury i decyzje wdrożeniowe','the architecture diagram and go-live decisions'),T('odpowiedzi w quizach i kartach ryzyk, odznaki, postęp na ścieżce','quiz and risk-card answers, badges, progress on the path')];
  inspEl.innerHTML=`<div class="card" style="box-shadow:none;border:0"><div class="card-head"><span class="tile-h">${badge('triangle-alert','red')}<h3 id="inspTitle">${T(`Wyczyścić całą pracę zespołu „${esc(nm)}”?`,`Clear all the work of team “${esc(nm)}”?`)}</h3></span></div><div class="card-body">
@@ -100,11 +108,12 @@ function resetTeamDialog(){if(S.example||AIS.run)return;const t=team(),nm=t.name
  icons(inspEl);if(!inspEl.open)inspEl.showModal();$('#rsCancel').focus();
  $('#rsCancel').onclick=()=>inspEl.close();$('#rsSave').onclick=()=>exportTeam();
  $('#rsGo').onclick=()=>{const keep=$('#rsKeepName').checked,name=team().name;inspEl.close();roomDispose();
-  Object.assign(X,{ragExp:null,ragExpTeam:null,lifeSeen:null,life:0,roomLast:null,ragLast:null,ragFilter:'all'});
+  resetTransient();
   withUndo(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'),()=>{const d=defaultTeam();if(keep)d.name=name;setTeam(d)});announce(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'))}}
 function exportTeam(){if(S.example)return;dl(teamFileName(),JSON.stringify({app:APP_ID,version:FILE_VERSION,team:S.team,data:team()},null,1),'application/json');toast(T('Pobrano plik zespołu. Wczytajcie go na innym komputerze.'))}
-function importTeam(file){if(S.example)return;const rd=new FileReader();rd.onerror=()=>toast(T('Nie udało się odczytać pliku.'));rd.onload=()=>{let o;try{o=JSON.parse(rd.result)}catch(e){toast(T('To nie jest prawidłowy plik JSON. Nic nie zmieniono.'));return}
+// A team file is a few hundred kB at most; anything over 5 MB (as in the trainer view) is refused before it is read.
+function importTeam(file){if(S.example)return;if(file&&file.size>5*1024*1024){toast(T('Plik jest większy niż 5 MB – to nie jest plik zespołu. Nic nie zmieniono.','The file is larger than 5 MB – it is not a team file. Nothing changed.'));return}const rd=new FileReader();rd.onerror=()=>toast(T('Nie udało się odczytać pliku.'));rd.onload=()=>{let o;try{o=JSON.parse(rd.result)}catch(e){toast(T('To nie jest prawidłowy plik JSON. Nic nie zmieniono.'));return}
   if(!isObj(o)||o.app!==APP_ID||!isObj(o.data)){toast(T('To nie jest plik zespołu z tej aplikacji. Nic nie zmieniono.'));return}
   const from=clampInt(o.team,1,TEAM_COUNT,0)||'?',n=typeof o.data.name==='string'?o.data.name.trim().slice(0,40):'',to=S.team;
-  toast(T(`Plik zespołu ${from}${n?` („${n}”)`:''}. Wczytać go do zespołu ${to} i zastąpić obecne dane tego zespołu?`,`Team file from team ${from}${n?` (“${n}”)`:''}. Load it into team ${to} and replace that team’s current data?`),{action:[T(`Wczytajcie do zespołu ${to}`,`Load into team ${to}`),()=>guardRun(()=>{S.team=to;X.labTeamKey=null;withUndo(T(`Wczytano dane do zespołu ${to}.`,`Data loaded into team ${to}.`),()=>{S.teams[to]=normTeam(o.data);if(!S.teams[to].onboardedAt)S.teams[to].onboardedAt=new Date().toISOString()})})]})};rd.readAsText(file)}
+  toast(T(`Plik zespołu ${from}${n?` („${n}”)`:''}. Wczytać go do zespołu ${to} i zastąpić obecne dane tego zespołu?`,`Team file from team ${from}${n?` (“${n}”)`:''}. Load it into team ${to} and replace that team’s current data?`),{action:[T(`Wczytajcie do zespołu ${to}`,`Load into team ${to}`),()=>guardRun(()=>{S.team=to;X.labTeamKey=null;resetTransient();withUndo(T(`Wczytano dane do zespołu ${to}.`,`Data loaded into team ${to}.`),()=>{S.teams[to]=normTeam(o.data);if(!S.teams[to].onboardedAt)S.teams[to].onboardedAt=new Date().toISOString()})})]})};rd.readAsText(file)}
 

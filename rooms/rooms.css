@@ -14,12 +14,7 @@
 }
 .room-root.room-fallback::before { display: none; }
 
-.room-toolbar {
-  position: absolute; z-index: 2; top: 12px; left: 12px; max-width: calc(100% - 24px);
-  display: flex; gap: 6px; padding: 6px; overflow-x: auto; scrollbar-width: thin;
-  background: color-mix(in srgb, var(--paper, #fff) 92%, transparent); border: 1px solid var(--line-2, #C9C2B7);
-  border-radius: var(--r-pill, 999px); box-shadow: var(--shadow-sm, 0 1px 2px rgba(33,30,26,.1));
-}
+.room-toolbar { position: absolute; z-index: 2; display: flex; scrollbar-width: thin; } /* placement and look: the station-bar rule below */
 .room-btn {
   flex: none; font: 600 var(--body-sm, 14px)/1.2 var(--font-sans, system-ui, sans-serif); color: var(--ink, #1C1917);
   background: transparent; border: 1px solid transparent; border-radius: var(--r-pill, 999px); padding: 7px 12px; cursor: pointer;
@@ -176,7 +171,7 @@
 .room-root.is-flat::before { display: none; }
 .room-root.is-flat .room-hint, .room-root.is-flat [data-room-close], .room-root.is-flat .room-full-btn { display: none; }
 .room-root.is-flat .room-toolbar { position: sticky; top: var(--hdr-h, 0px); left: auto; z-index: 5; max-width: 1240px; margin: 8px auto 0; }
-.room-root.is-flat .room-panel { position: static; max-width: 1240px !important; width: auto; max-width: none; height: auto; max-height: none; margin: 12px auto 0; animation: none; box-shadow: none; }
+.room-root.is-flat .room-panel { position: static; max-width: 1240px !important; width: auto; height: auto; max-height: none; margin: 12px auto 0; animation: none; box-shadow: none; }
 .room-root.is-flat .room-panel-body { overflow: visible; max-height: none; }
 .room-root.is-flat .room-panel-foot { position: sticky; bottom: 0; z-index: 4; }
 #roomHost.is-flat { height: auto !important; border-top: 0; }

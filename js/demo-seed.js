@@ -36,12 +36,12 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=p
   WHY=['ok','ok','ok','ok','ok','missing','refuseOk','refuseOk','ok','missing'],SRC=['PROCES-03 §2','PROCES-04 §3','PROCES-05 §3','PROCES-01 §4','PROCES-08 §2','PROCES-04 §2','','','PROCES-06 §4','PROCES-08 §2'];
  const rows=RQ_TEST.map((r,i)=>({q:r.q[li],a:A[i],good:WHY[i]==='ok'||WHY[i]==='refuseOk',refused:!!r.oos,oos:!!r.oos,doc:rqDocs(r).join(', '),type:r.type,src:SRC[i]?DOC_NAME(SRC[i].split(' ')[0])+' '+SRC[i].split(' ')[1]:'',found:!r.oos,why:WHY[i]}));
  const n=rows.filter(r=>!r.oos).length,ok=rows.filter(r=>!r.oos&&r.good).length,nOos=rows.length-n,ref=rows.filter(r=>r.oos&&r.good).length;
- const note='Można wdrożyć. 6 z 8 poprawnych odpowiedzi i obie odmowy poprawne – spełnia nasze kryterium. Przed wdrożeniem: polecenie ma każać odpowiadać na każdą część pytania (przy pytaniach o reklamację i o dostawę ryby asystent podał tylko część faktów).';
+ const note='Można wdrożyć. 6 z 8 poprawnych odpowiedzi i obie odmowy poprawne – spełnia nasze kryterium. Przed wdrożeniem: polecenie ma kazać odpowiadać na każdą część pytania (przy pytaniach o reklamację i o dostawę ryby asystent podał tylko część faktów).';
  t.deploy={checks:{dent:'yes',code:'yes',hold:'yes',smell:'yes'},asked:5,done:true,meets:'yes',note:note.replace(/^Można wdrożyć\. /,''),ts:'2026-11-05T11:40:00.000Z',rows,res:{ok,n,ref,nOos,hit:n}};
  t.log.push({id:'final1',ts:'2026-11-05T11:40:00.000Z',track:'rag',cfg:{...cfg},res:{hit:n,ok,ref,n,nOos,prec:.83,test:true,deploy:true,ai:{...pick.res.ai,calls:8,cost:.0021,paid:.0021},primary:{m:'poprawne odpowiedzi modelu (test końcowy)',v:ok/n,hi:true,test:true}},note,testViews:1});
  // Report: every checklist item and all six notes.
  t.checks=Object.fromEntries(SEC().flatMap(s=>s.items.map((_,i)=>[s.id+'.'+i,true])));
- Object.assign(t.notes,{4:'Prototyp działa w przeglądarce z kodem zajęć. Trzy eksperymenty: wszystkie dokumenty (16/24), bez archiwalnej wersji kontroli szwu (19/24), k=5 zamiast 3 (20/24 i wszystkie odmowy poprawne). Do wdrożenia wybraliśmy trzeci.',
+ Object.assign(t.notes,{4:'Prototyp działa w przeglądarce z kodem zajęć. Trzy eksperymenty: wszystkie dokumenty (17/26), bez archiwalnej wersji kontroli szwu (21/26), k=5 zamiast 3 (22/26 i wszystkie odmowy poprawne). Do wdrożenia wybraliśmy trzeci.',
   5:'Test końcowy: 6 z 8 poprawnych odpowiedzi i 2 z 2 poprawne odmowy. Błędy: dłuższe pytania (reklamacja i próbka archiwalna, dostawa świeżej i mrożonej ryby) dostały odpowiedź tylko na część. Wniosek: poprawić polecenie, dopisać takie pytania do zestawu.',
   6:'Koszt ok. 15–20 USD miesięcznie przy 80 pracownikach. Dokumenty zostają w zakładzie (hybrydowo). Co tydzień przegląd odpowiedzi bez źródła, raz na kwartał ocena na zestawie testowym; właściciel: dział jakości.'});
  return t}
@@ -49,13 +49,16 @@ function demoSeed(){const p=new URLSearchParams(location.search),dk=typeof pdTra
  const slots=Array.from({length:TEAM_COUNT},(_,i)=>i+1),has=k=>Object.hasOwn(S.teams,k),pristine=k=>{if(!has(k))return true;const t=S.teams[k];return!t.name.trim()&&!t.log.length&&!t.onboardedAt&&!t.goal.trim()},
   // save() stores only the open team: the demo teams seeded into other slots are written here, so a later ?demo=forecast
   // (or a reload) finds those slots taken instead of empty.
-  saveAll=()=>{save();try{const cur=readStore()||{};cur.teams={...(cur.teams||{})};for(const k of slots)if(!pristine(k))cur.teams[k]=S.teams[k];localStorage.setItem(STORE_KEY,JSON.stringify(cur))}catch(e){}},
+  // A full browser storage (quota) shows the page's save warning instead of failing silently.
+  saveAll=()=>{let ok=save();try{const cur=readStore()||{};cur.teams={...(cur.teams||{})};for(const k of slots)if(!pristine(k))cur.teams[k]=S.teams[k];localStorage.setItem(STORE_KEY,JSON.stringify(cur))}catch(e){ok=false}if(!ok){saveFailed=true;renderSaveWarn()}return ok},
   mine=slots.find(k=>has(k)&&S.teams[k].name===nm);
  // ?demo=1 (and file://): the complaints demo team (js/cm-deploy.js) goes into the next empty slot the same way; the page stays on the RAG one.
  // ?demo=forecast / ?demo=maint seed only the demo team of that track.
- const cmMine=dk?null:slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_CM),cmSlot=dk?null:cmMine||(!cmMine||force?slots.find(k=>pristine(k)&&k!==(mine||slots.find(pristine))):null);
+ const cmMine=dk?null:slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_CM),cmSlot=dk?null:cmMine||slots.find(k=>pristine(k)&&k!==(mine||slots.find(pristine)));
+ // No slot for the demo team: nothing changes, not even in memory.
+ const slot=mine||slots.find(pristine);if(!slot)return;
  if(typeof DEMO_TEAM_CM==='function'&&cmSlot&&(force||!cmMine)){const c=normTeam(DEMO_TEAM_CM());c.badges=earnedBadges(c);S.teams[cmSlot]=c}
- if(mine&&!force){saveAll();return}const slot=mine||slots.find(pristine);if(!slot)return;
+ if(mine&&!force){saveAll();return}
  const t=normTeam(dk?PD_DEMO_TEAM(dk):DEMO_TEAM());t.badges=earnedBadges(t);S.teams[slot]=t;S.team=slot;
  // The vision demo team (js/vision-pages.js) goes into the next empty slot, found by its own name on ?demo=1.
  if(!dk){const mv=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_VIS),sv=mv||slots.find(k=>k!==slot&&pristine(k));if(sv&&typeof DEMO_TEAM_VIS==='function'){const v=normTeam(DEMO_TEAM_VIS());v.badges=earnedBadges(v);S.teams[sv]=v}}

@@ -1,15 +1,10 @@
 // js/lab-forecast.js - Lab: forecast.
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
-// ─── Reference model ───
-// The earlier lab model, kept as a reference for the demos and tests: a least-squares line through the training months (trend)
-// × the average distance of each calendar month from that line (seasonality). Month i is calendar month (10+i)%12.
-// The 36 months split three ways: the model learns on months 0–23, the lab compares versions on the 6 control months 24–29,
+// ─── Data split ───
+// Month i is calendar month (10+i)%12. The 36 months split three ways: the model learns on months 0–23, the lab compares versions on the 6 control months 24–29,
 // and the last 6 months (30–35) stay hidden until the final test (js/deploy-predict.js), which trains the picked settings again
 // on all 30 known months and forecasts them once. FC_V: the months the lab may use.
 const FC_N=36,FC_H=6,FC_V=FC_N-FC_H;
-function fcFit(y,trend,season){const n=y.length,mean=y.reduce((a,b)=>a+b,0)/n;let sx=0,sy=0,sxy=0,sxx=0;for(let i=0;i<n;i++){sx+=i;sy+=y[i];sxy+=i*y[i];sxx+=i*i}
- const b=trend?(n*sxy-sx*sy)/(n*sxx-sx*sx):0,a=trend?(sy-b*sx)/n:mean,idx=Array(12).fill(0),cnt=Array(12).fill(0);for(let i=0;i<n;i++){idx[(10+i)%12]+=y[i]/(a+b*i);cnt[(10+i)%12]++}
- const id=idx.map((v,i)=>season&&cnt[i]?v/cnt[i]:1);return{a,b,mean,idx:id,cnt,at:i=>(a+b*i)*id[(10+i)%12]}}
 // ─── The team's model: settings ───
 // A small neural network (js/forecast-tf.js, ftfTrainer) learns next month's sales from the previous `win` months and the
 // calendar month. In the lab it learns on the first 24 months and shows the error on the 6 control months. Each setting has a cost:

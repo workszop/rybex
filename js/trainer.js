@@ -25,22 +25,24 @@ const trSlotRows=()=>Array.from({length:TEAM_COUNT},(_,i)=>{const n=i+1,t=Object
 const trFileRows=()=>(X.trFiles||[]).map(f=>{const s=teamSummary(f.team);return[{file:f.file},`${s.name||T('(bez nazwy)')} – ${f.file}`,s]});
 function trTable(id,first,rows,empty){const C=trCols();
  return`<div class="tscroll"><table id="${id}"><thead><tr><th scope="col">${first}</th>${C.map(c=>`<th scope="col">${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(([a,h,s])=>`<tr ${Object.entries(a).map(([k,v])=>`data-${k}="${esc(String(v))}"`).join(' ')}><td>${esc(h)}</td>${C.map(c=>`<td data-col="${c[0]}"${c[3]?` data-v="${s[c[0]]}"`:''}>${esc(c[2](s))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${rows.length?'':`<p class="hint" id="${id}Empty">${empty}</p>`}`}
-// A cell that a spreadsheet would read as a formula (= + - @ tab CR first) gets a leading apostrophe and quotes.
-function trCSV(){const C=trCols(true),q=v=>{const f=/^[=+\-@\t\r]/.test(v);if(f)v="'"+v;return f||/[;"\n\r]/.test(v)?`"${v.replace(/"/g,'""')}"`:v},line=a=>a.map(x=>q(String(x))).join(';'),
+// A cell that a spreadsheet would read as a formula (= + - @ first, also after spaces; tab or CR first) gets a leading apostrophe and quotes.
+function trCSV(){const C=trCols(true),q=v=>{const f=/^[\t\r]|^\s*[=+\-@]/.test(v);if(f)v="'"+v;return f||/[;"\n\r]/.test(v)?`"${v.replace(/"/g,'""')}"`:v},line=a=>a.map(x=>q(String(x))).join(';'),
   part=(title,first,rows)=>[line([title]),line([first,...C.map(c=>c[1])]),...rows.map(([,h,s])=>line([h,...C.map(c=>c[2](s))]))];
  return'﻿'+[...part(T('Lokalne sloty'),T('Zespół'),trSlotRows()),'',...part(T('Wczytane pliki'),T('Zespół – plik'),trFileRows())].join('\r\n')+'\r\n'}
 // X.trRes keeps what happened (counts, skipped names and reasons); trMsg() words it in the current language.
 const TR_MAX=5*1024*1024;
 function trMsg(){const r=X.trRes;if(!r)return'';if(r.cleared)return T('Lista wyczyszczona.');
  const why={json:T('nieprawidłowy JSON'),app:T('to nie plik zespołu z tej aplikacji'),read:T('nie udało się odczytać pliku'),big:T('plik większy niż 5 MB')};
- return`${T(`Wczytano plików: ${r.n}.`,`Files loaded: ${r.n}.`)}${r.bad.length?' '+T('Pominięto')+': '+r.bad.map(([n,w])=>`${n} (${why[w]})`).join(', ')+'.':''}`}
-async function trImport(files){const bad=[];let n=0;X.trFiles=X.trFiles||[];
+ return`${T(`Wczytano plików: ${r.n}.`,`Files loaded: ${r.n}.`)}${(r.rep||[]).length?' '+T('Zastąpiono wcześniej wczytane pliki o tej samej nazwie','Replaced earlier files with the same name')+': '+r.rep.join(', ')+'.':''}${r.bad.length?' '+T('Pominięto')+': '+r.bad.map(([n,w])=>`${n} (${why[w]})`).join(', ')+'.':''}`}
+// A file with the name of one already loaded replaces it (a team's updated file); the status line names every replaced file,
+// so two teams' files with the same name are never swapped silently.
+async function trImport(files){const bad=[],rep=[];let n=0;X.trFiles=X.trFiles||[];
  for(const f of files){let txt,o;if(f.size>TR_MAX){bad.push([f.name,'big']);continue}
   try{txt=await f.text()}catch(e){bad.push([f.name,'read']);continue}
   try{o=JSON.parse(txt)}catch(e){bad.push([f.name,'json']);continue}
   if(!isObj(o)||o.app!==APP_ID||!isObj(o.data)){bad.push([f.name,'app']);continue}
-  const row={file:f.name,team:normTeam(o.data)},i=X.trFiles.findIndex(x=>x.file===f.name);if(i>=0)X.trFiles[i]=row;else X.trFiles.push(row);n++}
- X.trRes={n,bad};trPaintFiles()}
+  const row={file:f.name,team:normTeam(o.data)},i=X.trFiles.findIndex(x=>x.file===f.name);if(i>=0){X.trFiles[i]=row;rep.push(f.name)}else X.trFiles.push(row);n++}
+ X.trRes={n,bad,rep};trPaintFiles()}
 // Updates the file table, the clear button and the status line in place: the file input keeps focus and the
 // live region announces the new text.
 function trPaintFiles(){if(S.view!=='trainer'||!$('#trFilesBox'))return;$('#trFilesBox').innerHTML=trTable('trFiles',T('Zespół – plik'),trFileRows(),T('Brak wczytanych plików.'));

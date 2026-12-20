@@ -13,6 +13,10 @@ const tfScript=src=>new Promise((res,rej)=>{if(document.querySelector(`script[da
 function tfPublish(){const d=document.documentElement.dataset;d.tf=TFC.state;if(TFC.gpu)d.tfGpu=TFC.gpu}
 // Switches the active backend ('cpu' or TFC.gpu); tensors made on the other one move over when used.
 async function tfUse(name){if(tf.getBackend()!==name)await tf.setBackend(name)}
+// Runs fn on the GPU backend and switches back to the CPU after it. The GPU sections (MobileNet load, embedding, the
+// occlusion map) run one after another, so one section never switches the backend under another that is still running.
+let tfGpuQ=Promise.resolve();
+function tfOnGpu(fn){const run=tfGpuQ.then(async()=>{await tfUse(TFC.gpu);try{return await fn()}finally{await tfUse('cpu')}});tfGpuQ=run.catch(()=>{});return run}
 // ─── Loading ───
 function tfReady(){if(TFC.p)return TFC.p;TFC.state='loading';tfPublish();
  return TFC.p=(async()=>{await tfScript('vendor/tfjs/tf.min.js');TFC.gpu=(await tf.setBackend('webgl').catch(()=>false))?'webgl':'cpu';

@@ -221,7 +221,7 @@
       c.fillStyle = '#1c1917'; c.font = '700 26px Raleway, system-ui'; c.fillText(tx('Pytania o procedury', 'Questions about'), 24, 112); c.fillText(tx('na zmianie', 'the procedures'), 24, 144);
       c.font = '600 18px Raleway, system-ui'; c.fillStyle = '#5b5a56'; c.fillText(tx('Od: kierownik jakości', 'From: quality manager'), 24, 182);
       c.fillStyle = '#8b8a86'; for (let i = 0; i < 9; i++) c.fillRect(24, 214 + i * 26, 250 + ((i * 41) % 70), 8);
-      c.fillStyle = '#c0221c'; c.font = '700 20px Raleway, system-ui'; c.fillText(tx('PROCES-01 … 06', 'PROCES-01 … 06'), 24, h - 40);
+      c.fillStyle = '#c0221c'; c.font = '700 20px Raleway, system-ui'; c.fillText(tx('PROCES-01 … 08', 'PROCES-01 … 08'), 24, h - 40);
     };
     const memo = kit.plane(mgr, [0.25, 0.34], [-0.35, 0.92, 0.33], [-0.32, -0.35, 0], kit.mat(0xffffff, { map: tex.screen(drawMemo, { w: 360, h: 490 }), rough: 0.6 }));
     memo.castShadow = false;

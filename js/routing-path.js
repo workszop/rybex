@@ -76,7 +76,7 @@ const realWork=t=>t.log.length>0||Object.values(t.checks).some(Boolean);
 const pastOnboarding=t=>!!t.onboardedAt||hasWork(t);
 const newsDue=t=>pastOnboarding(t)&&!t.site.newsRead&&!realWork(t);
 function pathState(t){const k=t.track,ne=k?expOf(t,k):0,tl=k?testLabOf(t,k):null,
- w=wizTrack(k),done={join:pastOnboarding(t)&&(t.site.newsRead||realWork(t)),cycle:demoDone(t,'life'),task:!!(k&&goalOk(t)),data:w?!!t.dataOk:!!t.seen.data,demos:reqDemos(k).every(x=>demoDone(t,x))&&(!w||riskCount(t)>=4),
+ w=wizTrack(k),done={join:pastOnboarding(t)&&(t.site.newsRead||realWork(t)),cycle:demoDone(t,'life'),task:!!(k&&goalOk(t)),data:w?dataOkOf(t):!!t.seen.data,demos:reqDemos(k).every(x=>demoDone(t,x))&&(!w||riskCount(t)>=4),
   build:!!k&&(ne>=1||!!(tl&&(tl.revealed||tl.testViews>0))),iterate:ne>=MIN_EXPERIMENTS&&(w?wizPickOk(t):!tl||finalSaved(t,k)),risk:riskDone(t),deploy:w&&wizDeployDone(t),report:!!t.seen.report&&(!w||wizFinalDone(t))};
  const all=PATH_STEPS(t),steps=all.map(s=>({id:s.id,done:!!done[s.id]})),isDone=s=>steps.find(x=>x.id===s.id).done,
   nx=all.find(s=>!done[s.id]),here=all.filter(onStep),last=[...all].reverse().find(isDone);
@@ -149,23 +149,23 @@ function renderPathBar(ps){{const fn=$('.f-name');if(fn)fn.hidden=!S.example&&S.
  if(fid&&!pathNav&&(!document.activeElement||document.activeElement===document.body)){const f=document.getElementById(fid);if(f)f.focus({preventScroll:true})}}
 
 // ─── Worked example (spec 4.13): one finished, deliberately incomplete knowledge-assistant project, read-only ───
-// The log entries copy the shapes the knowledge-assistant lab saves (ragCfg, ragResOut) on the practice set (24 questions, 4 out of scope):
+// The log entries copy the shapes the knowledge-assistant lab saves (ragCfg, ragResOut) on the practice set (30 questions, 4 out of scope):
 // the default base with the archived procedure in it, the same base without the archived version, then 5 fragments per answer.
 // Gaps on purpose: final test not revealed, 2 of 4 go-live decisions, 3 of 5 risks, about half the checklist, notes for sections 1-3 only, the RAG quiz not done.
 function EXAMPLE_TEAM_RAG(){const lab=defaultLab(),all=DOCS.map(d=>d.id).filter(id=>!/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)),cur=all.filter(id=>id!=='ARCH-01'),qa=k=>{const q=QUIZZES('rag')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
-  sum=cost=>({model:AI_MODELS.deepseek.id,calls:24,inTok:26400,outTok:3300,cost,paid:cost,ms:1400,cached:0}),
+  sum=cost=>({model:AI_MODELS.deepseek.id,calls:30,inTok:33000,outTok:3300,cost,paid:cost,ms:1400,cached:0}),
   ex=(id,ts,docs,k,ok,hit,ref,prec,cost,note)=>({id,ts,track:'rag',cfg:{mode:'llm',docs,size:40,overlap:0,k,min:.3,ins:null,lang:'pl',model:AI_MODELS.deepseek.id,emb:AI_EMBED.id,judge:false},
-   res:{hit,ok,ref,n:24,nOos:4,prec,test:false,ai:sum(cost),primary:{m:T('poprawne odpowiedzi modelu'),v:ok/24,hi:true,test:false}},note,testViews:0});
+   res:{hit,ok,ref,n:26,nOos:4,prec,test:false,ai:sum(cost),primary:{m:T('poprawne odpowiedzi modelu'),v:ok/26,hi:true,test:false}},note,testViews:0});
  lab.rag.docs=cur;lab.rag.read=DOCS.map(d=>d.id);lab.rag.k=5;
  return{name:T('Przykład: asystent procedur'),track:'rag',goal:T('Asystent odpowiada poprawnie na 8 z 10 pytań pracowników, zawsze podaje źródło i odmawia przy pytaniach spoza procedur.'),
   checks:Object.fromEntries(['1.0','1.1','1.2','2.0','2.1','2.3','3.0','3.2','3.5','4.0','4.2','5.0'].map(k=>[k,true])),
   notes:{1:T('Problem: pracownicy linii 2 szukają w procedurach, co robić z wstrzymaną partią i jak często kontrolować szew. Sukces: 8 z 10 poprawnych odpowiedzi ze źródłem.'),
-   2:T('Dane: 12 dokumentów firmy (procedury PROCES-01…08, instrukcja, FAQ, komunikat o zmianie i archiwalna wersja kontroli szwu). Pytania podzielone na zestaw ćwiczeniowy i ukryty test końcowy.'),
+   2:T('Dane: 20 plików z folderu firmy, z nich 11 obowiązujących dokumentów (procedury PROCES-01…08, instrukcja, FAQ, komunikat o zmianie); pierwsza baza miała też archiwalną wersję kontroli szwu. Pytania podzielone na zestaw ćwiczeniowy i ukryty test końcowy.'),
    3:T('Metoda: RAG – wektory fragmentów (gotowy model embeddingów) i model językowy, który pisze odpowiedź z numerem dokumentu. Infrastruktura hybrydowa: dokumenty zostają w zakładzie.')},
   arch:{sel:Object.fromEntries(PRESET.rag.map(k=>[k,true])),infra:'hybrid',decisions:{runWhere:'hybrid',reviewEvery:'quarterly'}},
-  log:[ex('ex1','2026-11-05T10:12:00.000Z',all,3,16,19,3,.71,.0039,T('Baza ze wszystkimi dokumentami: 16 z 24 poprawnych. Kilka odpowiedzi o szwie cytuje wersję archiwalną.')),
-   ex('ex2','2026-11-05T10:20:00.000Z',cur,3,19,21,3,.8,.0038,T('Bez archiwalnej wersji kontroli szwu: 19 z 24. Pytania o szew mają teraz aktualne liczby.')),
-   ex('ex3','2026-11-05T10:31:00.000Z',cur,5,20,22,4,.74,.0052,T('5 fragmentów zamiast 3: 20 z 24 i wszystkie pytania spoza zakresu odrzucone, ale odpowiedzi kosztują więcej.'))],
+  log:[ex('ex1','2026-11-05T10:12:00.000Z',all,3,17,20,3,.71,.0039,T('Baza ze wszystkimi dokumentami: 17 z 26 poprawnych. Kilka odpowiedzi o szwie cytuje wersję archiwalną.')),
+   ex('ex2','2026-11-05T10:20:00.000Z',cur,3,21,23,3,.8,.0038,T('Bez archiwalnej wersji kontroli szwu: 21 z 26. Pytania o szew mają teraz aktualne liczby.')),
+   ex('ex3','2026-11-05T10:31:00.000Z',cur,5,22,24,4,.74,.0052,T('5 fragmentów zamiast 3: 22 z 26 i wszystkie pytania spoza zakresu odrzucone, ale odpowiedzi kosztują więcej.'))],
   lab,dataFolders:DATA_FOLDERS.filter(g=>g.kind==='useful').map(g=>g.id),dataOk:true,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr'),tok:qa('tok')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
 // The forecast example of the earlier app (Szprot w oleju: trend and seasonality at 6 hidden months, trend alone, then 9 hidden
 // months), shown to teams on the tracks not yet reworked; same gaps on purpose.
@@ -176,7 +176,7 @@ function EXAMPLE_TEAM_FC(){const lab=defaultLab(),qa=k=>{const q=QUIZZES('foreca
   checks:Object.fromEntries(['1.0','1.1','1.2','2.0','2.1','2.3','3.0','3.2','3.5','4.0','4.2','5.0'].map(k=>[k,true])),
   notes:{1:T('Problem: planowanie produkcji Szprotu w sezonie, dla działu planowania. Sukces: błąd prognozy poniżej 5% na 6 miesięcy.'),
    2:T('Dane: sales_history.csv, 36 miesięcy sprzedaży. Ostatnie miesiące to test (podział chronologiczny). Brak danych o promocjach i cenach.'),
-   3:T('Model: trend i sezonowość, bo sprzedaż ma wyraźny sezon. Infrastruktura hybrydowa: dane sprzedaży z ERP zostają w zakładzie.')},
+   3:T('Model: mała sieć neuronowa (TF.js) z okna miesięcy i miesiąca roku, bo sprzedaż ma wyraźny sezon. Infrastruktura hybrydowa: dane sprzedaży z ERP zostają w zakładzie.','Model: a small neural network (TF.js) on a window of months and the month of the year, because sales have a clear season. Hybrid infrastructure: the ERP sales data stays at the plant.')},
   arch:{sel:Object.fromEntries(PRESET.forecast.map(k=>[k,true])),infra:'hybrid',decisions:{runWhere:'hybrid',reviewEvery:'quarterly'}},
   log:[ex('ex1','2026-11-05T10:12:00.000Z',6,1,0.04232415277446049,6.444299833761529,1.0375973303670745,T('Model z trendem i sezonowością myli się średnio o 4,2% na 6 ukrytych miesiącach.')),
    ex('ex2','2026-11-05T10:20:00.000Z',6,0,0.07899797965914232,11.590767519466075,1.0375973303670745,T('Bez sezonowości błąd rośnie do 7,9%: model nie wie, że niektóre miesiące są mocniejsze.')),

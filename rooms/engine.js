@@ -165,8 +165,9 @@
   const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const css = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c;
   const shade = (c, k) => { const n = parseInt(css(c).slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
-  const texCache = new Map(), screenCache = new WeakMap();
-  const cachedTex = (key, w, h, draw) => { let t = texCache.get(key); if (!t) { t = fontScoped(null, () => kit.canvasTexture(w, h, draw, { repeat: [1, 1] })); texCache.set(key, t); } return t; };
+  // sharedTex: the cached textures, used by every room of the page; a room's dispose leaves them for the next room.
+  const texCache = new Map(), screenCache = new WeakMap(), sharedTex = new WeakSet();
+  const cachedTex = (key, w, h, draw) => { let t = texCache.get(key); if (!t) { t = fontScoped(null, () => kit.canvasTexture(w, h, draw, { repeat: [1, 1] })); texCache.set(key, t); sharedTex.add(t); } return t; };
   // Per-pixel grain on our own canvas (never on a canvas holding an image, so file:// stays untainted).
   function grain(g, w, h, amt, r) {
     const img = g.getImageData(0, 0, w, h), d = img.data;
@@ -300,7 +301,7 @@
       const T = window.THREE, c = document.createElement('canvas'); c.width = w; c.height = h;
       t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
       t.redraw = () => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); drawFn(g, w, h, t); t.needsUpdate = true; };
-      t.redraw(); screenCache.set(drawFn, t); whenFont(t.redraw);
+      t.redraw(); screenCache.set(drawFn, t); sharedTex.add(t); whenFont(t.redraw);
       return t;
     },
     // A generic hall for reflections: bright ceiling strips, walls with a light band, darker floor (cube texture).
@@ -312,7 +313,7 @@
       const ceil = mk((g, s) => { g.fillStyle = '#b8babb'; g.fillRect(0, 0, s, s); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) g.fillRect(12 + i * 30, 10, 8, s - 20); });
       const floor = mk((g, s) => { g.fillStyle = '#4a4946'; g.fillRect(0, 0, s, s); });
       t = new T.CubeTexture([wall, wall, ceil, floor, wall, wall]); t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true;
-      texCache.set('env', t);
+      texCache.set('env', t); sharedTex.add(t);
       return t;
     },
     // A safety sign (ISO 7010 look): kind 'warning' (yellow triangle), 'mandatory' (blue disc), 'fire' (red
@@ -1043,6 +1044,8 @@
       if (!STATIONS.includes(s)) return;
       if (!allowed(s)) { refuse(s); return; }
       if (s !== station) setFull(false);
+      // Flat wizard: the panel is in the page flow, so a move to another station starts at its top (as a sub-step does).
+      const moved = flat && station !== 'none' && s !== station;
       station = s; rootEl.dataset.roomStation = s; seen.add(s); progress(); body.scrollTop = 0;
       for (const k of STATIONS) { slots[k].hidden = k !== s; btns[k].setAttribute('aria-pressed', String(k === s)); }
       titleEl.textContent = titleOf(s);
@@ -1052,6 +1055,7 @@
       const a = document.activeElement;
       if (!a || !(head.contains(a) || slots[s].contains(a))) titleEl.focus({ preventScroll: true });
       if (fullAt.includes(s) && innerWidth > 900) setFull(true);
+      if (moved && rootEl.getBoundingClientRect().top < 0) rootEl.scrollIntoView({ block: 'start' });
       if (onOpen) onOpen(s);
       if (gateNow) progress();
     }
@@ -1103,7 +1107,9 @@
       if (e.key !== 'Escape' || station === 'none' || e.defaultPrevented || flat) return;
       const a = document.activeElement;
       if (a && a !== document.body && !rootEl.contains(a)) return;
-      e.preventDefault(); if (panel.classList.contains('is-full')) setFull(false); else close();
+      // Wizard in 3D has no full-screen toggle (fullBtn hidden): leaving full screen would strand the task in the narrow side
+      // panel with no way back, so Esc goes back to the room, as "Wróć do pokoju" does.
+      e.preventDefault(); if (panel.classList.contains('is-full') && !fullBtn.hidden) setFull(false); else { close(); if (fullBtn.hidden && g3 && g3.glideHome) g3.glideHome(); }
     });
 
     // ---- 3D ----
@@ -1412,7 +1418,7 @@
           if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
           for (const m of [].concat(o.material || [])) {
             if (seen.has(m)) continue; seen.add(m);
-            for (const v of Object.values(m)) if (v && v.isTexture && !seen.has(v)) { seen.add(v); v.dispose(); }
+            for (const v of Object.values(m)) if (v && v.isTexture && !seen.has(v) && !sharedTex.has(v)) { seen.add(v); v.dispose(); }
             m.dispose();
           }
         });

@@ -62,7 +62,7 @@ function ragExpCur(){const n=ragLabRuns(team()).length;if(X.ragExpTeam!==S.team)
 // compared with that one (X.ragExpBase) instead of the last saved.
 function ragExpFrom(id){const t=team(),l=ragLabRuns(t).find(x=>x.id===id),L=t.lab.rag;if(!l)return;
  if(L.revealed){toast(T('Test końcowy wdrożonej wersji jest już zrobiony – ustawień nie można zmienić.','The final test of the deployed version is done – the settings can no longer change.'));return}
- ragApplyPick(L,l.cfg);save();X.ragExp=ragLabRuns(t).length;X.ragExpBase=id;if(typeof X.labRedraw==='function')X.labRedraw();ragExpRender();if(X.room)X.room.handle.refresh();
+ const drop=ragApplyPick(L,l.cfg);save();if(drop.length)toast(RAG_PICK_DROP(drop));X.ragExp=ragLabRuns(t).length;X.ragExpBase=id;if(typeof X.labRedraw==='function')X.labRedraw();ragExpRender();if(X.room)X.room.handle.refresh();
  announce(T('Ustawienia eksperymentu wróciły do laboratorium. Zmieńcie jedną rzecz i uruchomcie model.','The experiment’s settings are back in the lab. Change one thing and run the model.'));
  const r=$('#ragExpDiff');if(r)r.scrollIntoView({block:'center',behavior:'smooth'})}
 function ragExpRender(){const v=$('#ragExpView');if(!v)return;const t=team(),runs=ragLabRuns(t),n=runs.length,M=MIN_EXPERIMENTS,i=ragExpCur(),rec=i<n?runs[i]:null,base=X.ragExpBase&&runs.find(x=>x.id===X.ragExpBase),prev=base||(i>0?runs[i-1]:null);
@@ -108,7 +108,7 @@ function ragExpSettingsRender(){const d=$('#ragExpDiff');if(!d)return;const t=te
   :n===1?`<div class="callout edu-block tone-green"><p style="margin:0"><b>${T('Zmieniacie jedną rzecz – dobrze.','You change one thing – good.')}</b> ${T('Względem eksperymentu','Compared with experiment')} ${pn}:</p>${list}</div>`
   :`<div class="callout edu-block tone-red"><p style="margin:0"><b>${T(`Zmieniliście ${n} rzeczy naraz.`,`You changed ${n} things at once.`)}</b> ${T('Nie będzie wiadomo, która z nich zmieniła wynik. Zostawcie jedną, resztę cofnijcie:','You will not know which one changed the result. Keep one and undo the rest:')}</p>${list}</div>`;
  // 2. Base settings: a summary, where to change them, and whether the base matches them.
- const b=$('#ragExpBase');if(b){b.innerHTML=`<p style="margin:0">${T(`Dokumentów w bazie: <b>${cur.docs.length}</b> · fragment do <b>${L.size}</b> słów · zakładka <b>${L.overlap}</b> słów`,`Documents in the base: <b>${cur.docs.length}</b> · fragments up to <b>${L.size}</b> words · overlap <b>${L.overlap}</b> sent.`)}</p><p class="row" style="margin:8px 0 0;gap:8px"><button type="button" class="btn-ghost btn-sm" data-exp-to="data">${ic('folder-open')}${T('Zmieńcie dokumenty (stacja 2)','Change the documents (station 2)')}</button><button type="button" class="btn-ghost btn-sm" data-exp-to="method">${ic('scissors')}${T('Zmieńcie fragmenty (stacja 3)','Change the fragments (station 3)')}</button></p><p class="hint" style="margin:6px 0 0">${ready?T('Baza jest zbudowana na tych ustawieniach.','The base is built on these settings.'):T('Po zmianie dokumentów albo fragmentów bazę trzeba zbudować ponownie (stacja 3).','After changing the documents or the fragments the base must be built again (station 3).')}</p>`;
+ const b=$('#ragExpBase');if(b){b.innerHTML=`<p style="margin:0">${T(`Dokumentów w bazie: <b>${cur.docs.length}</b> · fragment do <b>${L.size}</b> słów · zakładka <b>${L.overlap}</b> słów`,`Documents in the base: <b>${cur.docs.length}</b> · fragments up to <b>${L.size}</b> words · overlap <b>${L.overlap}</b> words`)}</p><p class="row" style="margin:8px 0 0;gap:8px"><button type="button" class="btn-ghost btn-sm" data-exp-to="data">${ic('folder-open')}${T('Zmieńcie dokumenty (stacja 2)','Change the documents (station 2)')}</button><button type="button" class="btn-ghost btn-sm" data-exp-to="method">${ic('scissors')}${T('Zmieńcie fragmenty (stacja 3)','Change the fragments (station 3)')}</button></p><p class="hint" style="margin:6px 0 0">${ready?T('Baza jest zbudowana na tych ustawieniach.','The base is built on these settings.'):T('Po zmianie dokumentów albo fragmentów bazę trzeba zbudować ponownie (stacja 3).','After changing the documents or the fragments the base must be built again (station 3).')}</p>`;
   $$('[data-exp-to]',b).forEach(x=>x.onclick=()=>go(x.dataset.expTo));icons(b)}
  // 3. The steps, each ticked from the real state, the first open one marked.
  const m=L.mrun,ran=!!(m&&m.set==='dev'&&typeof ragSig==='function'&&m.sig===ragSig(L,'dev')),note=(($('#expNote')||{}).value||'').trim(),needNote=typeof noteRequired==='function'&&noteRequired('rag');
@@ -126,7 +126,9 @@ function ragExpSettingsRender(){const d=$('#ragExpDiff');if(!d)return;const t=te
 // Lab step 5: the saved experiments side by side; the team picks the one that goes live. Picking copies its settings back
 // to the lab (documents, fragments, k, threshold, instruction), so the go-live view builds exactly that assistant.
 // The picked experiment's settings back into the lab (the go-live also uses it to undo changes made after the pick).
-function ragApplyPick(L,c){if(!isObj(c))return;if(Array.isArray(c.docs))L.docs=c.docs.slice();['size','overlap','k','min'].forEach(x=>{if(typeof c[x]==='number')L[x]=c[x]});L.ins=c.ins||null}
+// Only files from folders the team still has marked in Dane come back; the ones left out are returned so the caller can say so.
+function ragApplyPick(L,c){if(!isObj(c))return[];let drop=[];if(Array.isArray(c.docs)){const any=(team().dataFolders||[]).length>0;drop=any?c.docs.filter(id=>!ragDocVisible(id)):[];L.docs=c.docs.filter(id=>!drop.includes(id))}['size','overlap','k','min'].forEach(x=>{if(typeof c[x]==='number')L[x]=c[x]});L.ins=c.ins||null;return drop}
+const RAG_PICK_DROP=drop=>T(`Pliki z folderów, których nie zaznaczyliście w części Dane, nie wróciły do bazy: ${drop.join(', ')}. Zaznaczcie te foldery w Danych albo wybierzcie inną wersję.`,`Files from folders you did not mark in Data did not come back to the base: ${drop.join(', ')}. Mark those folders in Data or pick another version.`);
 function ragPickRender(){const v=$('#ragPickView');if(!v)return;const t=team(),L=t.lab.rag,runs=ragLabRuns(t),M=MIN_EXPERIMENTS,pk=ragPickedRun(t),best=runs.reduce((b,l)=>!b||(l.res.ok/(l.res.n||1))>(b.res.ok/(b.res.n||1))?l:b,null);
  if(runs.length<M){v.innerHTML=`<div class="callout tone-yellow edu-block"><p style="margin:0">${T(`Najpierw zapiszcie ${M} eksperymenty w kroku 4 (macie ${runs.length}).`,`First save ${M} experiments in step 4 (you have ${runs.length}).`)}</p></div>`;return}
  const rate=l=>l.res&&l.res.n?l.res.ok/l.res.n:0;
@@ -140,11 +142,11 @@ function ragPickRender(){const v=$('#ragPickView');if(!v)return;const t=team(),L
   // locks the choice (the reveal stays counted in testViews); only a final test already run at the go-live does.
   const D=team().deploy;if(D&&(D.done||(D.rows||[]).length)){toast(T('Test końcowy wdrożonej wersji jest już zrobiony – wersji nie można zmienić.','The final test of the deployed version is done – the version can no longer change.'));return}
   if(L2.revealed)L2.revealed=false;
-  L2.pick=l.id;ragApplyPick(L2,c);save();
+  L2.pick=l.id;const drop=ragApplyPick(L2,c);save();if(drop.length)toast(RAG_PICK_DROP(drop));
   announce(T('Wybrano wersję do wdrożenia.','Version to deploy picked.'));ragPickRender();icons(v);if(X.room)X.room.handle.refresh();renderProg();if(typeof renderPathBar==='function')renderPathBar()});
  icons(v)}
 // The station panels: a short brief with the class code, then the lab's blocks, each on its station; extras stay folded.
-function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild},fold=(sum,...els)=>{const d=document.createElement('details');d.className='mt';d.innerHTML=`<summary>${sum}</summary>`;els.filter(Boolean).forEach(e=>d.append(e));return d};
+function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
  const intro=div(card(M.ic,T('Wasze zadanie','Your task'),`<p style="margin-top:0"><b>${M.inp} → ${M.proc} → ${M.out}</b></p><p style="margin-bottom:0">${M.how}</p>`,{tone:'blue'}));
  const q=div(`<div class="mt">${trackQuote('data')}</div>`),ex=$('#labExp');
  const log=ex&&ex.querySelector('#labLog')?ex:null;
@@ -169,10 +171,11 @@ const roomCan=()=>!X.roomFail&&(window.Rooms?Rooms.supported():glOk()),roomWant=
 const roomBar=()=>ROOMS_OFF?'':S.rooms===false?(roomCan()?`<p class="mt" style="margin-bottom:0"><button type="button" class="btn-ghost btn-sm" id="roomOn">${ic('box')}${T('Wejdźcie do pokoju 3D')}</button></p>`:''):roomCan()?'':`<p class="hint mt" id="roomNote" style="margin-bottom:0">${T('Ta przeglądarka nie pokaże pokoju 3D (brak WebGL2), dlatego zadanie jest w zwykłym widoku strony.')}</p>`;
 const ROOM_TITLES=()=>({brief:{pl:'Zadanie',en:'Brief'},data:{pl:'Dane',en:'Data'},method:{pl:'Budowa',en:'Build'},experiment:{pl:'Eksperyment',en:'Experiment'},results:{pl:'Wyniki',en:'Results'}});
 // What the room shows of the real data: can photos (data: URLs only, safe on file://), document codes, categories,
-// products and one product's monthly sales, and a vibration window around the first sensor event.
+// products and one product's monthly sales (only the months the lab shows: the last 6 stay for the final test), and a vibration window around the first sensor event.
 function roomData(k){const i=langIx();if(k==='vision'){visInit();return{vision:{photos:VIS.train.filter(x=>!x.trap).slice(0,6).map(x=>x.url).filter(u=>/^data:/.test(u)),brand:'Rybex'}}}
- if(k==='rag')return{rag:{docs:DOCS.map(d=>d.id)}};if(k==='complaints')return{complaints:{categories:CK.map(c=>CAT[c][i])}};
- if(k==='forecast')return{forecast:{products:PRODUCTS.map(p=>p[i]),monthly:DATA.sales.filter(r=>r.product===PRODUCTS[0][0]).map(r=>r.units_k)}};
+ // The binder cabinet is labelled "current issues": only the procedures in force stand in it (never ARCH-/OLD-/PROJ- files).
+ if(k==='rag')return{rag:{docs:DOCS.map(d=>d.id).filter(id=>/^PROCES-/.test(id)).sort()}};if(k==='complaints')return{complaints:{categories:CK.map(c=>CAT[c][i])}};
+ if(k==='forecast')return{forecast:{products:PRODUCTS.map(p=>p[i]),monthly:DATA.sales.filter(r=>r.product===PRODUCTS[0][0]).map(r=>r.units_k).slice(0,FC_V)}};
  const R=DATA.sensors,a=Math.max(0,R.findIndex(r=>r.anomaly)-90);return{maint:{series:R.slice(a,a+120).map(r=>r.vibration_mm_s)}}}
 // An element inside a closed station (jump and path links, gate focus): open that station first.
 function roomShow(el){const sl=el&&X.room&&el.closest&&el.closest('#roomHost .room-slot');if(sl)X.room.handle.open(sl.dataset.station);return el}
@@ -238,7 +241,7 @@ const legacyRun=l=>{const c=isObj(l)&&isObj(l.cfg)?l.cfg:{};return l.track==='vi
 // One line on an experiment's settings (the result is never part of it).
 function cfgText(l){const c=l.cfg||{};try{switch(l.track){
   case'vision':return c.mode==='train'?visCfgTxt(c):OLD_RUN();
-  case'rag':{if(legacyRun(l))return OLD_RUN();const ds=Array.isArray(c.docs)?c.docs:[];return T(`dokumenty: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (z wersją archiwalną)':''}, fragment do ${c.size} słów, zakładka ${c.overlap} słów, k=${c.k}, próg ${num(c.min,2)}, polecenie ${c.ins?'zmienione':'domyślne'}`,`documents: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (with the archived version)':''}, fragment up to ${c.size} words, overlap ${c.overlap} sent., k=${c.k}, threshold ${num(c.min,2)}, ${c.ins?'changed':'default'} instruction`)+(c.lang?', '+String(c.lang).toUpperCase():'')}
+  case'rag':{if(legacyRun(l))return OLD_RUN();const ds=Array.isArray(c.docs)?c.docs:[];return T(`dokumenty: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (z wersją archiwalną)':''}, fragment do ${c.size} słów, zakładka ${c.overlap} słów, k=${c.k}, próg ${num(c.min,2)}, polecenie ${c.ins?'zmienione':'domyślne'}`,`documents: ${ds.length}${ds.some(x=>/^ARCH-/.test(x))?' (with the archived version)':''}, fragment up to ${c.size} words, overlap ${c.overlap} words, k=${c.k}, threshold ${num(c.min,2)}, ${c.ins?'changed':'default'} instruction`)+(c.lang?', '+String(c.lang).toUpperCase():'')}
   case'complaints':return c.mode!=='llm'?OLD_RUN():'k'in c?T(`przykłady w poleceniu: ${c.k} (pula ${(c.pool||[]).length}), polecenie ${c.ins?'zmienione':'domyślne'}, ${aiModelName(c.model)}`,`examples in the instruction: ${c.k} (pool ${(c.pool||[]).length}), ${c.ins?'changed':'default'} instruction, ${aiModelName(c.model)}`):`prompt ${c.ver}, ${cnt(c.shots,'example')}`;
   case'forecast':{if('win'in c&&typeof fcCfgTxt==='function')return fcCfgTxt(c);const p=PRODUCTS[c.p]?PRODUCTS[c.p][langIx()]:c.p;return legacyRun(l)?`${OLD_RUN()}: ${p}, h=${c.h}`:`${p}, ${T(`ukryte miesiące: ${c.h}`,`hidden months: ${c.h}`)}, ${T('model uczy się')}: ${[c.trend?T('trend'):'',c.season?T('sezonowość'):''].filter(Boolean).join(' + ')||T('tylko średni poziom')}`}
   case'maint':return mtCfgTxt(c)}}catch(e){}

@@ -178,21 +178,21 @@
     // tray labels
     const trayLab = kit.canvasTexture(512, 64, (c, w, h) => { c.fillStyle = '#fff'; const labs = [tx('NOWE', 'NEW'), tx('W TOKU', 'IN PROGRESS')]; labs.forEach((t, i) => { c.fillStyle = '#fff'; c.fillRect(i * 256 + 40, 10, 176, 44); c.fillStyle = '#1c1917'; c.font = '700 24px Raleway, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, i * 256 + 128, 33); }); });
     kit.plane(inbox, [0.82, 0.05], [-0.15, 0.885, 0.2], [0, 0, 0], new T.MeshBasicMaterial({ map: trayLab, transparent: true })).castShadow = false;
-    // pigeonhole rack on the wall above: 4 x 3 cells with envelopes
-    const PH = [1.42, 0.74], cellW = PH[0] / 4, cellH = PH[1] / 3, PY = 1.32;
+    // pigeonhole rack on the wall above: one column per category (5) x 3 cells with envelopes
+    const NC = 5, PH = [1.42, 0.74], cellW = PH[0] / NC, cellH = PH[1] / 3, PY = 1.32;
     const ph = kit.batch(inbox, M.oak, { uv: 1 });
     ph.box([PH[0], PH[1], 0.02], [0, PY + PH[1] / 2, -0.2]);
-    for (let i = 0; i <= 4; i++) ph.box([0.018, PH[1], 0.3], [-PH[0] / 2 + i * cellW, PY + PH[1] / 2, -0.06]);
+    for (let i = 0; i <= NC; i++) ph.box([0.018, PH[1], 0.3], [-PH[0] / 2 + i * cellW, PY + PH[1] / 2, -0.06]);
     for (let j = 0; j <= 3; j++) ph.box([PH[0] + 0.018, 0.018, 0.3], [0, PY + j * cellH, -0.06]);
     ph.done();
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < NC; i++) for (let j = 0; j < 3; j++) {
       const n = (i * 3 + j * 5) % 4;
       for (let k = 0; k < n; k++) ((i + j + k) % 3 ? iP : iK).box([cellW - 0.06, 0.11, 0.004], [-PH[0] / 2 + (i + 0.5) * cellW, PY + j * cellH + 0.065, -0.17 + k * 0.03], [-0.15 - k * 0.06, 0, 0]);
     }
     iW.done(); iG.done(); iP.done(); iK.done();
     kit.plane(inbox, [1.4, 0.2], [0, PY + PH[1] + 0.16, -0.2], [0, 0, 0], kit.mat(0xffffff, { map: kit.canvasTexture(700, 100, (c, w, h) => { c.fillStyle = '#1c1917'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffd500'; c.font = '800 46px Raleway, system-ui'; c.textBaseline = 'middle'; c.fillText(tx('SKRZYNKA REKLAMACJI', 'COMPLAINTS INBOX'), 24, h / 2 + 3); }), rough: 0.5 })).castShadow = false;
     // pigeonhole name tags
-    kit.plane(inbox, [PH[0], 0.035], [0, PY + 0.012, 0.096], [0, 0, 0], kit.mat(0xffffff, { map: kit.canvasTexture(1024, 26, (c, w, h) => { c.fillStyle = '#f1efe8'; c.fillRect(0, 0, w, h); c.font = '700 17px Raleway, system-ui'; c.textBaseline = 'middle'; c.textAlign = 'center'; const labs = cats.length ? cats : ['', '', '', '']; for (let i = 0; i < 4; i++) { c.fillStyle = CAT_COL[i % CAT_COL.length]; c.fillRect(i * 256 + 8, 5, 10, 16); c.fillStyle = '#1c1917'; let t = labs[i] || ''; while (t && c.measureText(t).width > 220) t = t.slice(0, -1); c.fillText(t, i * 256 + 136, 14); } }), rough: 0.6 })).castShadow = false;
+    kit.plane(inbox, [PH[0], 0.035], [0, PY + 0.012, 0.096], [0, 0, 0], kit.mat(0xffffff, { map: kit.canvasTexture(1024, 26, (c, w, h) => { c.fillStyle = '#f1efe8'; c.fillRect(0, 0, w, h); c.font = '700 17px Raleway, system-ui'; c.textBaseline = 'middle'; c.textAlign = 'center'; const labs = cats.length ? cats : [], cw = w / NC; for (let i = 0; i < NC; i++) { c.fillStyle = CAT_COL[i % CAT_COL.length]; c.fillRect(i * cw + 8, 5, 10, 16); c.fillStyle = '#1c1917'; let t = labs[i] || ''; while (t && c.measureText(t).width > cw - 36) t = t.slice(0, -1); c.fillText(t, i * cw + cw / 2 + 9, 14); } }), rough: 0.6 })).castShadow = false;
 
     // ---- STATION results: the case board, one column per category ----
     const BX = -1.0, BW = 3.1, BH = 1.3, BY = 1.45;

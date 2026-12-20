@@ -6,7 +6,7 @@
 .vis-pool .thumb.is-seen::after{content:"";position:absolute}
 .vis-used .thumb{cursor:default;position:relative}
 .vis-trap{display:block;margin:2px;font-size:10px;text-align:center;white-space:normal}
-.vis-emb progress{height:8px;margin-top:8px;accent-color:var(--grape-600,#7A5AC2)}
+.vis-emb progress{height:8px;margin-top:8px;accent-color:var(--grape)}
 /* ─── Occlusion map over the photo ─── */
 .vis-occ-wrap{position:relative;width:100%;max-width:320px}
 .vis-occ-wrap img{width:100%;display:block;border-radius:var(--r-sm);border:1px solid var(--line-2)}
@@ -16,7 +16,7 @@
 .vp-fig{margin:0;border:1px solid var(--line-2);border-radius:var(--r-md);padding:14px;background:var(--surface)}
 .vp-flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px}
 .vp-box{flex:1 1 120px;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:8px 10px;background:var(--paper)}
-.vp-a .vp-box{border-left:4px solid var(--grape-600,#7A5AC2)}.vp-b .vp-box{border-left:4px solid var(--blue-600,#177AA8)}
+.vp-a .vp-box{border-left:4px solid var(--grape)}.vp-b .vp-box{border-left:4px solid var(--blue-600,#177AA8)}
 .vp-box small{color:var(--ink-3);font-size:var(--caption)}
 .vp-ar{align-self:center;font-weight:700;color:var(--ink-3)}
 /* ─── Labelling task (Proces → Koszt) ─── */

@@ -8,10 +8,14 @@
 // One entry per settings signature: {key, k, M (trainer), done, err, res, p (Promise of M)}. Same settings = same model:
 // a second request joins the running training or gets the trained one. Training runs in small chunks (one curve point each)
 // and yields to the page in between, so the curve grows live and the page stays responsive.
-const PDL_MODELS=new Map();
+// At most PDL_KEEP trained models stay in memory: the least recently requested finished ones are dropped and their TF.js
+// tensors disposed (never one still training, nor the model of either lab's current settings).
+const PDL_MODELS=new Map(),PDL_KEEP=16;
 const pdlYield=()=>new Promise(r=>setTimeout(r,12));
-function pdlTrain(key,make,k){let e=PDL_MODELS.get(key);if(e)return e;
- e={key,k,M:null,done:false,err:null,res:null};PDL_MODELS.set(key,e);
+function pdlEvict(){if(PDL_MODELS.size<=PDL_KEEP)return;const keep=new Set();try{const l=lab();if(l.fc)keep.add(fcKey(l.fc));if(l.mt)keep.add(mtKey(l.mt))}catch(x){}
+ for(const[key,x]of PDL_MODELS){if(PDL_MODELS.size<=PDL_KEEP)break;if(!x.done||keep.has(key))continue;PDL_MODELS.delete(key);if(x.M)try{x.M.dispose()}catch(y){}}}
+function pdlTrain(key,make,k){let e=PDL_MODELS.get(key);if(e){PDL_MODELS.delete(key);PDL_MODELS.set(key,e);return e}
+ e={key,k,M:null,done:false,err:null,res:null};PDL_MODELS.set(key,e);pdlEvict();
  e.p=(async()=>{await tfReady();pdlLive(k,key);const M=make();e.M=M;const n=Math.max(1,Math.ceil(M.cfg.rounds/50));
   while(!M.step(n)){pdlLive(k,key);await pdlYield()}e.done=true;pdlLive(k,key);return M})();
  e.p.catch(err=>{console.warn('pdlTrain',key,err);e.err=err;if(PDL_MODELS.get(key)===e)PDL_MODELS.delete(key);if(e.M)try{e.M.dispose()}catch(x){}pdlLive(k,key)});

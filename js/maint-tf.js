@@ -2,8 +2,8 @@
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // Needs js/tf-core.js (tfReady, tfInit, tfStats, tfZ) loaded before it; call tfReady() before mtfTrainer (it trains on the CPU backend).
 // ─── Constants ───
-// Minutes 0–299 are for learning (with their failure labels), 300–599 are the check. MTF_WINS: how many minutes the model looks back.
-const MTF_TRAIN=300,MTF_WINS=[1,3,5,10],MTF_LR=.01;
+// Minutes 0–299 are for learning (with their failure labels), 300–599 are the check. The window choices (MT_WINS) live in js/lab-maint.js.
+const MTF_TRAIN=300,MTF_LR=.01;
 // ─── Inputs ───
 // For minute i and each chosen sensor, over the last `win` minutes: the average, the spread (max − min) and the change (last − first).
 // Short windows react fast but are fooled by one noisy reading; long ones are calm but notice a failure later.
@@ -25,7 +25,7 @@ function mtfTrainer(cfg,rows){const keys=Object.keys(cfg.f).filter(k=>cfg.f[k]),
  const M={cfg:{...cfg,keys},round:0,curve:[],net,p:null,
   step(k){for(let it=0;it<k&&M.round<cfg.rounds;it++){opt.minimize(()=>tf.losses.logLoss(Y,net.apply(X),Wt));M.round++;
     if(M.round%Math.ceil(cfg.rounds/50)===0||M.round===cfg.rounds){const p=all();M.curve.push([wrong(p,0,MTF_TRAIN),wrong(p,MTF_TRAIN,Math.min(N,600))])}}M.p=all();return M.round>=cfg.rounds},
-  // Same measures as mtCompute in js/lab-maint.js, on minutes a..b-1 (default 300–599, the control minutes; the final test passes
+  // Shop-floor measures on minutes a..b-1 (default 300–599, the control minutes; the final test passes
   // 600–899 of rows that include the held-back shift): minute counts and whole breakdowns caught, alarm delay.
   evaluate(thr,a=MTF_TRAIN,b=Math.min(N,600)){const p=M.p||all(),bands=[];for(let i=a,s=-1;i<b;i++){if(rows[i].anomaly&&s<0)s=i;if(s>=0&&(!rows[i].anomaly||i===b-1)){bands.push([s,rows[i].anomaly?i:i-1]);s=-1}}
    let tp=0,fp=0,fn=0,tn=0;for(let i=a;i<b;i++){const a=p[i]>=thr,y=yl[i];if(a&&y)tp++;else if(a)fp++;else if(y)fn++;else tn++}

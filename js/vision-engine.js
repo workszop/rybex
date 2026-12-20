@@ -28,7 +28,7 @@ function keepNote(draw){const e=$('#expNote'),v=e&&[e.value,e.selectionStart,e.s
 // The photos (or their descriptions) arrived: redraw what shows them, keeping the keyboard focus where it was.
 function visionRefresh(){publishVisionContract();if(VIS.loading)return;
  if(S.view==='golive'&&typeof X.vdRedraw==='function'){X.vdRedraw();return}
- if(S.view==='data'&&typeof vData==='function'&&(FSEL==='can_images/ (210)'||String(FSEL).startsWith('img:'))){vData();icons(mainEl);return}
+ if(S.view==='data'&&typeof vData==='function'&&(FSEL==='can_images/ (210)'||/^zdjecia_L2_/.test(String(FSEL))||String(FSEL).startsWith('img:'))){vData();icons(mainEl);return}
  if(S.view==='lab'&&S.sub.lab==='vision'&&($('#proto')||$('#visTrain'))){const fa=document.activeElement,had=!!fa&&fa!==document.body,fid=had?fa.id:null;if(typeof X.labRedraw==='function')keepNote(X.labRedraw);
   if(X.room&&X.room.track==='vision'){X.room.handle.setData(roomData('vision'));X.room.handle.refresh()}
   if(had&&(!document.activeElement||document.activeElement===document.body))(fid&&document.getElementById(fid)||mainEl).focus({preventScroll:true})}}
@@ -96,14 +96,19 @@ const visPickNow=(L=lab().vision,t=team())=>visPick(visPool(L,t),visCfg(L).n);
 const visSig=(L=lab().vision,t=team())=>{const c=visCfg(L);return[c.n,c.rounds,c.hidden,hashStr(visPickNow(L,t).map(i=>i.id).join(','))].join('|')};
 const visTrained=(L=lab().vision)=>!!L.fit&&L.fit===visSig(L);
 const visData=items=>items.map(it=>({e:it.emb,y:VIS_CLASSES.indexOf(it.type)}));
-const visNewTrainer=L=>{const c=visCfg(L);return vtfTrainer(c,visData(visPickNow(L)),visData(VIS.val))};
+// The learning curve counts a wrong answer at the team's alarm threshold (M.curveAt redraws it when the threshold moves).
+const visNewTrainer=L=>{const c=visCfg(L);return vtfTrainer(c,visData(visPickNow(L)),visData(VIS.val),visThr(L))};
 // Keep one trained model in memory; the tensors of the one it replaces are freed.
 function visKeep(sig,M){const o=X.visModel;if(o&&o.M!==M)try{o.M.dispose()}catch(e){}X.visModel=M?{sig,M}:null}
 // The team's trained model. The weights are never stored: the same settings and photos give the same weights, so after a
 // reload (or a version pick) the model trains again here, silently, a few rounds per frame; null until then.
 function visModel(L=lab().vision){if(!visTrained(L)||!visFeatOk())return null;const sig=L.fit+'@'+VIS.datasetKey;if(X.visModel&&X.visModel.sig===sig)return X.visModel.M;visRetrain(L,sig);return null}
-function visRetrain(L,sig){if(X.visRe===sig||X.visBusy)return;X.visRe=sig;const M=visNewTrainer(L),step=()=>{if(X.visRe!==sig){M.dispose();return}const fin=M.step(Math.max(5,Math.ceil(M.cfg.rounds/8)));if(!fin){setTimeout(step,0);return}
-  X.visRe=null;if(visTrained(lab().vision)&&lab().vision.fit+'@'+VIS.datasetKey===sig){visKeep(sig,M);visionRefresh()}else M.dispose()};setTimeout(step,0)}
+// A failed retrain is not repeated for the same settings (X.visReFail): the lab then shows the model as not ready.
+function visRetrain(L,sig){if(X.visRe===sig||X.visBusy||X.visReFail===sig)return;X.visRe=sig;let M=null;
+ const fail=e=>{console.error('visRetrain',e);if(M)try{M.dispose()}catch(_){}if(X.visRe===sig)X.visRe=null;X.visReFail=sig};
+ try{M=visNewTrainer(L)}catch(e){fail(e);return}
+ const step=()=>{try{if(X.visRe!==sig){M.dispose();return}const fin=M.step(Math.max(5,Math.ceil(M.cfg.rounds/8)));if(!fin){setTimeout(step,0);return}
+  X.visRe=null;if(visTrained(lab().vision)&&lab().vision.fit+'@'+VIS.datasetKey===sig){visKeep(sig,M);visionRefresh()}else M.dispose()}catch(e){fail(e)}};setTimeout(step,0)}
 // The model's answers on one data part: m = counts and measures, types = [type, flagged as a defect, all of that type, type named correctly], preds = [{d: answer, p: confidence per class}].
 function visEval(M,set,thr){let tp=0,fp=0,fn=0,tn=0,ok=0;const P=M.probAll(set.map(it=>it.emb)),preds=set.map((it,i)=>{const p=P[i],a=visAnswer(p,thr),bad=a>0;if(bad&&it.bad)tp++;else if(bad)fp++;else if(it.bad)fn++;else tn++;if(VIS_CLASSES[a]===it.type)ok++;return{d:VIS_CLASSES[a],p}}),m=prf(tp,fp,fn,tn);
  return{m:{tp,fp,fn,tn,p:f0(m.p),r:f0(m.r),f1:f0(m.f1),acc:m.acc},typeOk:ok,n:set.length,preds,types:['dent','label','code'].map(t=>{const ix=set.map((it,i)=>it.type===t?i:-1).filter(i=>i>=0);return[t,ix.filter(i=>preds[i].d!=='ok').length,ix.length,ix.filter(i=>preds[i].d===t).length]})}}
@@ -113,6 +118,6 @@ function visEval(M,set,thr){let tp=0,fp=0,fn=0,tn=0,ok=0;const P=M.probAll(set.m
 const VO_W=4,VO_H=5;
 async function visOcclusion(M,it){const t0=performance.now(),ext=await vtfLoad(),im=await vtfImage(it.url),S2=VTF_SIZE,cw=S2/VO_W,ch=S2/VO_H,cs=[];
  for(let y=0;y<VO_H;y++)for(let x=0;x<VO_W;x++){const c=vtfCanvas(im),g=c.getContext('2d');g.fillStyle='rgb(128,128,128)';g.fillRect(x*cw,y*ch,cw+1,ch+1);cs.push(c)}
- await tfUse(TFC.gpu);let d;try{const tt=tf.tidy(()=>ext.predict(tf.stack(cs.map(c=>tf.browser.fromPixels(c).toFloat().div(127.5).sub(1)))).reshape([cs.length,VTF_DIM]));d=await tt.data();tt.dispose()}finally{await tfUse('cpu')}
+ const d=await tfOnGpu(async()=>{const tt=tf.tidy(()=>ext.predict(tf.stack(cs.map(c=>tf.browser.fromPixels(c).toFloat().div(127.5).sub(1)))).reshape([cs.length,VTF_DIM]));const a=await tt.data();tt.dispose();return a});
  const es=cs.map((_,k)=>Float32Array.from(d.subarray(k*VTF_DIM,(k+1)*VTF_DIM),v=>Math.round(v*1e4)/1e4)),base=1-M.prob(it.emb)[0],P=M.probAll(es),drop=P.map(p=>base-(1-p[0]));
  return{drop,base,ms:Math.round(performance.now()-t0)}}

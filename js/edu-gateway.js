@@ -109,6 +109,8 @@
             body: JSON.stringify({ code: code, app: app }),
           })
           if (!r.res.ok) return { ok: false, kind: errorFrom(r).kind, status: r.res.status, body: r.data }
+          // A 2xx without a token is a broken reply, not a session: never store the string "undefined".
+          if (!r.data || typeof r.data.token !== 'string' || !r.data.token) return { ok: false, kind: 'upstream', status: r.res.status, body: r.data }
           store.set(r.data.token)
           return { ok: true, session: r.data.session }
         } catch (e) {

@@ -399,7 +399,7 @@
     const drawMon = (c, w, h) => {
       c.fillStyle = '#0d1419'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#16232d'; c.fillRect(0, 0, w, 44);
-      c.fillStyle = '#e6eef3'; c.font = '700 24px Raleway, system-ui'; c.fillText(tx('KAMERA 1 · INSPEKCJA PUSZEK', 'CAMERA 1 · CAN INSPECTION'), 16, 30);
+      c.fillStyle = '#e6eef3'; c.font = '700 24px Raleway, system-ui'; c.fillText(tx('KAMERA L2 · INSPEKCJA PUSZEK', 'CAMERA L2 · CAN INSPECTION'), 16, 30);
       c.fillStyle = '#2fd15a'; c.beginPath(); c.arc(w - 70, 22, 8, 0, Math.PI * 2); c.fill(); c.fillStyle = '#9fb3c0'; c.font = '600 18px Raleway, system-ui'; c.fillText('LIVE', w - 56, 28);
       const cols = 3, rows = 2, pad = 12, cw = (w - pad * (cols + 1)) / cols, ch = (h - 44 - 40 - pad * (rows + 1)) / rows;
       for (let i = 0; i < 6; i++) {
@@ -436,7 +436,7 @@
     conBody.rotation.x = -0.45;
     const drawHmi = (c, w, h) => {
       c.fillStyle = '#eef2f4'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f6fb2'; c.fillRect(0, 0, w, 48);
-      c.fillStyle = '#fff'; c.font = '700 26px Raleway, system-ui'; c.fillText(tx('KAMERA 1 · USTAWIENIA', 'CAMERA 1 · SETTINGS'), 16, 33);
+      c.fillStyle = '#fff'; c.font = '700 26px Raleway, system-ui'; c.fillText(tx('KAMERA L2 · USTAWIENIA', 'CAMERA L2 · SETTINGS'), 16, 33);
       const rows = [[tx('Ekspozycja', 'Exposure'), 0.55], [tx('Oświetlenie', 'Lighting'), 0.7], [tx('Ostrość', 'Focus'), 0.4]];
       rows.forEach(([k, val], i) => { const y = 92 + i * 62; c.fillStyle = '#1c1917'; c.font = '600 22px Raleway, system-ui'; c.fillText(k, 16, y); c.fillStyle = '#c9d1d6'; c.fillRect(16, y + 14, w - 32, 10); c.fillStyle = '#1f6fb2'; c.fillRect(16, y + 14, (w - 32) * val, 10); c.beginPath(); c.arc(16 + (w - 32) * val, y + 19, 12, 0, Math.PI * 2); c.fill(); });
       c.fillStyle = '#2f8f47'; c.fillRect(16, h - 62, 160, 46); c.fillStyle = '#fff'; c.font = '700 22px Raleway, system-ui'; c.fillText('START', 56, h - 32);
@@ -611,8 +611,8 @@
     }
     function chartTex() {
       return kit.canvasTexture(240, 320, (c, w, h) => {
-        c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1c1917'; c.font = '700 18px Raleway, system-ui'; c.fillText(tx('Wady zamknięcia', 'Seam defects'), 12, 28);
-        const names = tx(['wgniecenie', 'nieczytelny kod', 'zła etykieta', 'rdza'], ['dent', 'unreadable code', 'wrong label', 'rust']);
+        c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1c1917'; c.font = '700 18px Raleway, system-ui'; c.fillText(tx('Typy wad', 'Defect types'), 12, 28);
+        const names = tx(['wgniecenie', 'etykieta', 'kod partii'], ['dent', 'label', 'batch code']);
         names.forEach((t, i) => { c.fillStyle = '#d9dcde'; c.fillRect(12, 50 + i * 66, w - 24, 56); c.fillStyle = '#1c1917'; c.font = '600 15px Raleway, system-ui'; c.fillText(t, 22, 84 + i * 66); });
       });
     }
@@ -623,9 +623,8 @@
     function tick(dt) {
       if (reducedMotion) return;
       beltTex.offset.x -= dt * SPEED / 0.8;
-      let pushing = false;
       for (const s of state) {
-        if (s.push > 0) { s.push = Math.min(1.05, s.push + dt * 2.4); pushing = true; if (s.push >= 1.05) { s.push = 0; s.x = START; } continue; }
+        if (s.push > 0) { s.push = Math.min(1.05, s.push + dt * 2.4); if (s.push >= 1.05) { s.push = 0; s.x = START; } continue; }
         s.x += dt * SPEED;
         if (s.bad && s.x >= PUSH_X && s.x - dt * SPEED < PUSH_X) { s.push = 0.001; pushT = 0; }
         if (s.x > END) s.x -= (END - START);
