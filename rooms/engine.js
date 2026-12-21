@@ -36,8 +36,8 @@
   const EYE = 1.65, RADIUS = 0.3, SPEED = 3.2, PITCH_MAX = Math.PI / 3, LOOK_RATE = 0.005, PR_MAX = 1.5;
   const LABEL_PX = 34, LABEL_PX_FAR = 28; // station label height on screen (CSS px), near and far
   const TXT = {
-    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', homeTitle: 'Zamknijcie panel i zobaczcie cały pokój ze stanowiskami', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', doLabel: 'Do zrobienia', doneLabel: 'Zrobione', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
-    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', homeTitle: 'Close the panel and see the whole room with its stations', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', doLabel: 'To do', doneLabel: 'Done', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
+    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', homeTitle: 'Zamknijcie panel i zobaczcie cały pokój ze stanowiskami', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', doLabel: 'Do zrobienia', doneLabel: 'Zrobione', warnLabel: 'Sprawdzone', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
+    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', homeTitle: 'Close the panel and see the whole room with its stations', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', doLabel: 'To do', doneLabel: 'Done', warnLabel: 'Checked', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
   };
   // The walk through a room: five stations in a fixed order. The guide at the bottom names the next one, the panel
   // says what to do at this one (opts.steps overrides the lines per station: { brief: 'text' | { pl, en }, ... }).
@@ -1023,14 +1023,16 @@
       subGo = sub ? sub.go : null; subBack = sub && c > 0 ? c - 1 : null; subNext = sub && c < sub.items.length - 1 ? c + 1 : null;
       stepEl.textContent = G.step(i + 1, N) + (it ? ` \u00b7 ${tr(it.label)}` : '');
       // A done station says so in its task frame too, not only in the foot (a stale task read as still to do).
-      doEl.textContent = done ? L.ready : todo; doEl.dataset.label = done ? (L.doneLabel || L.doLabel || '') : (L.doLabel || ''); doEl.classList.toggle('is-done', done);
+      // A station can be passable and still not good (station 2 with faulty photos left in training): yellow, with the reason.
+      const warn = done && g.stations[station] && g.stations[station].warn ? tr(g.stations[station].warn) : '';
+      doEl.textContent = warn || (done ? L.ready : todo); doEl.dataset.label = warn ? (L.warnLabel || L.doLabel || '') : done ? (L.doneLabel || L.doLabel || '') : (L.doLabel || ''); doEl.classList.toggle('is-done', done && !warn); doEl.classList.toggle('is-warn', !!warn);
       foot.hidden = false; prevBtn.hidden = nextBtn.hidden = true;
       backBtn.hidden = subBack == null && !prev;
       backBtn.textContent = subBack != null ? `\u2190 ${L.back1}: ${tr(sub.items[subBack].label)}` : prev ? `\u2190 ${L.back1}: ${numOf(prev)}. ${titleOf(prev)}` : '';
       onwardTo = done && subNext == null ? nxt : null;
       onwardBtn.textContent = subNext != null ? `${G.next} ${tr(sub.items[subNext].label)} \u2192` : nxt ? `${G.next} ${numOf(nxt)}. ${titleOf(nxt)} \u2192` : (g.finish ? `${tr(g.finish.label)} \u2192` : G.finish);
       onwardBtn.disabled = !done; onwardBtn.setAttribute('aria-disabled', String(!done));
-      todoEl.hidden = false; todoEl.textContent = done ? L.ready : L.todo + todo; todoEl.classList.toggle('is-ready', done);
+      todoEl.hidden = false; todoEl.textContent = done ? L.ready : L.todo + todo; todoEl.classList.toggle('is-ready', done && !warn);
     }
     // Full screen: the open panel covers the window so the task has room; any move to another station (the onward
     // button, the arrows, the toolbar) and Esc bring the 3D room back with the panel beside it.
