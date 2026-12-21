@@ -33,7 +33,7 @@ await new Promise(r => srv.stdout.once('data', r));
 const b = await chromium.launch().catch(e => { srv.kill(); throw e; }); const p = await b.newPage({ viewport: { width: 1440, height: 1000 } });
 const errs = []; p.on('pageerror', e => errs.push(e.message)); const toasts = [];
 try {
-  await p.goto(`http://127.0.0.1:${PORT}/rybex-ai-workshop.html${Q}#/lab/rag`);
+  await p.goto(`http://127.0.0.1:${PORT}/index.html${Q}#/lab/rag`);
   await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
   if (AI) { const used = await p.evaluate(() => AI_URL), want = AI.replace(/\/+$/, '');
     if (used !== want) throw Object.assign(new Error(`The app ignored AI=${AI} and would call ${used} (it accepts only a localhost or staging-gateway URL). Nothing was run.`), { code: 'AI_IGNORED' }); }

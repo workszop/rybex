@@ -1,5 +1,5 @@
 // js/golive.js - View: architecture and the go-live decisions.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: architecture ───
 // ─── Go-live decisions (spec 4.12): four choices, each with its consequence; answers in team().arch.decisions = {id: option id} ───
 // runWhere and the infrastructure chips are one model: answering runWhere writes arch.infra, the chips write the answer.

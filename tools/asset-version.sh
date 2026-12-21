@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Stamp a cache-busting version on every local CSS/JS file the app loads.
 # The version is a hash of the staged blobs under css/ js/ rooms/ vendor/ i18n/, so it changes exactly when one of
-# those files changes. It is written into rybex-ai-workshop.html: as ?v=<hash> on each local <link>/<script> and as
+# those files changes. It is written into index.html: as ?v=<hash> on each local <link>/<script> and as
 # window.ASSET_V, which the runtime loaders (3D room, three.js, English strings) append to the files they add later.
 # Run by .git/hooks/pre-commit (install with: tools/asset-version.sh --install); safe to run by hand any time.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-HTML=rybex-ai-workshop.html
+HTML=index.html
 
 if [[ "${1:-}" == "--install" ]]; then
   printf '#!/usr/bin/env bash\nexec tools/asset-version.sh --hook\n' > .git/hooks/pre-commit

@@ -1,5 +1,5 @@
 // js/lab-core.js - Lab shell: the guided exercise in five steps, walk-in rooms loader, the final-test gate and the list of saved experiments.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: lab shell ───
 // Sticky shortcuts to the parts of a long lab page; the offset keeps the target below the sticky bars.
 const JUMPS=()=>[['labData',T('Dane')],['labMethod',T('Budowa')],['labProto',T('Eksperyment')],['labExp',T('Wyniki')]];

@@ -1,5 +1,5 @@
 // js/tf-core.js - Loads TensorFlow.js once, on demand, for the labs that train a real model (vision, forecast, machine failures).
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // TF.js (vendor/tfjs/tf.min.js, 1.1 MB) is added as a script only when a lab first needs it, so the other pages stay light
 // and file:// works (no fetch). The small models train on the CPU backend: for a few hundred numbers it is faster than the GPU
 // (no transfers) and gives the same digits on every laptop. Only MobileNet (vision photos) runs on WebGL when it starts.

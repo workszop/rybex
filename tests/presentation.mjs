@@ -208,7 +208,7 @@ if (run('facts')) {
     browser = await chromium.launch();
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const app = await ctx.newPage();
-    await app.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent(BASE + '/mock')}`, { waitUntil: 'load' });
+    await app.goto(`${BASE}/index.html?ai=${encodeURIComponent(BASE + '/mock')}`, { waitUntil: 'load' });
     await app.waitForFunction(() => typeof PATH_STEPS === 'function' && typeof trMeta === 'function');
     const A = await app.evaluate(() => {
       S.lang = 'pl';
@@ -266,7 +266,7 @@ if (run('facts')) {
     console.log('  INFO placeholders:'); D.fills.forEach(f => console.log(`    slide ${f.n}: ${f.t}`));
     const mf = JSON.parse(fs.readFileSync(path.join(DIR, 'manifest.json'), 'utf8'));
     let head = '';
-    try { head = execFileSync('git', ['log', '-1', '--format=%h', '--', 'rybex-ai-workshop.html'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { /* no git */ }
+    try { head = execFileSync('git', ['log', '-1', '--format=%h', '--', 'index.html'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { /* no git */ }
     if (head && !head.startsWith(mf.commit) && !mf.commit.startsWith(head)) console.log(`  WARN screenshots are from ${mf.commit}, the app was last changed in ${head}: retake them if the UI moved`);
     else console.log(`  INFO screenshots match the app commit (${mf.commit})`);
   } catch (e) { ok('facts probe ran', false, String(e && e.message)); }

@@ -1,6 +1,6 @@
 // js/vision-proces.js - Proces for the vision track: lifecycle content, the process puzzle, the photo split, the decision
 // threshold with the cost of errors, the cost of labelling and retraining, and their questions.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Registers itself in TRACK_PROCES / QUIZ_WIZ (js/demos.js), which the shared Proces view reads for the team's track.
 // ─── Tabs, lifecycle, discussion ───
 const VIS_SUBS=()=>[['life',T('Cykl projektu')],['vis',T('Jak działa model wizyjny','How the vision model works')],['split',T('Podział zdjęć','Splitting the photos')],['metr',T('Miary i próg decyzji','Measures and the decision threshold')],['cost',T('Koszt: oznaczanie i douczanie','Cost: labelling and retraining')],['risk',T('Ryzyka')]];

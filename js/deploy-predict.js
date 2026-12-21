@@ -1,5 +1,5 @@
 // js/deploy-predict.js - Wdrożenie and the final test of the forecast and machine-failure tracks: planner dashboard, alarm panel, case-by-case test.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Mirrors the knowledge-assistant go-live (js/deploy.js): the version picked in lab step 5 runs as a product, the team rates the
 // problems from the starting memo, then the final test in "Wyniki i raport" explains every case and ends the path.
 // Nothing here needs the class code: the models are the team's TF.js models (fcModelFor / mtModelFor, trained in the browser).

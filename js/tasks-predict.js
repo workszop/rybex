@@ -1,5 +1,5 @@
 // js/tasks-predict.js - Do zrobienia boxes, helper guide and the demo team of the forecast and machine-failure tracks.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Hooks (one line each, null/'' on the other tracks so the knowledge-assistant rule applies there): PAGE_TASKS (js/tasks.js),
 // PATH_STEPS / NEXT_HERE / pathFocus / EXAMPLE_TEAM (js/routing-path.js), the architecture hint (js/golive.js), the reset
 // dialog (js/logging.js), HELP_REPO_OF / HELP_FILES_OF / HELP_SYS / helpContext / the helper's greeting and lock
@@ -37,7 +37,7 @@ function pdResetLine(t){return t&&pdTrack(t.track)?T('ustawienia modelu i wybory
 // These tracks are reworked in this app's own repository (main), not in the RAG Lab repository.
 const PD_HELP_REPO='https://raw.githubusercontent.com/workszop/rybex/main/';
 function PD_HELP_FILES(k){if(!pdTrack(k))return null;const fc=k==='forecast';
- return['README.md','rybex-ai-workshop.html','js/constants.js','js/data.js','js/data-predict.js','js/demos.js','js/demos-predict.js','js/lab-core.js',fc?'js/lab-forecast.js':'js/lab-maint.js','js/lab-predict.js','js/tf-core.js',fc?'js/forecast-tf.js':'js/maint-tf.js','js/deploy-predict.js','js/golive.js','js/deliver.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/helpers.js','js/views-start.js','js/tasks-predict.js','rooms/engine.js','rooms/room-'+k+'.js']}
+ return['README.md','index.html','js/constants.js','js/data.js','js/data-predict.js','js/demos.js','js/demos-predict.js','js/lab-core.js',fc?'js/lab-forecast.js':'js/lab-maint.js','js/lab-predict.js','js/tf-core.js',fc?'js/forecast-tf.js':'js/maint-tf.js','js/deploy-predict.js','js/golive.js','js/deliver.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/helpers.js','js/views-start.js','js/tasks-predict.js','rooms/engine.js','rooms/room-'+k+'.js']}
 // The written guide of the path of these two tracks: what each page and station asks for, what each setting costs,
 // and what can go wrong. It names controls exactly as the app does; it holds no quiz answers, no puzzle order, no
 // list of useful folders and no data decisions.

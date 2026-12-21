@@ -1,5 +1,5 @@
 // js/routing-path.js - Routing, the path bar, the worked example, the render shell and badges.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Routing ───
 const hashFor=v=>'#/'+v+(v==='demos'?'/'+S.sub.demos:v==='lab'?'/'+S.sub.lab:v==='rybex'?'/'+S.sub.rybex:'');
 // The company site (#/rybex/<page>) is a view outside NAV: keys 1–7 and the workshop menu stay as they are.

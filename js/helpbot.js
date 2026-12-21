@@ -1,5 +1,5 @@
 // js/helpbot.js - Pomocnik warsztatu: the robot in the bottom-right corner opens a chat for students who are stuck.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // It works only once the class code is connected (AIS.state==='ready') and uses the lab's model (S.ai.model) through
 // the class gateway (callModel). It knows how the app works (HELP_GUIDE), sees where the team stands (helpContext) and may
 // read the app's own source from the public GitHub repo when the guide is not enough (HELP_FILES, at most 2 rounds).
@@ -7,7 +7,7 @@
 // The knowledge assistant's guide and source come from the RAG Lab repo (the reference of its rework); the other tracks
 // read this app's repo and have a shorter guide of the earlier flow (they are reworked one by one, see WIZ_TRACKS).
 const HELP_REPO_OF=k=>typeof pdTrack==='function'&&pdTrack(k)?PD_HELP_REPO:k==='rag'?'https://raw.githubusercontent.com/workszop/rybex-rag/main/':'https://raw.githubusercontent.com/workszop/rybex/main/';
-const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/constants.js','js/data.js','js/deliver.js','js/demos.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','js/edu-gateway.js'];
+const HELP_FILES=['README.md','index.html','js/ai-client.js','js/constants.js','js/data.js','js/deliver.js','js/demos.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','js/edu-gateway.js'];
 // Files the helper never reads: they hold answer keys (the scoring patterns of the questions, quiz answers, the puzzle order,
 // the final-test cases, the demo teams' solutions) or the per-track guides that are already in the system prompt.
 const HELP_SECRET=new Set(['js/constants.js','js/demos.js','js/demos-predict.js','js/cm-proces.js','js/cm-deploy.js','js/vision-proces.js','js/vision-pages.js','js/tasks-predict.js']);

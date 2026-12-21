@@ -1,5 +1,5 @@
 // js/site-personas.js - The company site (#/rybex/<page>), the people of the plant (personas) and the data viewer.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: company site (#/rybex/<page>) ───
 // Texts of the company site. Home and news follow the spec drafts verbatim; the incident facts come from STORY.
 function RYBEX_SITE(){const s=STORY(),lot=s.lot;return{town:'Mirszyce',

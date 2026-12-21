@@ -1,7 +1,7 @@
 // js/lab-vision.js - Lab: vision. The team reviews the camera photos, trains a real model (MobileNet + its own layer, TF.js) in
 // the browser, runs experiments and picks the version to deploy. Also the lab wizard of this track (gate, station panes,
 // the experiment station, step 5), registered in WIZ_GATE / WIZ_PANES / WIZ_SYNC of js/lab-core.js.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Texts ───
 const visHidTxt=h=>h?T(`dodatkowa warstwa ${h}`,`extra layer of ${h}`):T('bez dodatkowej warstwy','no extra layer');
 const visCfgTxt=c=>T(`${c.n} zdjęć, ${c.rounds} rund, ${visHidTxt(c.hidden)}, próg alarmu ${Math.round((c.thr||VIS_DEF.thr)*100)}%`,`${c.n} photos, ${c.rounds} rounds, ${visHidTxt(c.hidden)}, alarm threshold ${Math.round((c.thr||VIS_DEF.thr)*100)}%`)+((c.excl||[]).length?T(`, odłożone zdjęcia: ${c.excl.length}`,`, photos set aside: ${c.excl.length}`):'');

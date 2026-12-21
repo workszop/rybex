@@ -1,5 +1,5 @@
 // js/vision-engine.js - Vision engine: the can photographs from the line camera, their MobileNet description and the model the team trains.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // The photos come only from assets/vision-generated/web/ (manifest.json + WebP files over HTTP, photos.js on file://).
 // When they cannot load, the vision lab shows an error: there are no drawn stand-in cans.
 // The model is real: js/vision-tf.js (MobileNet from TensorFlow.js describes every photo with 256 numbers, the team trains

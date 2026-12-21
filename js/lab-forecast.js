@@ -1,5 +1,5 @@
 // js/lab-forecast.js - Lab: forecast.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Data split ───
 // Month i is calendar month (10+i)%12. The 36 months split three ways: the model learns on months 0–23, the lab compares versions on the 6 control months 24–29,
 // and the last 6 months (30–35) stay hidden until the final test (js/deploy-predict.js), which trains the picked settings again

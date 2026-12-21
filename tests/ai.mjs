@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.A_PORT || 8796, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
 // rooms=0: the lab as the plain page (the walk-in 3D rooms have their own suite, tests/rooms.mjs integration).
-const APP = (q = '') => `${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
+const APP = (q = '') => `${BASE}/index.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
 const want = process.argv.slice(2);
 const run = s => !want.length || want.includes(s);
 
@@ -124,7 +124,7 @@ try {
     await mock('replay', { method: 'POST', body: rec });
     await p.close();
     const ctx = await browser.newContext(); const q = await ctx.newPage(); q.errs = [];
-    await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
+    await q.goto(`${BASE}/index.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
     await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     await q.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; });
     const rp = await q.evaluate(async () => { const x = await callModel({ messages: [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }] }); return { replayed: x.replayed, a: x.data && x.data.answer }; });
@@ -133,7 +133,7 @@ try {
     ok('unreachable Worker, not in replay -> network error', miss === 'network', miss);
     await ctx.close();
     const ctx3 = await browser.newContext(); const q3 = await ctx3.newPage();
-    await q3.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
+    await q3.goto(`${BASE}/index.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
     await q3.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     const par = await q3.evaluate(async () => { S.ai.code = 'test-code'; S.ai.model = 'deepseek';
       const msgs = [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }];
@@ -280,7 +280,7 @@ try {
     await p.close();
     const ctxR = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const q = await ctxR.newPage(); q.errs = [];
     q.on('pageerror', e => q.errs.push(e.message));
-    await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
+    await q.goto(`${BASE}/index.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
     await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     await ragSeed(q);
     await q.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; save(); render(); });
@@ -572,7 +572,7 @@ try {
     await p.close();
 
     const ctx2 = await browser.newContext(); const q = await ctx2.newPage();
-    await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('https://evil.example')}#/home`);
+    await q.goto(`${BASE}/index.html?ai=${encodeURIComponent('https://evil.example')}#/home`);
     await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     ok('?ai= pointing outside localhost is ignored', await q.evaluate(() => AI_URL === AI_DEFAULT_URL));
     await ctx2.close();

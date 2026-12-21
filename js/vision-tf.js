@@ -1,5 +1,5 @@
 // js/vision-tf.js - Vision model on TensorFlow.js: a pretrained MobileNet describes every photo, the team trains its own last layer.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // TF.js (via js/tf-core.js) and the MobileNet weights (vendor/tfjs/mobilenet-v1-025.js, 0.6 MB, built by
 // tools/mobilenet-bundle.mjs) are loaded only when the vision lab first needs them, as scripts, so file:// works too.
 // Needs js/tf-core.js (tfReady, tfInit) loaded before it.

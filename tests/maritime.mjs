@@ -8,7 +8,7 @@ const check=(value,label)=>{if(!value)throw Error(label);console.log('PASS',labe
 try{
  const p=await browser.newPage({viewport:{width:1440,height:1000}});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto('file://'+ROOT+'/rybex-ai-workshop.html#/rybex/home');
+ await p.goto('file://'+ROOT+'/index.html#/rybex/home');
  await p.waitForFunction(()=>document.documentElement.classList.contains('app-ready'));
  const theme=await p.evaluate(()=>{const f=document.querySelector('.rybex-frame');return{bg:getComputedStyle(f).backgroundColor,ink:getComputedStyle(f).color,outer:getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()}});
  check(theme.bg==='rgb(7, 25, 38)','maritime navy frame');
@@ -42,7 +42,7 @@ try{
  await p.click('#rcToLab');check(await p.evaluate(()=>S.view==='lab'&&S.sub.lab==='complaints'),'contact lab link retained');
  check(errors.length===0,'no runtime errors');
  const first=await browser.newPage({viewport:{width:1280,height:720}});
- await first.goto('file://'+ROOT+'/rybex-ai-workshop.html#/home');await first.waitForFunction(()=>document.documentElement.classList.contains('app-ready'));
+ await first.goto('file://'+ROOT+'/index.html#/home');await first.waitForFunction(()=>document.documentElement.classList.contains('app-ready'));
  const visible=()=>first.locator('#siteOpen').evaluate(e=>{const r=e.getBoundingClientRect(),bar=document.querySelector('#pathBar').getBoundingClientRect();return r.top>=bar.bottom&&r.bottom<=innerHeight});
  check(await visible(),'first-visit preview CTA fits 1280x720');
  check(await first.locator('.sp-name').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=28),'preview brand hierarchy');

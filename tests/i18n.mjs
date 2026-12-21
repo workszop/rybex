@@ -35,7 +35,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const srv = http.createServer((q, s) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(s); });
 await new Promise(r => srv.listen(I18N_PORT, '127.0.0.1', r));
 const browser = await chromium.launch().catch(e => { srv.close(); throw e; });
-const APP = '/rybex-ai-workshop.html?rooms=0';
+const APP = '/index.html?rooms=0';
 async function open(init) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } }), p = await ctx.newPage(), reqs = [], errs = [];
   p.on('request', r => reqs.push(new URL(r.url()).pathname)); p.on('pageerror', e => errs.push(e.message));

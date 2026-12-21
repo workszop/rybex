@@ -1,5 +1,5 @@
 // js/lab-predict.js - Lab wizard of the forecast and machine-failure tracks: gate, station panes, experiments one at a time, version pick.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Mirrors the knowledge-assistant wizard (ragGate, ragPanes, ragExp*, ragPickRender in js/lab-core.js) for the two tracks whose
 // model is trained in the browser (js/forecast-tf.js, js/maint-tf.js). Exported per track: fcGate/mtGate, fcPanes/mtPanes,
 // fcExpCur, fcExpRender, fcExpFrom(id), fcCfgDiff(a,b), fcExpSplit(div), fcExpSettingsRender, fcPickRender, fcLabRuns(t),

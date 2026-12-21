@@ -2,7 +2,7 @@
 
 # rybex-ai – class proxy for real model calls
 
-The workshop app (`rybex-ai-workshop.html`) calls small models through this Cloudflare Worker.
+The workshop app (`index.html`) calls small models through this Cloudflare Worker.
 The OpenRouter key and the class code live here as Worker secrets; the page never sees the key.
 
 - Models allowed: `deepseek/deepseek-v4.1-flash` (default in the app) and `anthropic/claude-haiku-5.5`.
@@ -67,7 +67,7 @@ curl -s https://rybex-ai.andrzey-jankowski.workers.dev/status -H "X-Class-Code: 
 
 1. Before class, open the app in trainer mode (`?trainer=1`) and run the labs once with the model (all tracks you want to show).
 2. In the "Language model via API" card click "For the facilitator: download this session's answers as replay.json" (shown only in trainer mode).
-3. Put `replay.json` next to `rybex-ai-workshop.html` in the GitHub Pages repo.
+3. Put `replay.json` next to `index.html` in the GitHub Pages repo.
 
 If the Worker is unreachable, the app answers recorded requests from that file at no cost. Requests that were not recorded end with the "no connection" message. The knowledge assistant's recording also holds the embedding requests of the default knowledge base; record it only after this Worker has `/embed`.
 
@@ -77,7 +77,7 @@ If the Worker is unreachable, the app answers recorded requests from that file a
 cd tests && npm install          # Playwright, once
 node worker.mjs                  # Worker contract against a mock OpenRouter (wrangler dev)
 node ai.mjs                      # app probes against a mock Worker (no real calls, no cost)
-node mock-server.mjs 8794        # then open http://127.0.0.1:8794/rybex-ai-workshop.html?ai=http://127.0.0.1:8794/mock
+node mock-server.mjs 8794        # then open http://127.0.0.1:8794/index.html?ai=http://127.0.0.1:8794/mock
 ```
 
 Class code for the mock: `test-code` (`broke` simulates an exhausted budget).

@@ -1,6 +1,6 @@
 // js/lab-complaints.js - Lab: complaints with a model as a wizard (rybex-lab): the company drive audit, the inbox exports
 // with traps and personal data, anonymisation, the instruction and k examples, experiments one at a time, the version pick.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Scoring of the model's categories against the labels ───
 function cScore(rows,pr){const acc=rows.filter((r,i)=>pr[i]===r.category).length/rows.length;
  const f1s=CK.map(c=>{const tp=rows.filter((r,i)=>pr[i]===c&&r.category===c).length,fp=rows.filter((r,i)=>pr[i]===c&&r.category!==c).length,fn=rows.filter((r,i)=>pr[i]!==c&&r.category===c).length;const p=tp/(tp+fp)||0,r=tp/(tp+fn)||0;return[c,p,r,p+r?2*p*r/(p+r):0,tp+fn]});

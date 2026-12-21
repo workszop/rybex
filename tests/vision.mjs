@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), DIR = path.join(ROOT, 'assets', 'vision-generated', 'web');
 const PORT = +process.env.V_PORT || 8833, BASE = `http://127.0.0.1:${PORT}`;
-const APP = (hash = '#/home', q = '') => `${BASE}/rybex-ai-workshop.html?rooms=0${q}${hash}`;
+const APP = (hash = '#/home', q = '') => `${BASE}/index.html?rooms=0${q}${hash}`;
 let pass = 0, fail = 0;
 const ok = (id, cond, detail = '') => { if (cond) { pass++; console.log('  PASS', id); } else { fail++; console.log('  FAIL', id, detail); } };
 
@@ -88,7 +88,7 @@ try {
     ok('photos that cannot load: a red error box, training off, no drawn stand-in cans', e.red && /Nie udało się wczytać zdjęć/.test(e.txt) && e.train && !e.canvas, JSON.stringify(e));
     ok('no page errors (photo error)', !q.errs.length, q.errs.join(' | ')); await q.context().close(); }
   // ─── file:// ───
-  { const q = await page(pathToFileURL(path.join(ROOT, 'rybex-ai-workshop.html')).href + '?rooms=0#/lab/vision');
+  { const q = await page(pathToFileURL(path.join(ROOT, 'index.html')).href + '?rooms=0#/lab/vision');
     const slot = await q.evaluate(() => { for (let k = 1; k <= TEAM_COUNT; k++) if (!S.teams[k] || !S.teams[k].name) return k; }); await q.evaluate(k => { S.team = k; save(); }, slot); await seedPool(q); await ready(q);
     const f = await q.evaluate(() => ({ n: VIS.photoCount, key: VIS.datasetKey, data: [...VIS.train, ...VIS.val, ...VIS.test].every(i => /^data:image\/webp/.test(i.url)), emb: VIS.embed.state }));
     ok('file:// loads all 218 photos from photos.js and runs the engine', f.n === 218 && f.data && f.emb === 'ready' && f.key === httpKey, JSON.stringify(f));
@@ -97,10 +97,10 @@ try {
     ok('file:// the vision demo team is there and complete up to the report export', await q.evaluate(() => { const t = Object.values(S.teams).find(x => x.name === DEMO_NAME_VIS); return !!t && t.track === 'vision' && t.vdeploy.done && pathState(t).doneCount === 9; }));
     ok('no page errors (file://)', !q.errs.length, q.errs.join(' | ')); await q.context().close(); }
   { const lone = fs.mkdtempSync(path.join(os.tmpdir(), 'rybex-file-'));
-    fs.copyFileSync(path.join(ROOT, 'rybex-ai-workshop.html'), path.join(lone, 'rybex-ai-workshop.html'));
+    fs.copyFileSync(path.join(ROOT, 'index.html'), path.join(lone, 'index.html'));
     for (const d of ['css', 'js']) fs.cpSync(path.join(ROOT, d), path.join(lone, d), { recursive: true });
     fs.mkdirSync(path.join(lone, 'vendor')); fs.copyFileSync(path.join(ROOT, 'vendor', 'icons.js'), path.join(lone, 'vendor', 'icons.js'));
-    const q = await page(pathToFileURL(path.join(lone, 'rybex-ai-workshop.html')).href + '?rooms=0#/lab/vision'); await seedPool(q);
+    const q = await page(pathToFileURL(path.join(lone, 'index.html')).href + '?rooms=0#/lab/vision'); await seedPool(q);
     await q.waitForFunction(() => document.body.dataset.visionStatus === 'error', null, { timeout: 30000 });
     ok('file:// without photos.js: the error names the bundle command, nothing trains', await q.evaluate(() => VIS.fallbackReason === 'file' && /vision-bundle/.test($('#visionAssetStatus').textContent) && $('#visTrain').disabled));
     ok('no page errors (file:// without the bundle)', !q.errs.length, q.errs.join(' | ')); await q.context().close(); fs.rmSync(lone, { recursive: true, force: true }); }

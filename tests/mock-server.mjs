@@ -3,7 +3,7 @@
 // Reset params: delay=<ms>, fail=<substring> (502), hang=<substring> (answer after 3 s), cache=1.
 // reset?rate=<n>: the next n chat/embeddings calls answer 429 rate_limited (retryAfterSeconds 1); reset?sessfail=1: GET /v1/session answers 503.
 // GET /mock/sessions -> {activations, logouts, live}; GET /mock/expire ends every live session (the next call answers 401 session_expired).
-// Usage: node tests/mock-server.mjs [port=8794]  ->  open http://127.0.0.1:8794/rybex-ai-workshop.html?ai=http://127.0.0.1:8794/mock
+// Usage: node tests/mock-server.mjs [port=8794]  ->  open http://127.0.0.1:8794/index.html?ai=http://127.0.0.1:8794/mock
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -174,7 +174,7 @@ http.createServer((req, res) => {
     return gwErr(res, 404, 'not_found', 'Not found.');
   }
   if (url.pathname === '/replay.json' && state.replay) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(state.replay); }
-  const f = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? '/rybex-ai-workshop.html' : url.pathname));
+  const f = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   fs.createReadStream(f).pipe(res);

@@ -1,5 +1,5 @@
 // js/logging.js - Logging of runs and the team file.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Logging ───
 const trackName=k=>(trMeta()[k]||{}).title||k;
 function logText(l){if(l.text)return l.text;try{const s=logTextRaw(l),r=l.res||{};return isObj(r.ai)?`${s} · ${aiSumText(r.ai)}${r.agree!=null?` · ${T('zgodność sędziego z oceną automatyczną')} ${pct(r.agree)}`:''}`:s}catch(e){return T('(wpis nieczytelny)')}}

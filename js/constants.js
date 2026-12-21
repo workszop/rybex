@@ -1,5 +1,5 @@
 // js/constants.js - Constants: RAG questions, briefs, navigation, file list, cards, keyword lists, lanes, presets, AI defaults and shots.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 const RQ=[
  {q:['W jakiej temperaturze sterylizuje się puszki 170 g?','At what temperature are 170 g cans sterilized?'],doc:'PROCES-02',type:'direct',ok:/121/},
  {q:['Jak gorąco ma być w autoklawie?','How hot should the autoclave get?'],doc:'PROCES-02',type:'para',ok:/121/},

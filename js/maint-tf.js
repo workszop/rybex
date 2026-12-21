@@ -1,5 +1,5 @@
 // js/maint-tf.js - Machine-failure alarm on TensorFlow.js: a small neural network learns from labelled minutes when a machine is failing.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Needs js/tf-core.js (tfReady, tfInit, tfStats, tfZ) loaded before it; call tfReady() before mtfTrainer (it trains on the CPU backend).
 // ─── Constants ───
 // Minutes 0–299 are for learning (with their failure labels), 300–599 are the check. The window choices (MT_WINS) live in js/lab-maint.js.

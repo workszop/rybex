@@ -1,6 +1,6 @@
 // js/cm-proces.js - Proces for the complaints track (rybex-lab): lifecycle stages and questions, tokens and cost of a
 // complaints inbox, the process puzzle, examples vs test tickets, and the metrics demo with k examples and the hazard alert.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Every demo marks itself done (markDemo) from its own controls; the questions below it open only after that.
 // ─── Lifecycle ───
 function cmLifeStages(){const s=STORY();return[

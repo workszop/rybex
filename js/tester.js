@@ -1,7 +1,7 @@
 // js/tester.js - The review button "T" right of the language switch: behind a review code it loads the finished demo team
 // of every track (knowledge assistant, complaints, vision, forecast, maintenance) into this browser's team slots, so the
 // whole app can be reviewed fully solved; the team switch in the team bar moves between them.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // A convenience gate, not access control: the code is checked in the browser (as a hash), and the same teams come
 // from ?demo=1 / ?demo=forecast / ?demo=maint anyway.
 const TESTER_HASH='254576a9';

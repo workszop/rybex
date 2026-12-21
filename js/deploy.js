@@ -1,5 +1,5 @@
 // js/deploy.js - Wdrożenie: the team's assistant as a finished chat, the testing window behind it, and the final test.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // The version deployed is the one picked in lab step 5 (team().lab.rag.pick); its settings are the lab's settings.
 // The final test runs here, on the deployed assistant, with every answer shown and explained; saving it (with the team's
 // conclusion) ends the workshop path before the report.

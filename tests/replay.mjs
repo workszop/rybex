@@ -26,7 +26,7 @@ try {
   p.on('pageerror', e => errs.push(e.message));
   // No call may leave the machine: the no-code mode answers from replay.json only.
   await ctx.route(u => !/^http:\/\/127\.0\.0\.1|fonts\.(googleapis|gstatic)\.com/.test(u.toString()), r => { outside.push(r.request().url()); r.abort(); });
-  await p.goto(`http://127.0.0.1:${PORT}/rybex-ai-workshop.html?rooms=0#/lab/rag`);
+  await p.goto(`http://127.0.0.1:${PORT}/index.html?rooms=0#/lab/rag`);
   await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
   await p.evaluate(() => { S.team = 8; S.lang = 'pl'; S.ai.code = ''; save(); render(); aiReplayOnly(true); });
   // Wrap the replay lookup to count hits and misses by request.

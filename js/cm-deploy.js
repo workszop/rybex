@@ -1,7 +1,7 @@
 // js/cm-deploy.js - Complaints track after the lab (rybex-lab): Wdrożenie (the inbox the picked version sorts, with real
 // model calls, the team's own tickets and the memo problems), the final test in Wyniki case by case, the "Do zrobienia"
 // tasks, the helper's guide, the worked example and the demo team.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Go-live state (team().cmDeploy, normalised by cleanCmDeploy in js/state.js) ───
 const CM_MIN_OWN=2;
 const cmDep=()=>{const t=team();if(!isObj(t.cmDeploy))t.cmDeploy={sorted:0,own:0,items:[],checks:{},done:false,meets:'',note:'',ts:'',rows:[],res:null,log:null};return t.cmDeploy};

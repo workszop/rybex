@@ -1,5 +1,5 @@
 // js/trainer.js - View: trainer (?trainer=1).
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: trainer (?trainer=1) ───
 // The room's progress without a backend: the eight local slots of this browser and team files imported from the
 // participants' laptops (kept in memory only, never written to a slot). No test-set score is shown; the class code never appears.

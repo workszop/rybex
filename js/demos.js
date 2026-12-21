@@ -1,5 +1,5 @@
 // js/demos.js - Views: demos, risk cards and the demo quizzes.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: demos ───
 // A reworked track's own Proces (tabs, demo functions, lifecycle content, "do first" texts), registered by its file (js/vision-proces.js).
 const TRACK_PROCES={},trackProces=(k=team().track)=>Object.hasOwn(TRACK_PROCES,k)?TRACK_PROCES[k]:null;

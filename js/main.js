@@ -1,5 +1,5 @@
 // js/main.js - Listeners and init: wires the page and starts the app.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Listeners ───
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 // The top menu stays on one line: on a narrow screen it scrolls sideways, with arrows at the ends that show only when

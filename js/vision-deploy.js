@@ -1,6 +1,6 @@
 // js/vision-deploy.js - Wdrożenie for the vision track: the picked model at the line (cans pass the camera, the real model flags
 // them), the problems from the starting memo, and the final test in "Wyniki i raport", explained photo by photo.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // The line shows the practice-set photos (the team has seen them in the lab) and the team's own uploads. The 60 final-test
 // photos stay hidden until the final test runs; only then do they join the line too.
 // ─── State ───

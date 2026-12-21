@@ -1,5 +1,5 @@
 // js/challenges.js - Challenges: one optional challenge per track.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Challenges (spec 4.8): one optional challenge per track ───
 // Checked on what the team built, never on a final-test result: the trained model's practice-set result (vision), the model's practice-set run (complaints), the chat
 // (knowledge assistant) and the saved experiments (forecast and machine failures, whose log holds the result on the months

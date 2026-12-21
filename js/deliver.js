@@ -1,5 +1,5 @@
 // js/deliver.js - View: deliverables, and the plain result of a saved experiment.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: deliverables ───
 const NOTE_PROMPTS=()=>({1:T('Jaki problem rozwiązujecie, dla kogo i jakie jest kryterium sukcesu?'),2:T('Skąd dane, jak je przygotowano i podzielono, jakie mają ograniczenia?'),3:T('Dlaczego ta metoda, narzędzia i infrastruktura?'),4:T('Jak uruchomić prototyp? Jakie eksperymenty i decyzje?'),5:T('Przykłady poprawnego działania i błędów, wnioski z testów.'),6:T('Koszty, integracje, monitorowanie i utrzymanie.')});
 // The team's result on a track. Tracks with a hidden final test: once a result is saved with the test revealed, that entry is the

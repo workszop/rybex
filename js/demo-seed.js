@@ -1,5 +1,5 @@
 // js/demo-seed.js - A finished team for presenting the workshop: every step filled with sensible answers.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // It is created only in the local copy (the page opened from disk, file://) or with ?demo=1 in the address, in the
 // first empty team slot, and the page switches to it once. Other teams' work is never overwritten; ?demo=1 rebuilds the
 // demo team (found by its name) from scratch. ?demo=forecast and ?demo=maint do the same with the demo team of that track

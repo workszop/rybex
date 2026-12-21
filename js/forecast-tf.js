@@ -1,5 +1,5 @@
 // js/forecast-tf.js - Demand forecast on TensorFlow.js: a small neural network learns next month's sales from the previous months.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Needs js/tf-core.js (tfReady, tfInit, tfStats, tfZ) loaded before it; call tfReady() before ftfTrainer (it trains on the CPU backend).
 // ─── Constants ───
 // The series start in November (month index 0 = calendar month 10). The window choices (FC_WINS) live in js/lab-forecast.js.

@@ -1,7 +1,7 @@
 // Cache-busting suffix for files added at runtime; the version is stamped into the page by tools/asset-version.sh
 const assetV=()=>window.ASSET_V?'?v='+window.ASSET_V:'';
 // js/helpers.js - DOM refs, shared helpers and the store-only ZIP writer.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── DOM refs ───
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const mainEl=$('#main'),toastEl=$('#toast'),liveEl=$('#live'),inspEl=$('#insp');

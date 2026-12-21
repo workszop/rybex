@@ -1,5 +1,5 @@
 // js/lab-maint.js - Lab: maintenance.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Shop-floor words ───
 const MT_KEY=k=>({temp_c:T('temperatura'),vibration_mm_s:T('drgania'),pressure_bar:T('ciśnienie')})[k]||k;
 const mtPct=x=>Math.round(x*100)+"%";

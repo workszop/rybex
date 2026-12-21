@@ -13,7 +13,7 @@ import { lowContrast } from './contrast.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.G_PORT || 8797, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
 // rooms=0: the lab as the plain page (the walk-in 3D rooms have their own suite, tests/rooms.mjs integration).
-const APP = (q = '') => `${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
+const APP = (q = '') => `${BASE}/index.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
 const want = process.argv.slice(2);
 const run = s => !want.length || want.includes(s);
 
@@ -1133,7 +1133,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('exit2r2 no page errors (blocked packshots)', !errs.length, errs.join('|'));
       await ctx.close(); }
     { const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }); const p = await ctx.newPage();
-      await p.goto('file://' + path.join(HERE, '..', 'rybex-ai-workshop.html') + '#/rybex/products'); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'), null, { timeout: 8000 });
+      await p.goto('file://' + path.join(HERE, '..', 'index.html') + '#/rybex/products'); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'), null, { timeout: 8000 });
       await p.$$eval('.rf-prod img', e => e.forEach(x => x.scrollIntoView())); await p.waitForFunction(() => [...document.querySelectorAll('.rf-prod img')].every(i => i.complete), null, { timeout: 5000 }).catch(() => {});
       ok('exit2r2 packshots load from file://', await p.$$eval('.rf-prod img', e => e.length === 4 && e.every(i => i.complete && i.naturalWidth > 0)));
       await ctx.close(); }
@@ -1512,7 +1512,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       const rec = await p.evaluate(async () => { S.ai.code = 'test-code'; await callModel({ model: 'deepseek', messages: [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }] }); return aiRecordedJSON(); });
       await fetch(MOCK + '/replay', { method: 'POST', body: rec }); await p.close();
       const ctx = await browser.newContext(); const q = await ctx.newPage();
-      await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`); await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
+      await q.goto(`${BASE}/index.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`); await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
       await q.evaluate(async () => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; render(); await aiCheck(); });
       const before = await q.$eval('#aiStatus', e => e.textContent);
       const r = await q.evaluate(async () => { const x = await callModel({ messages: [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }] });
@@ -1862,7 +1862,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       return { label: m[1].content.includes(`[${arch.id} §${c.par} · ${arch.t[langIx()]}]`), sys: m[0].content === RAG_INS() + ' ' + RAG_FMT(), src: r.src.length > 0 && r.src.every(s => DOC_IDS.has(s.doc) && /^\d/.test(s.par)), refused: r.refused }; });
     ok('ragtypes fragments carry the document title; the request is the instruction plus the fixed format; citations still parse', pm.label && pm.sys && pm.src && !pm.refused, JSON.stringify(pm));
     // The document set's names: nothing in the app or the README still describes five documents.
-    const fs = await import('node:fs'), src = fs.readFileSync(path.join(HERE, '..', 'rybex-ai-workshop.html'), 'utf8'), readme = fs.readFileSync(path.join(HERE, '..', 'README.md'), 'utf8');
+    const fs = await import('node:fs'), src = fs.readFileSync(path.join(HERE, '..', 'index.html'), 'utf8'), readme = fs.readFileSync(path.join(HERE, '..', 'README.md'), 'utf8');
     ok('ragtypes no text says PROCES-01…05', !/PROCES-01(…|\.\.\.|-)0?5\b/.test(src + readme));
     const bio = await p.evaluate(() => [0, 1].map(i => { S.lang = i ? 'en' : 'pl'; return PERSONAS().piotr.bio; }));
     ok('ragtypes Piotr Zielak owns what the documents say he owns', bio.every(b => /PROCES-01/.test(b) && /PROCES-06/.test(b) && !/PROCES-0[45]/.test(b)), JSON.stringify(bio));

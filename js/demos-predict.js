@@ -1,5 +1,5 @@
 // js/demos-predict.js - Proces demos of the forecast and machine-failure tracks: split, metrics, cost, process puzzle, lifecycle and their questions.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Hooks in js/demos.js (DEMO_SUBS, vDemos, lifeStages, LIFE_DISC, the loop text, DEMO_DO, demoStartEl), js/tasks.js (PAGE_TASKS)
 // and js/routing-path.js (reqDemos) call the PD_* functions below; each returns null for the other tracks, so RAG keeps its content.
 // Every demo works on the track's own data: DATA.sales (36 months per product) and DATA.sensors (600 minutes, 6 breakdowns).

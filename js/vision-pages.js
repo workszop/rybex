@@ -1,6 +1,6 @@
 // js/vision-pages.js - The vision track's pages outside the lab: the data audit of the company drive (Dane), the drive's file
 // viewer, the "Do zrobienia" tasks of every page and the helper robot's guide.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Data audit: the company drive ───
 function vDataAuditVis(){const F=FILES(),t=team(),el=F.flatMap(g=>g.f).find(f=>f[0]===FSEL)||F[0].f[0],sel=new Set(t.dataFolders||[]);if(VIS.status==='idle')visInit();
  mainEl.innerHTML=pageHead(`${T('Folder zespołu')} – ${esc(t.name||T('Zespół')+' '+S.team)}`,T('Opis projektu, dysk firmy i wyniki zespołu. Na dysku firmy leży wszystko naraz: eksporty z kamer, odrzuty z sortownika, zestaw kontrolny działu jakości, kopie, zdjęcia reklamowe i dokumenty kadrowe.','The project description, the company drive and the team’s results. The company drive holds everything at once: camera exports, sorter rejects, the quality department’s control set, backups, advertising shots and HR files.'))

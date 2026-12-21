@@ -1,5 +1,5 @@
 // js/ai-client.js - AI client: calls through the shared edu-gateway (js/edu-gateway.js), retries, cost, recorded replies.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── AI client ───
 class AiError extends Error{constructor(kind,detail){super(kind);this.kind=kind;this.detail=detail||''}}
 const AI_FATAL=new Set(['example','nocode','bad_code','sessions','rate_limited','replay_miss','budget','network','not_configured','no_embed','aborted']);

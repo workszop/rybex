@@ -1,5 +1,5 @@
 // js/data-predict.js - Data of the forecast and machine-failure tracks: messy exports with traps, the company drive audit and the lab data station.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // The raw exports, the traps (PD_TRAP) and the drive folders (PD_DRIVE, PD_FOLDERS_ALL) live in js/data.js, which loads first.
 // ─── Constants ───
 // Month label → index of the 36-month series, product code in the ERP index → product number, the lab state key per track.

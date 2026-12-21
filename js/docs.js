@@ -1,5 +1,5 @@
 // js/docs.js - The company documents of the RAG task (the DOCS corpus).
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 const DOCS=[
 {id:'ARCH-01',t:['Kontrola szwu puszki, wersja 2 (archiwalna)','Can seam inspection, version 2 (archived)'],p:[[
 'WERSJA ARCHIWALNA, NIEOBOWIĄZUJĄCA. Wersja 2 obowiązywała od 1 marca 2024 do 31 sierpnia 2026 i została zastąpiona wersją 3 (PROCES-01). Dokument zostaje w archiwum tylko do wglądu podczas audytów.',

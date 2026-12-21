@@ -2,7 +2,7 @@
 // fragments, turn every fragment into a vector with a ready embedding model (through the class Worker), keep the vectors in the
 // browser, then ask: the question becomes a vector, the nearest fragments are found by exact cosine similarity and the language
 // model answers only from them. Every number on screen comes from a real operation. No model is trained here.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Questions ───
 // Hidden test questions: one direct, two para, one version, one context, one multi and two out of scope; the example chips and the challenge question stay in the tuning set
 const RAG_TEST_IDX=new Set([8,12,17,22,25,28,33,35,37,39]),RQ_DEV=RQ.filter((_,i)=>!RAG_TEST_IDX.has(i)),RQ_TEST=RQ.filter((_,i)=>RAG_TEST_IDX.has(i));

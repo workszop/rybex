@@ -1,5 +1,5 @@
 // js/views-start.js - Views: home, brief, data folder.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: home ───
 // One memo per task: the same returned lot seen by the person who owns that problem. The brief shows it once a task is chosen; before that nothing is shown in its place.
 const MEMO_TAIL=()=>T('To ćwiczenie na danych warsztatowych: decyzje podejmujcie tak, jak w swoim zakładzie.');

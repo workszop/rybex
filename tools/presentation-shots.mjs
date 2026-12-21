@@ -15,7 +15,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'assets', 'presentation');
 const PORT = 8796, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
 // rooms=0: the plain lab page (the walk-in 3D room would hide the lab controls the shots click and show).
-const APP = `${BASE}/rybex-ai-workshop.html?rooms=0&ai=${encodeURIComponent(MOCK)}`;
+const APP = `${BASE}/index.html?rooms=0&ai=${encodeURIComponent(MOCK)}`;
 const VP = { width: 1440, height: 900 };
 
 // In-page helpers, passed as source so that every shot seeds the app through its own globals (S, normTeam, save, render ...).
@@ -131,7 +131,7 @@ if (!todo.length) { console.log(`No shots to take in mode "${mode}".`); process.
 
 // One real model run against the class Worker (no ?ai: the app uses its default server). Nothing is written unless everything worked.
 async function aiShots(wanted) {
-  const REAL = `${BASE}/rybex-ai-workshop.html?rooms=0`;
+  const REAL = `${BASE}/index.html?rooms=0`;
   const ctx = await browser.newContext({ viewport: VP, deviceScaleFactor: 2 });
   try {
     const p = await ctx.newPage(); const errs = [];
@@ -251,7 +251,7 @@ try {
   taken.forEach(x => byId.set(x.id, x));
   const order = SHOTS.map(x => x.id);
   const shots = [...byId.values()].sort((a, b) => (order.indexOf(a.id) + 1 || 999) - (order.indexOf(b.id) + 1 || 999));
-  const commit = execFileSync('git', ['log', '-1', '--format=%h', '--', 'rybex-ai-workshop.html'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  const commit = execFileSync('git', ['log', '-1', '--format=%h', '--', 'index.html'], { cwd: ROOT, encoding: 'utf8' }).trim();
   fs.writeFileSync(manifestPath, JSON.stringify({ commit, shots }, null, 1) + '\n');
   console.log(`manifest: ${shots.length} shots, app commit ${commit}`);
 } catch (e) {

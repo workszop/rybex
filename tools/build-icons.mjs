@@ -1,6 +1,6 @@
 // Builds vendor/icons.js: only the lucide icons the app names, inlined, so the page needs no icon CDN (~81 KB gzipped).
 // Usage: node tools/build-icons.mjs   (needs network once, to read lucide's UMD build; node 18+)
-// An icon counts as used when its kebab-case name appears as a quoted string in rybex-ai-workshop.html or js/*.js (a superset:
+// An icon counts as used when its kebab-case name appears as a quoted string in index.html or js/*.js (a superset:
 // a few common words match too, which costs a few hundred bytes). After adding a new icon name to the app, rerun this.
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -16,7 +16,7 @@ vm.runInNewContext(code, sandbox);
 const lucide = sandbox.lucide || sandbox.self.lucide || sandbox.window.lucide;
 if (!lucide || !lucide.icons) throw new Error('lucide.icons not found in the UMD build');
 
-const src = ['rybex-ai-workshop.html', ...fs.readdirSync(path.join(ROOT, 'js')).map(f => 'js/' + f)].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+const src = ['index.html', ...fs.readdirSync(path.join(ROOT, 'js')).map(f => 'js/' + f)].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
 const kebab = n => n.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Za-z])([0-9])/g, '$1-$2').toLowerCase();
 const attr = a => Object.entries(a).filter(([k]) => k !== 'key').map(([k, v]) => `${k}="${v}"`).join(' ');
 const used = {};
