@@ -40,4 +40,5 @@
 .vd-up{cursor:pointer}
 .vd-prob-n{display:block}
 .vd-row-b{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start;margin-top:8px}
+.vd-ph{width:72px;aspect-ratio:1;border-radius:var(--r-sm);background:var(--paper-2)}
 .vd-row-b img{width:72px;display:block;border-radius:var(--r-sm);border:1px solid var(--line-2)}

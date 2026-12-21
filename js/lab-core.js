@@ -223,7 +223,12 @@ const aiWanted=k=>AI_TRACKS.includes(k);
 function syncAiBar(){const slot=$('#aiSlot');if(!slot)return;const want=aiWanted(S.sub.lab);
  if(want&&!$('#aiBar')){slot.innerHTML=aiBar();bindAiBar();icons(slot)}else if(!want&&slot.firstChild)slot.innerHTML=''}
 // The team's own success criterion beside the result: shown, never judged (free text).
-const goalLine=k=>{const t=team(),g=t.goal.trim();return t.track===k&&g?`<p class="callout tone-stone edu-block mt" id="goalLine" data-track="${k}"><b>${T('Wasze kryterium sukcesu')}:</b> „${esc(g)}” – ${T('sprawdźcie, czy wynik je spełnia.')}</p>`:''};
+const goalLine=k=>{const t=team(),g=t.goal.trim();if(t.track!==k||!g)return'';
+ // Vision: say in which unit the results are counted, so the criterion can be compared with them.
+ // The defect count comes from the loaded photos or, before they load, from the last saved run.
+ const N=VISION_SPLIT_COUNTS.val,lr=k==='vision'?visLabRuns(t).slice(-1)[0]:null,lv=lr&&lr.res&&lr.res.val,vd=VIS.val.length?VIS.val.filter(i=>i.type!=='ok').length:lv?lv.tp+lv.fn:null,
+  unit=k!=='vision'?'':' '+(vd!=null?T(`Wyniki są liczone na ${N} zdjęciach zestawu ćwiczeniowego: ${vd} wadliwych puszek i ${N-vd} dobrych.`,`The results are counted on the ${N} practice-set photos: ${vd} defective cans and ${N-vd} good ones.`):T(`Wyniki są liczone na ${N} zdjęciach zestawu ćwiczeniowego.`,`The results are counted on the ${N} practice-set photos.`))+(visGoalShift(t)?' '+VIS_GOAL_SHIFT():'');
+ return`<p class="callout tone-stone edu-block mt" id="goalLine" data-track="${k}"><b>${T('Wasze kryterium sukcesu')}:</b> „${esc(g)}” – ${T('sprawdźcie, czy wynik je spełnia.')}${unit}</p>`};
 // ─── Final-test gate: the test opens once one experiment on the practice set is saved ───
 // '' = open. Trainer mode, an already revealed test (old files) and re-reveals after a hide are never gated.
 function revealGate(k){const t=team(),L=testLabOf(t,k);if(S.trainer||!L||L.revealed||L.testViews>0)return'';return t.log.some(l=>l.track===k&&!testSaved(l))?'':'experiment'}

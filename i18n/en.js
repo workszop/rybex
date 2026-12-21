@@ -414,7 +414,6 @@ window.I18N_EN={
 "Np. asystent odpowiada poprawnie na 9 z 10 pytań o procedury i odmawia, gdy odpowiedzi nie ma w dokumentach":"E.g. the assistant answers 9 in 10 procedure questions correctly and declines when the documents hold no answer",
 "Np. prognoza na 6 miesięcy myli się średnio o mniej niż 10%, a w żadnym miesiącu o więcej niż 20%":"E.g. the 6-month forecast is off by less than 10% on average and by no more than 20% in any month",
 "Np. system nadaje właściwą kategorię 9 na 10 reklamacji i nie pomija żadnego zgłoszenia o bezpieczeństwie żywności":"E.g. the system gives the right category to 9 in 10 complaints and misses no food-safety complaint",
-"Np. system wykrywa co najmniej 9 na 10 wadliwych puszek przy najwyżej kilku fałszywych alarmach na zmianę":"E.g. the system catches at least 9 in 10 defective cans with at most a few false alarms per shift",
 "Np. system wykrywa każdą awarię najpóźniej 5 minut po jej początku, przy najwyżej jednym fałszywym alarmie na zmianę":"E.g. the system detects every breakdown at most 5 minutes after it starts, with at most one false alarm per shift",
 "Nr":"No.",
 "O firmie":"About us",
