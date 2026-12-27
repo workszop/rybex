@@ -212,6 +212,62 @@ try {
     await p.screenshot({ path: path.join(SHOTS, 'fixture-panel.png') });
     await p.close();
 
+    // engine.full: a panel in full screen keeps its toggle when the window gets narrow (narrow windows do not offer it otherwise).
+    p = await fresh();
+    await p.click('.room-toolbar [data-station=brief]'); await waitStation(p, 'brief');
+    await p.click('[data-room-full]'); await p.setViewportSize({ width: 800, height: 900 });
+    const isFull = () => p.$eval('.room-panel', e => e.classList.contains('is-full')), fullVis = () => p.locator('[data-room-full]').isVisible();
+    const fn1 = [await isFull(), await fullVis()];
+    if (fn1[1]) await p.click('[data-room-full]');
+    const fn2 = [await isFull(), await fullVis()];
+    ok('engine.full narrowed window: the toggle stays until full screen is left', fn1.join() === 'true,true' && fn2.join() === 'false,false', JSON.stringify([fn1, fn2]));
+    await p.close();
+
+    // engine.toolbar: movement keys on a toolbar button the user moved to leave the camera alone; after closing a panel
+    // (the engine puts the focus back on the toolbar itself) they walk.
+    p = await fresh();
+    await p.focus('.room-toolbar [data-station=data]');
+    const tb0 = await cam(p);
+    for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'w', 'a']) { await p.keyboard.down(k); await p.waitForTimeout(120); await p.keyboard.up(k); }
+    const tb1 = await cam(p);
+    ok('engine.toolbar arrows and WASD on a toolbar button do not move the camera', tb0.every((v, i) => Math.abs(v - tb1[i]) < 1e-6), JSON.stringify([tb0, tb1]));
+    await p.evaluate(() => window.__room.open('data')); await p.waitForTimeout(1300); await p.keyboard.press('Escape'); await waitStation(p, 'none');
+    const tb2 = await cam(p); await p.keyboard.down('ArrowDown'); await p.waitForTimeout(300); await p.keyboard.up('ArrowDown'); const tb3 = await cam(p);
+    ok('engine.toolbar after closing a panel the arrows walk', Math.hypot(tb3[0] - tb2[0], tb3[2] - tb2[2]) > 0.1, JSON.stringify([tb2, tb3]));
+    await p.close();
+
+    // engine.textures: a disposed room frees every texture it uploaded (screens and the shared, cached ones too) and nothing
+    // keeps its renderer: after five mounts no canvas is left in memory. The texture count of a mount does not grow either.
+    for (const track of ['rag', 'complaints', 'vision', 'forecast', 'maint']) {
+      p = await fresh('', undefined, track); await p.waitForTimeout(300);
+      const tx = await p.evaluate(async () => {
+        const live = [], left = []; window.__refs = [];
+        for (let i = 0; i < 5; i++) {
+          if (i) { window.__mount(); await new Promise(r => setTimeout(r, 300)); }
+          const inf = window.__room._debug.info(); live.push(inf.memory.textures);
+          window.__refs.push(new WeakRef(document.querySelector('.room-root canvas')));
+          window.__room.dispose(); left.push(inf.memory.textures);
+        }
+        window.__room = null; return { live, left };
+      });
+      const cdp = await p.context().newCDPSession(p);
+      for (let i = 0; i < 4; i++) { await cdp.send('HeapProfiler.collectGarbage'); await p.waitForTimeout(100); }
+      tx.kept = await p.evaluate(() => window.__refs.filter(r => r.deref()).length);
+      ok(`engine.textures ${track}: five mounts, same texture count, none left after dispose, no canvas kept`, tx.live[0] > 5 && tx.live.every(n => n === tx.live[0]) && tx.left.every(n => n === 0) && tx.kept === 0, JSON.stringify(tx));
+      await p.close();
+    }
+
+    // engine.zeros: a sales history of zeros still draws the forecast room (no 0/0 in the chart scales).
+    p = await fresh('', undefined, 'forecast');
+    const nan = await p.evaluate(async () => {
+      window.__room.dispose(); let bad = 0; const P = CanvasRenderingContext2D.prototype;
+      for (const k of ['lineTo', 'moveTo', 'arc', 'fillRect']) { const f = P[k]; P[k] = function (...a) { if (a.some(v => Number.isNaN(v))) bad++; return f.apply(this, a); }; }
+      const h = document.createElement('div'); h.style.cssText = 'position:fixed;inset:0'; document.body.append(h);
+      const r = Rooms.mount({ host: h, track: 'forecast', lang: 'pl', data: { forecast: { products: ['A'], monthly: Array(18).fill(0) } } }), st = r.status; r.dispose(); return { bad, st };
+    });
+    ok('engine.zeros forecast charts get no NaN from all-zero sales', nan.bad === 0 && nan.st === 'ready', JSON.stringify(nan));
+    await p.close();
+
     // engine.labels: station labels keep a small on-screen size and step aside while a panel is open.
     p = await fresh('', undefined, 'vision');
     await p.waitForTimeout(300);
@@ -656,6 +712,34 @@ try {
       const fb = await p.evaluate(() => ({ rooms: document.querySelectorAll('.room-root').length, proto: !!document.querySelector('#main #labProto'), note: (document.querySelector('#roomNote') || {}).textContent || '', host: document.querySelector('#roomHost').hidden }));
       ok('integration.fallback no WebGL: the flat wizard with a notice, no errors', fb.rooms === 1 && !fb.host && fb.note.length > 10 && ierrs.length === e0, JSON.stringify(fb) + ierrs.slice(e0).join('|'));
       await p.close();
+
+      // integration.contextlost: the WebGL context goes away in the middle of the work -> the flat wizard on the same station, the
+      // same nodes with the typed text and the focus, a running model run untouched; a later render does not try the room again.
+      const e1 = ierrs.length;
+      await fetch(IMOCK + '/reset?delay=400');
+      p = await app('#/lab/complaints');
+      await seedTeam(p, () => { S.ai.code = 'test-code'; AIS.state = 'ready'; const L = lab().compl; L.pool = CM_POOL.filter(x => !x.trap).slice(0, 6).map(x => x.id); L.read = L.pool.slice(); L.anon = { name: 1, phone: 1, mail: 1, addr: 1 }; L.prev = true; });
+      await roomReady(p, 'complaints'); await openSt(p, 'experiment'); await settle(p);
+      await p.evaluate(() => { const s = document.querySelector('#roomHost .room-slot[data-station="experiment"]'), t = document.createElement('textarea'); t.id = 'probeText'; s.firstElementChild.append(t); window.__node = t; });
+      await p.click('#cRun'); await p.waitForFunction(() => !!AIS.run, null, { timeout: 5000 }).catch(() => {});
+      await p.fill('#probeText', 'tekst zespołu');
+      await p.evaluate(() => { document.querySelector('#roomHost canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); });
+      const cl0 = await p.waitForFunction(() => !!document.querySelector('#roomHost .room-root.is-flat'), null, { timeout: 5000 }).then(() => true, () => false);
+      const clost = () => p.evaluate(() => { const r = document.querySelector('#roomHost .room-root'), pn = r.querySelector('.room-panel').getBoundingClientRect(); return { roots: document.querySelectorAll('.room-root').length, cv: r.querySelectorAll('canvas').length, st: r.dataset.roomStation, status: X.room && X.room.handle.status, hostFlat: roomHost.classList.contains('is-flat'), same: document.querySelector('#probeText') === window.__node, v: window.__node.value, vis: window.__node.offsetHeight > 0, focus: document.activeElement === window.__node, run: !!AIS.run, w: Math.round(pn.width), btn3d: document.querySelector('#roomHost [data-room-2d]').offsetWidth > 0, saved: S.rooms, note: (document.querySelector('#roomNote') || {}).textContent || '', toast: toastEl.textContent }; });
+      const c1 = await clost();
+      ok('integration.contextlost lands in the flat wizard on the same station', cl0 && c1.roots === 1 && c1.cv === 0 && c1.st === 'experiment' && c1.status === 'flat' && c1.hostFlat && c1.w > 900 && !c1.btn3d && c1.saved !== false && /2D/.test(c1.toast), JSON.stringify(c1));
+      ok('integration.contextlost the same node keeps its text and focus, the model run goes on', c1.same && c1.v === 'tekst zespołu' && c1.vis && c1.focus && c1.run, JSON.stringify(c1));
+      await p.screenshot({ path: path.join(SHOTS, 'app-context-lost.png') });
+      await p.click('#roomHost [data-room-back]'); const c2 = await station(p); await openSt(p, 'experiment');
+      ok('integration.contextlost the 2D wizard works on (Back opens the previous station)', c2 !== 'experiment', String(c2));
+      await p.waitForFunction(() => !AIS.run, null, { timeout: 60000 }).catch(() => {});
+      await p.evaluate(() => render()); await p.waitForTimeout(500); const c3 = await p.evaluate(() => ({ flat: !!document.querySelector('#roomHost .room-root.is-flat'), cv: document.querySelectorAll('#roomHost canvas.room-canvas').length, note: (document.querySelector('#roomNote') || {}).textContent || '' }));
+      ok('integration.contextlost a later render stays 2D and says why; no errors', c3.flat && c3.cv === 0 && /odśwież/.test(c3.note) && ierrs.length === e1, JSON.stringify(c3) + ierrs.slice(e1).join('|'));
+      await p.reload(); ok('integration.contextlost a reload brings the room back', await roomReady(p, 'complaints'));
+      // Leaving the room on purpose (dispose forces the context loss itself) is not a failure.
+      await p.evaluate(() => go('home')); await p.waitForTimeout(400); await p.evaluate(() => go('lab', 'complaints'));
+      ok('integration.contextlost leaving the lab does not count as a failure', await roomReady(p, 'complaints') && await p.evaluate(() => !X.roomFail));
+      await p.close(); await fetch(IMOCK + '/reset');
 
       // integration.moremetrics: "More metrics" stays open (and closed) across redraws in the room, as on the page (guided.mjs fresh 3).
       const setRange = (p, sel, v) => p.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);

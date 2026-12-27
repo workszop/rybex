@@ -27,7 +27,7 @@ const startServer = async (spawn, port) => {
   return srv;
 };
 
-const BASE_IDS = ['site-home', 'site-news', 'start', 'path-bar', 'cycle', 'brief-memo', 'data', 'demos', 'baseline', 'test-reveal', 'risk', 'golive', 'arch', 'report-gaps', 'badges', 'example', 'team-file'];
+const BASE_IDS = ['site-home', 'site-news', 'start', 'path-bar', 'cycle', 'brief-memo', 'data', 'demos', 'lab-room', 'lab-pick', 'risk', 'golive', 'arch', 'report-gaps', 'badges', 'golive-live', 'final-test', 'ai-card', 'ai-recorded', 'example', 'team-file'];
 
 if (run('shots')) {
   const mf = path.join(DIR, 'manifest.json');
@@ -84,7 +84,7 @@ if (run('deck')) {
   const { chromium } = await import('./node_modules/playwright/index.mjs');
   const PORT = +process.env.P_PORT || 8795, URL_ = `http://127.0.0.1:${PORT}/prezentacja.html`;
   const mfp = path.join(DIR, 'manifest.json');
-  const ids = new Set((fs.existsSync(mfp) ? JSON.parse(fs.readFileSync(mfp, 'utf8')).shots : []).map(s => s.id));
+  const listed = fs.existsSync(mfp) ? JSON.parse(fs.readFileSync(mfp, 'utf8')).shots : [], ids = new Set(listed.map(s => s.id)), altOf = new Map(listed.map(s => [s.id, s.alt]));
   const srv = await startServer(spawn, PORT);
   let browser;
   try {
@@ -118,6 +118,7 @@ if (run('deck')) {
     ok('deck notes plugin registered', info.notes);
     ok('deck has screenshots', info.shots.length >= 18, String(info.shots.length));
     ok('deck shot ids are in the manifest and alts present', info.shots.every(s => ids.has(s.id) && s.alt && s.src === `assets/presentation/${s.id}.webp`), JSON.stringify(info.shots.filter(s => !ids.has(s.id) || !s.alt)));
+    ok('deck alts are the ones the screenshot tool wrote', info.shots.every(s => s.alt === altOf.get(s.id)), info.shots.filter(s => s.alt !== altOf.get(s.id)).map(s => s.id).join());
     const loaded = await page.evaluate(async () => {
       const imgs = [...document.querySelectorAll('img[data-shot]')];
       imgs.forEach(i => { i.loading = 'eager'; });
@@ -140,6 +141,11 @@ if (run('deck')) {
           const kids = [...s.children].filter(c => c.tagName !== 'ASIDE');
           const sb = s.getBoundingClientRect();
           const spill = kids.some(c => { const r = c.getBoundingClientRect(); return r.bottom > sb.bottom + 1 || r.right > sb.right + 1; });
+          // A picture can spill out of its (shrinking) frame without growing the slide: check every picture too, and that headings stay on one line.
+          const img = imgs.find(im => { const r = im.getBoundingClientRect(); return r.bottom > sb.bottom + 1 || r.right > sb.right + 1 || r.top < sb.top - 1; });
+          const h = s.querySelector('h1, h2');
+          if (img) out.push(`${s.dataset.slide} picture ${img.dataset.shot}`);
+          if (h && h.getClientRects().length && h.getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(h).lineHeight) * Reveal.getScale()) out.push(`${s.dataset.slide} heading wraps`);
           if (s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1 || spill) out.push(`${s.dataset.slide} ${s.scrollHeight}>${s.clientHeight}`);
         }
         return out;
@@ -194,6 +200,35 @@ if (run('deck')) {
     ok('deck URL text visible on the QR slide with the qrcode request blocked', vis.shown && vis.current && !vis.hasQr, JSON.stringify(vis));
     ok('deck blocked qrcode leaves no page errors besides the failed request', !B.errors.some(e => /ReferenceError|TypeError/.test(e)), B.errors.join(' | '));
     await B.ctx.close();
+    // No internet: every request outside this server refused at once, or never answered (a venue network that drops packets).
+    // The deck must be ready before the 4 s boot failsafe, with the QR code and the speaker view, and ask the internet only for fonts.
+    for (const how of ['refused', 'silent']) {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      const p = await ctx.newPage(), out = [], errors = [];
+      p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      p.on('pageerror', e => errors.push('page error: ' + e));
+      await p.route(u => u.hostname !== '127.0.0.1', rt => { out.push(rt.request().url()); if (how === 'refused') return rt.abort(); });
+      const t0 = Date.now();
+      await p.goto(URL_, { waitUntil: 'commit' });
+      await p.waitForSelector('html.deck-ready', { timeout: 15000 });
+      const ms = Date.now() - t0;
+      ok(`deck offline (${how}) is ready before the 4 s failsafe`, ms < 3500, ms + ' ms');
+      ok(`deck offline (${how}) asks the internet only for fonts`, out.every(u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u)), out.join(' '));
+      ok(`deck offline (${how}) has no errors besides the refused fonts`, errors.every(e => /Failed to load resource/.test(e)) && errors.length <= out.length, errors.join(' | '));
+      const st = await p.evaluate(async () => {
+        const bad = []; Reveal.configure({ transition: 'none' });
+        for (let i = 0; i < Reveal.getTotalSlides(); i++) {
+          Reveal.slide(i); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const s = Reveal.getCurrentSlide(), imgs = [...s.querySelectorAll('img')]; await Promise.all(imgs.map(im => im.decode().catch(() => null)));
+          const sb = s.getBoundingClientRect(), r = [...s.children].filter(c => c.tagName !== 'ASIDE').concat(imgs).map(c => c.getBoundingClientRect());
+          if (!(sb.height > 0) || imgs.some(im => !im.naturalWidth) || r.some(x => x.bottom > sb.bottom + 1 || x.right > sb.right + 1)) bad.push(s.dataset.slide);
+        }
+        return { bad, qr: !!document.querySelector('#qr svg'), notes: !!Reveal.getPlugin('notes') };
+      });
+      ok(`deck offline (${how}) lays out every slide with fallback fonts`, st.bad.length === 0, st.bad.join());
+      ok(`deck offline (${how}) has the QR code and the notes plugin`, st.qr && st.notes, JSON.stringify(st));
+      await ctx.close();
+    }
   } catch (e) { ok('deck probe ran', false, String(e && e.message)); }
   finally { if (browser) await browser.close(); srv.kill(); }
 }
@@ -212,13 +247,17 @@ if (run('facts')) {
     await app.waitForFunction(() => typeof PATH_STEPS === 'function' && typeof trMeta === 'function');
     const A = await app.evaluate(() => {
       S.lang = 'pl';
+      // The path depends on the task: read it for every track, and for a team that has not chosen one yet.
+      const pathOf = k => PATH_STEPS(normTeam({ track: k })).map(s => ({ id: s.id, label: s.label, min: s.min }));
       return {
-        steps: PATH_STEPS().map(s => ({ id: s.id, label: s.label, min: s.min })),
+        paths: Object.fromEntries(Object.keys(trMeta()).map(k => [k, pathOf(k)])), before: pathOf(null).length,
         tracks: Object.fromEntries(Object.entries(trMeta()).map(([k, v]) => [k, v.title])),
         badges: BADGES().length,
         senders: [...new Set(Object.values(TASK_MEMOS()).map(m => m.sender.split(',')[0].trim()))],
       };
     });
+    // Go-live is named after the track's product („Wdrożenie: kamera na linii”): the deck's step is „Wdrożenie”, the products are on its slide.
+    A.steps = A.paths.rag.map(s => ({ ...s, label: s.id === 'deploy' ? s.label.split(':')[0] : s.label }));
     const deck = await ctx.newPage();
     await deck.goto(`${BASE}/prezentacja.html`, { waitUntil: 'load' });
     await deck.waitForSelector('html.deck-ready', { timeout: 15000 });
@@ -232,13 +271,20 @@ if (run('facts')) {
         tracks: [...document.querySelectorAll('[data-track]')].map(e => ({ k: e.dataset.track, t: txt(e) })),
         total: tot ? tot.dataset.total : null, totalText: txt(tot),
         pathItems: [...document.querySelectorAll('[data-slide=path] [data-path-step]')].map(e => ({ id: e.dataset.pathStep, min: e.dataset.min, t: txt(e) })),
+        eyebrows: sl.filter(s => s.dataset.step).map(s => txt(s.querySelector('.eyebrow'))),
+        products: Object.fromEntries([...document.querySelectorAll('[data-slide=golive] [data-golive]')].map(e => [e.dataset.golive, txt(e)])),
+        before: document.querySelector('[data-slide=pathbar] [data-before]')?.dataset.before, pathbar: txt(bySlide('pathbar')), pathTitle: txt(bySlide('path')?.querySelector('h2')), recapItems: document.querySelectorAll('[data-slide=recap] ol > li').length,
         recap: txt(bySlide('recap')),
         badges: txt(bySlide('badges')), memos: txt(bySlide('memos')),
-        fills: [...document.querySelectorAll('.fill')].map(f => ({ n: sl.indexOf(f.closest('section[data-slide]')) + 1, t: txt(f) })),
       };
     });
     const html = fs.readFileSync(path.join(ROOT, 'prezentacja.html'), 'utf8');
-    ok('facts app exposes nine steps', A.steps.length === 9, String(A.steps.length));
+    ok('facts app exposes ten steps on every track', Object.values(A.paths).every(p => p.length === 10), JSON.stringify(Object.entries(A.paths).map(([k, p]) => [k, p.length])));
+    ok('facts ids, minutes and labels are the same on every track (go-live: the word before the colon)', Object.values(A.paths).every(p => p.map(s => s.id + s.min + (s.id === 'deploy' ? s.label.split(':')[0] : s.label)).join() === A.steps.map(s => s.id + s.min + s.label).join()));
+    for (const [k, p] of Object.entries(A.paths)) { const prod = p.find(s => s.id === 'deploy').label.split(':')[1].trim(); ok(`facts go-live slide names „${prod}” for ${k}`, (D.products[k] || '').includes(prod), D.products[k]); }
+    ok(`facts path-bar notes give the count before a task is chosen (${A.before})`, +D.before === A.before && D.pathbar.includes(`liczy ${A.before} kroków, a po wyborze zadania ${A.steps.length}`), String(D.before));
+    ok('facts step eyebrows count the steps and the minutes', D.eyebrows.join('|') === A.steps.map((s, i) => `Krok ${i + 1} z ${A.steps.length} · ok. ${s.min} min`).join('|'), D.eyebrows.join('|'));
+    ok('facts path title and cheat sheet have every step', D.pathTitle.includes(`${A.steps.length} krokach`) && D.recapItems === A.steps.length, `${D.pathTitle} / ${D.recapItems}`);
     for (const s of A.steps) {
       const d = D.steps.find(x => x.id === s.id);
       ok(`facts step ${s.id} has a slide`, !!d);
@@ -252,7 +298,7 @@ if (run('facts')) {
     ok('facts step slides run in path order', D.steps.map(x => x.id).join() === A.steps.map(x => x.id).join(), D.steps.map(x => x.id).join());
     const sum = A.steps.reduce((a, s) => a + s.min, 0);
     ok(`facts path total is the sum of minutes (${sum})`, +D.total === sum, String(D.total));
-    const hm = `${Math.floor(sum / 60)} h ${sum % 60} min`;
+    const hm = `${sum} min, czyli ` + (sum % 60 ? `${Math.floor(sum / 60)} h ${sum % 60} min` : `${sum / 60} godziny`);
     ok(`facts path total shows „${hm}”`, D.totalText.includes(hm), D.totalText);
     for (const [k, title] of Object.entries(A.tracks)) {
       const items = D.tracks.filter(x => x.k === k);
@@ -262,8 +308,8 @@ if (run('facts')) {
     ok(`facts badges slide states ${A.badges}`, new RegExp(`(^|\\D)${A.badges}(\\D|$)`).test(D.badges), D.badges.slice(0, 120));
     for (const name of A.senders) ok(`facts memo slide names ${name}`, D.memos.includes(name));
     ok('facts no em-dash in the deck', !html.includes(String.fromCharCode(0x2014)));
-    ok('facts at most four placeholders (filling them in is fine)', D.fills.length <= 4, String(D.fills.length));
-    console.log('  INFO placeholders:'); D.fills.forEach(f => console.log(`    slide ${f.n}: ${f.t}`));
+    ok('facts no placeholder left to fill in', !/\[\s*uzupełnij|class="fill"|TODO|XXX/i.test(html));
+    ok('facts no library from a CDN', !/<(script|link)[^>]+(jsdelivr|unpkg|cdnjs)/.test(html));
     const mf = JSON.parse(fs.readFileSync(path.join(DIR, 'manifest.json'), 'utf8'));
     let head = '';
     try { head = execFileSync('git', ['log', '-1', '--format=%h', '--', 'index.html'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { /* no git */ }

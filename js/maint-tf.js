@@ -14,7 +14,7 @@ function mtfFeatures(rows,keys,win){const D=keys.length*3,a=new Float32Array(row
 // cfg: {f: {sensor: 1|0}, win, hidden: units of the hidden layer (0 = logistic regression), rounds}. rows: DATA.sensors (600 minutes).
 // Failures are rare (about 1 minute in 7), so each failure minute counts as much as all normal minutes together in the loss.
 // step(k): k rounds of Adam over minutes 0–299; curve[r] = [share wrong on the learning minutes, on the check minutes] at threshold .5.
-// p: the model's failure probability for each of the 600 minutes, after the last step. evaluate(thr) gives the shop-floor numbers.
+// p: the model's failure score (shown as a probability; inflated by the class weights above) for each of the 600 minutes, after the last step. evaluate(thr) gives the shop-floor numbers.
 function mtfTrainer(cfg,rows){const keys=Object.keys(cfg.f).filter(k=>cfg.f[k]),F=mtfFeatures(rows,keys,cfg.win),D=F.D,N=rows.length,st=tfStats(F.a.subarray(0,MTF_TRAIN*D),MTF_TRAIN,D);
  const Z=tfZ(F.a,N,D,st),XA=tf.tensor2d(Z,[N,D]),X=XA.slice([0,0],[MTF_TRAIN,D]),yl=rows.map(r=>r.anomaly?1:0),pos=yl.slice(0,MTF_TRAIN).reduce((a,b)=>a+b,0)||1;
  const Y=tf.tensor2d(yl.slice(0,MTF_TRAIN),[MTF_TRAIN,1]),Wt=tf.tensor2d(yl.slice(0,MTF_TRAIN).map(v=>v?(MTF_TRAIN-pos)/pos:1),[MTF_TRAIN,1]),net=tf.sequential();

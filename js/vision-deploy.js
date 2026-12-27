@@ -18,7 +18,7 @@ const VD_PROBLEMS=()=>[['dent',T('Wgniecione puszki dojechały do sieci. Czy kam
 const vdDrift=(t=team())=>{const pk=visPickedRun(t);return!!pk&&visCfgDiff(pk.cfg,visCfgNow(t.lab.vision)).length>0};
 // Waits until the trained model is in memory (it retrains silently after a reload); null if the settings are not trained.
 async function visModelWait(){await visFeatures();const L=lab().vision,pk=visPickedRun(team());if(!visTrained(L)&&pk)visRefit(L,pk.cfg);
- for(let i=0;i<600;i++){const M=visModel(lab().vision);if(M)return M;if(!visTrained(lab().vision))return null;await new Promise(r=>setTimeout(r,100))}return null}
+ for(let i=0;i<600;i++){const L2=lab().vision,M=visModel(L2);if(M)return M;if(!visTrained(L2)||X.visReFail===visSig(L2))return null;await new Promise(r=>setTimeout(r,100))}return null}
 // ─── The go-live view ───
 function vVisGolive(){const t=team(),pk=visPickedRun(t),D=vdSess(),P=VD_PROBLEMS(),chk=D.checks||{};X.aiHook=null;visInit();
  mainEl.innerHTML=pageHead(nm('golive'),T('Wasz model stoi przy linii 2: każda puszka przejeżdża przed kamerą, a model decyduje, czy ją odrzucić. Sprawdźcie sami, czy rozwiązałby problemy z notatki, od której zaczął się projekt. Test końcowy zrobicie potem w części „Wyniki i raport”.','Your model stands at line 2: every can passes the camera and the model decides whether to reject it. Check yourselves whether it would solve the problems from the memo the project started with. You run the final test afterwards in “Results and report”.'))
@@ -69,7 +69,7 @@ function vdStats(){const o=$('#vdStats');if(!o)return;const L=X.vdLine.log,D=vdS
  const by=t=>{const a=L.filter(x=>x.it.type===t);return[a.filter(x=>x.a!=='ok').length,a.length]};
  $$('[data-pn]').forEach(s=>{const k=s.dataset.pn;if(k==='stops'){const g=L.filter(x=>!x.it.bad).length;s.textContent=g?T(` Na linii: ${fa} ${plural(fa,['fałszywy alarm','fałszywe alarmy','fałszywych alarmów'],[])} na ${g} ${plural(g,['dobrej puszce','dobrych puszkach','dobrych puszkach'],[])}.`,` On the line: ${fa} false alarms on ${g} good cans.`):''}else{const[h,a]=by(k);s.textContent=a?T(` Na linii: odrzucone ${h} z ${a}.`,` On the line: rejected ${h} of ${a}.`):''}})}
 // The team's own photo: drawn to the working size, described by MobileNet and judged by the deployed model.
-async function vdOwn(url){const o=$('#vdOwn');if(!o)return;let M=null;try{M=await visModelWait()}catch(e){console.error('vdOwn',e)}
+async function vdOwn(url){const o=$('#vdOwn');if(!o)return;if(vdDrift()){o.innerHTML=`<p class="hint">${T('Najpierw przywróćcie ustawienia wybranej wersji (wyżej) – inaczej zdjęcie oceniłby inny model niż wdrożony.','First put back the picked version’s settings (above) – otherwise another model than the deployed one would judge the photo.')}</p>`;return}let M=null;try{M=await visModelWait()}catch(e){console.error('vdOwn',e)}
  if(!M){o.innerHTML=`<p class="hint">${VIS.status==='error'?esc(visionPhotoStatus()):T('Model nie jest jeszcze gotowy.','The model is not ready yet.')}</p>`;return}
  o.innerHTML=`<p class="hint">${T('MobileNet opisuje wasze zdjęcie…','MobileNet describes your photo…')}</p>`;
  try{const[e]=await vtfEmbedAll([url]),p=M.prob(e),thr=visThr(lab().vision),a=VIS_CLASSES[visAnswer(p,thr)];

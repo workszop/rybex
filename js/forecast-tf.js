@@ -17,6 +17,8 @@ function ftfSamples(series,cut,win){const xs=[],ys=[];
 // step(k) runs k rounds (one round = one Adam step over all samples); curve[r] = [error % on the training months,
 // error % on the hidden months (null when h = 0)]; forecast(ahead = h) = the next months after the training part, predicted one
 // after another (each prediction feeds the next). h = 0 trains on every month (the go-live planner forecasts forecast(6)).
+// A forecast is kept between 0 and 3 × the best training month: sales cannot be negative, and an overfitted model fed with
+// its own forecasts can run away. M.clamped = it happened in the last forecast (the lab then says so).
 function ftfTrainer(cfg,y,others,h){const cut=y.length-h,win=Math.min(cfg.win,cut-2),series=cfg.pool?[y,...others]:[y],S=ftfSamples(series,cut,win),n=S.ys.length,D=win+12;
  const flat=new Float32Array(n*D);S.xs.forEach((x,i)=>flat.set(x,i*D));const st=tfStats(flat,n,D);for(let j=win;j<D;j++){st.mu[j]=0;st.sd[j]=1}
  const X=tf.tensor2d(tfZ(flat,n,D,st),[n,D]),Y=tf.tensor2d(S.ys,[n,1]),sc=y.slice(0,cut).reduce((a,b)=>a+b,0)/cut,net=tf.sequential();
@@ -26,7 +28,7 @@ function ftfTrainer(cfg,y,others,h){const cut=y.length-h,win=Math.min(cfg.win,cu
  // In-sample fit for the product's own training months (one step ahead), and the recursive forecast of the hidden months.
  const own=ftfSamples([y],cut,win),on=own.ys.length,OX=tf.tensor2d(tfZ(Float32Array.from(own.xs.flat()),on,D,st),[on,D]);
  const fitted=()=>{const p=tf.tidy(()=>net.predict(OX)),d=p.dataSync();p.dispose();return Array.from(d,v=>v*sc)};
- const forecast=(ahead=h)=>{const hist=y.slice(0,cut).map(v=>v/sc),o=[];for(let k=0;k<ahead;k++){const t=cut+k,m=(FTF_START+t)%12,v=one([...hist.slice(hist.length-win),...Array.from({length:12},(_,j)=>j===m?1:0)]);hist.push(v);o.push(v*sc)}return o};
+ const top=3*Math.max(...y.slice(0,cut))/sc,forecast=(ahead=h)=>{const hist=y.slice(0,cut).map(v=>v/sc),o=[];M.clamped=false;for(let k=0;k<ahead;k++){const t=cut+k,m=(FTF_START+t)%12,raw=one([...hist.slice(hist.length-win),...Array.from({length:12},(_,j)=>j===m?1:0)]),v=Math.min(top,Math.max(0,raw));if(v!==raw)M.clamped=true;hist.push(v);o.push(v*sc)}return o};
  // Error % over the months with sales; a month at 0 (e.g. a gap left as 0) has no percentage error and is skipped.
  const pct=(a,b)=>{let s=0,n=0;a.forEach((v,i)=>{if(b[i]>0){s+=Math.abs(v-b[i])/b[i];n++}});return n?s/n*100:null};
  const M={cfg:{...cfg,win},n,round:0,curve:[],net,fitted,forecast,

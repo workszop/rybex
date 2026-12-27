@@ -6,13 +6,15 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FFD500'/%3E%3Cpath d='M13 7.5c2-2.5 5.5-3 8-2-1.5 1.2-2.4 2.8-2.6 4.6z' fill='%231C1917'/%3E%3Cpath d='M2.5 16.5C4.5 7.5 15.5 5 22 12.5l6.5-5.5c-.9 3-1.4 6-1.4 9.5s.5 6.5 1.4 9.5L22 20.5C15.5 28 4.5 25.5 2.5 16.5z' fill='%231C1917'/%3E%3Ccircle cx='9.5' cy='14.5' r='2.8' fill='%23FFD500'/%3E%3C/svg%3E">
 <title>Rybex AI – prezentacja warsztatów</title>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<!-- reveal.js 5.1.0 and the QR generator are vendored (vendor/reveal, vendor/qrcode): the deck needs no internet. -->
+<link rel="stylesheet" href="vendor/reveal/reveal.css">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<!-- Fonts are an enhancement: media="print" keeps the stylesheet from blocking the page when the network is down. -->
+<link rel="stylesheet" id="webFonts" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" onerror="this.dataset.failed='1'">
 
-<!-- Boot gate: hidden until reveal.js has laid out the deck and fonts are in (failsafe 4 s). -->
+<!-- Boot gate: hidden until reveal.js has laid out the deck and the fonts are in or given up (at most 1.5 s; failsafe 4 s). -->
 <style>
   @keyframes boot-reveal { to { visibility: visible; } }
   html:not(.deck-ready) body { visibility: hidden; animation: boot-reveal 0s 4s forwards; }
@@ -25,7 +27,7 @@
    ============================================================ */
 :root {
   /* ---- Brand fonts ---- */
-  --font-display: 'Outfit', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'Raleway', 'IBM Plex Sans', system-ui, sans-serif;
   --font-sans:    'IBM Plex Sans', system-ui, -apple-system, sans-serif;
   --font-mono:    'Roboto Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
@@ -205,10 +207,6 @@ html, body { background: var(--paper); }
 .reveal .tracks { list-style: none; padding: 0; margin: 0; gap: var(--sp-3); }
 .reveal .tracks li { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: .5em .9em; }
 
-/* placeholder chip: text the organiser still has to fill in */
-.reveal .fill { display: inline-block; background: var(--yellow); color: var(--ink);
-  font-family: var(--font-mono); font-size: .8em; padding: .05em .5em; border-radius: var(--r-xs); }
-
 /* screenshot frames: any aspect ratio scales into the free slide area, never overflows */
 .reveal .shots { flex: 1 1 0; min-height: 0; width: 100%; display: flex; gap: var(--sp-6);
   align-items: center; justify-content: center; }
@@ -219,6 +217,7 @@ html, body { background: var(--paper); }
   max-height: calc(var(--slide-h) * .8);  /* in slide units only: reveal already scales the slide to the window */
   border-radius: var(--r-md); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg);
   background: var(--surface); }
+.reveal .where ~ .shots img { max-height: calc(var(--slide-h) * .75); }  /* room for the „Gdzie / Gotowe, gdy” line */
 /* two shots side by side: each gets half the column */
 .reveal .shots figure:only-child { flex-basis: 100%; }
 
@@ -243,6 +242,7 @@ html, body { background: var(--paper); }
 .reveal .split .col { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
 .reveal .split .col .shots { height: auto; flex: 0 0 auto; }
 .reveal .split.arch-golive { grid-template-columns: 1.5fr 1fr; }
+.reveal .split.live { grid-template-columns: 2.1fr 1fr; }
 .reveal .split ul { margin: 0; padding-left: 1.1em; font-size: .86em; }
 .reveal .split li + li { margin-top: var(--sp-4); }
 .reveal .pts { font-size: .92em; }
@@ -250,12 +250,12 @@ html, body { background: var(--paper); }
 .reveal .slides section:not(.centerme):not(:has(> section)) > ul.under { flex: 0 0 auto; margin: var(--sp-6) 0 0; padding-left: 1.1em; font-size: .84em;
   display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3) var(--sp-10); }
 
-/* slide 5: five tasks */
-.reveal .tracks li { display: grid; grid-template-columns: 13em 1fr; gap: var(--sp-5); align-items: baseline; font-size: .9em; }
+/* five tasks */
+.reveal .tracks li { display: grid; grid-template-columns: 14em 1fr; gap: var(--sp-5); align-items: baseline; font-size: .9em; }
 .reveal .tracks li b { color: var(--ink); font-family: var(--font-display); font-weight: 600; }
 
-/* slide 7: the nine steps */
-.reveal .slides section:not(.centerme):not(:has(> section)) > ol.path, .reveal .path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); flex: 1 1 auto; align-content: center; width: 100%; }
+/* the path: ten steps in two columns, read down the left one first; bars are 4 px a minute */
+.reveal .slides section:not(.centerme):not(:has(> section)) > ol.path, .reveal .path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: var(--sp-3) var(--sp-6); flex: 1 1 auto; align-content: center; width: 100%; }
 .reveal .path li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-sm);
   padding: 14px 18px 16px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 4px; align-items: center; }
 .reveal .path .n { grid-row: span 2; width: 1.9em; height: 1.9em; border-radius: 50%; background: var(--yellow); color: var(--ink);
@@ -266,7 +266,7 @@ html, body { background: var(--paper); }
 .reveal .total { margin: var(--sp-5) 0 0; font-size: .92em; }
 .reveal .total b { font-family: var(--font-display); color: var(--ink); }
 
-/* slide 28: cheat sheet */
+/* cheat sheet */
 .reveal .slides section:not(.centerme):not(:has(> section)) > ol.recap { display: block; margin: 0; padding-left: 1.4em; columns: 2; column-gap: var(--sp-10); font-size: .74em; }
 .reveal .recap li { break-inside: avoid; margin: 0 0 var(--sp-4); }
 .reveal .recap b { color: var(--ink); font-family: var(--font-display); font-weight: 600; }
@@ -294,7 +294,6 @@ html, body { background: var(--paper); }
       <p class="eyebrow">Warsztaty Rybex AI</p>
       <h1>Jak prowadzić projekt AI w&nbsp;firmie</h1>
       <p class="sub">Warsztaty na przykładzie firmy Rybex – producenta konserw rybnych</p>
-      <p class="sub"><span class="fill">[uzupełnij: data warsztatów]</span></p>
       <p class="url"><a href="./">rybex.warsztaty-ai.com</a></p>
       <p class="phone-hint">Na telefonie obróćcie ekran poziomo.</p>
     </div>
@@ -337,7 +336,7 @@ html, body { background: var(--paper); }
       <li data-track="forecast"><b>Prognozowanie popytu</b><span>miesięczna historia sprzedaży → prognoza na kolejne miesiące</span></li>
       <li data-track="maint"><b>Wykrywanie awarii maszyn</b><span>odczyty czujników: temperatura, ciśnienie, drgania → alarm anomalii</span></li>
     </ul>
-    <aside class="notes">Zadanie wybieracie w kroku 3. Strzałka pokazuje, co system dostaje na wejściu i co ma oddać. W asystencie wiedzy i reklamacjach budujecie rozwiązanie na gotowym modelu językowym, którego nie trenujecie. W wizji, prognozie popytu i awariach maszyn trenujecie własny model w przeglądarce. Niezależnie od wyboru przechodzicie te same dziewięć kroków.</aside>
+    <aside class="notes">Zadanie wybieracie w kroku 2. Strzałka pokazuje, co system dostaje na wejściu i co ma oddać. W asystencie wiedzy i reklamacjach budujecie rozwiązanie na gotowym modelu językowym, którego nie trenujecie. W wizji, prognozie popytu i awariach maszyn trenujecie własny model w przeglądarce. Niezależnie od wyboru przechodzicie te same dziesięć kroków.</aside>
   </section>
 
   <section data-slide="memos">
@@ -352,146 +351,172 @@ html, body { background: var(--paper); }
         <li><b>Awarie maszyn:</b> Anna Bór, utrzymanie ruchu</li>
       </ul>
     </div>
-    <aside class="notes">Po wyborze zadania w Opisie projektu pojawia się notatka służbowa od osoby z firmy. Zrzut pokazuje notatkę Magdy Kruk do zadania „Analiza reklamacji”. Notatka mówi, co się stało i co macie sprawdzić, a na końcu zawsze prosi o uczciwą ocenę, czy taki system może działać w zakładzie. Do tej oceny wrócicie we wnioskach raportu.</aside>
+    <aside class="notes">Po wyborze zadania w Opisie projektu pojawia się notatka służbowa od osoby z firmy. Zrzut pokazuje notatkę Magdy Kruk do zadania „Analiza reklamacji”. Notatka mówi, co się stało i co macie sprawdzić, a na końcu zawsze prosi o uczciwą ocenę, czy taki system może działać w zakładzie. Do problemów z notatki wrócicie w kroku 9, przy wdrożeniu, a ocenę zapiszecie po teście końcowym w kroku 10.</aside>
   </section>
 
   <!-- ===================== Jak biegnie dzień ===================== -->
 
   <section data-slide="path" class="tight">
     <p class="eyebrow">Plan</p>
-    <h2>Ścieżka w 9 krokach</h2>
+    <h2>Ścieżka w 10 krokach</h2>
     <ol class="path push">
-      <li data-path-step="join" data-min="10"><span class="n">1</span><span class="lb">Przydział i strona firmy</span><span class="mn"><span class="bar" style="width:20px"></span>10 min</span></li>
-      <li data-path-step="task" data-min="10"><span class="n">2</span><span class="lb">Wybór zadania</span><span class="mn"><span class="bar" style="width:20px"></span>10 min</span></li>
-      <li data-path-step="cycle" data-min="10"><span class="n">3</span><span class="lb">Cykl projektu</span><span class="mn"><span class="bar" style="width:20px"></span>10 min</span></li>
-      <li data-path-step="data" data-min="15"><span class="n">4</span><span class="lb">Dane zadania</span><span class="mn"><span class="bar" style="width:30px"></span>15 min</span></li>
-      <li data-path-step="demos" data-min="20"><span class="n">5</span><span class="lb">Proces</span><span class="mn"><span class="bar" style="width:40px"></span>20 min</span></li>
-      <li data-path-step="build" data-min="25"><span class="n">6</span><span class="lb">Laboratorium, runda 1</span><span class="mn"><span class="bar" style="width:50px"></span>25 min</span></li>
-      <li data-path-step="iterate" data-min="30"><span class="n">7</span><span class="lb">Rundy 2–3 i test</span><span class="mn"><span class="bar" style="width:60px"></span>30 min</span></li>
-      <li data-path-step="risk" data-min="20"><span class="n">8</span><span class="lb">Ryzyka i wdrożenie</span><span class="mn"><span class="bar" style="width:40px"></span>20 min</span></li>
-      <li data-path-step="report" data-min="15"><span class="n">9</span><span class="lb">Raport i wystąpienie</span><span class="mn"><span class="bar" style="width:30px"></span>15 min</span></li>
+      <li data-path-step="join" data-min="10"><span class="n">1</span><span class="lb">Przydział i strona firmy</span><span class="mn"><span class="bar" style="width:40px"></span>10 min</span></li>
+      <li data-path-step="task" data-min="10"><span class="n">2</span><span class="lb">Wybór zadania</span><span class="mn"><span class="bar" style="width:40px"></span>10 min</span></li>
+      <li data-path-step="cycle" data-min="10"><span class="n">3</span><span class="lb">Cykl projektu</span><span class="mn"><span class="bar" style="width:40px"></span>10 min</span></li>
+      <li data-path-step="data" data-min="15"><span class="n">4</span><span class="lb">Dane zadania</span><span class="mn"><span class="bar" style="width:60px"></span>15 min</span></li>
+      <li data-path-step="demos" data-min="20"><span class="n">5</span><span class="lb">Proces</span><span class="mn"><span class="bar" style="width:80px"></span>20 min</span></li>
+      <li data-path-step="build" data-min="25"><span class="n">6</span><span class="lb">Laboratorium, runda 1</span><span class="mn"><span class="bar" style="width:100px"></span>25 min</span></li>
+      <li data-path-step="iterate" data-min="30"><span class="n">7</span><span class="lb">Rundy 2–3 i wybór wersji</span><span class="mn"><span class="bar" style="width:120px"></span>30 min</span></li>
+      <li data-path-step="risk" data-min="20"><span class="n">8</span><span class="lb">Architektura i decyzje</span><span class="mn"><span class="bar" style="width:80px"></span>20 min</span></li>
+      <li data-path-step="deploy" data-min="20"><span class="n">9</span><span class="lb">Wdrożenie</span><span class="mn"><span class="bar" style="width:80px"></span>20 min</span></li>
+      <li data-path-step="report" data-min="20"><span class="n">10</span><span class="lb">Test końcowy i raport</span><span class="mn"><span class="bar" style="width:80px"></span>20 min</span></li>
     </ol>
-    <p class="total pull" data-total="155">Razem <b>155 min, czyli 2 h 35 min</b></p>
-    <aside class="notes">Całe warsztaty to dziewięć kroków, w tej kolejności. Minuty pochodzą z aplikacji i są orientacyjne, na pasku ścieżki zobaczycie na przykład „ok. 10 min”. Najdłużej siedzicie w laboratorium: kroki 6 i 7 to razem 55 minut. Wszystko razem daje 2 godziny 35 minut.</aside>
+    <p class="total pull" data-total="180">Razem <b>180 min, czyli 3 godziny</b></p>
+    <aside class="notes">Całe warsztaty to dziesięć kroków, w tej kolejności, takich samych w każdym zadaniu. Minuty pochodzą z aplikacji i są orientacyjne, na pasku ścieżki zobaczycie na przykład „ok. 10 min”. Najdłużej siedzicie w laboratorium: kroki 6 i 7 to razem 55 minut. Po laboratorium zostają trzy kroki, razem godzina: architektura, wdrożenie oraz test końcowy z raportem. Zostawcie sobie na nie czas. Wszystko razem daje 3 godziny.</aside>
   </section>
 
   <section data-slide="pathbar" class="tight">
     <p class="eyebrow">Nawigacja</p>
     <h2>Pasek ścieżki pokazuje, gdzie jesteście</h2>
-    <div class="shots push"><figure><img data-shot="path-bar" src="assets/presentation/path-bar.webp" alt="Pasek ścieżki na początku pracy: krok 1 z 9, podpowiedź, żeby podać nazwę zespołu, i przycisk następnego kroku." loading="eager"></figure></div>
+    <div class="shots push"><figure><img data-shot="path-bar" src="assets/presentation/path-bar.webp" alt="Pasek ścieżki po wyborze zadania: krok 2 z 10, podpowiedź, żeby wpisać kryterium sukcesu, i żółty przycisk." loading="eager"></figure></div>
     <ul class="under pull">
-      <li>„Jesteś tutaj: krok 1 z 9” i orientacyjny czas kroku</li>
+      <li>„Jesteś tutaj: krok 2 z 10” i orientacyjny czas kroku</li>
       <li>„Następny krok”: co teraz zrobić</li>
       <li>żółty przycisk prowadzi dalej albo pokazuje, co kliknąć</li>
-      <li>pasek tylko podpowiada: menu i klawisze 1–7 działają zawsze</li>
+      <li>kropki po lewej otwierają listę wszystkich kroków</li>
     </ul>
-    <aside class="notes">Pod nagłówkiem aplikacji jest pasek ścieżki. Kropki to dziewięć kroków, zielone są zrobione. Żółty przycisk po prawej, „Dalej: …”, zabiera was do następnego kroku, a jeśli już tam jesteście, pokazuje, co kliknąć. Na samym początku, jak na zrzucie, mówi „Podajcie nazwę zespołu”. Pasek niczego nie blokuje: możecie chodzić po menu, jak chcecie, ale gdy nie wiecie, co dalej, patrzcie na pasek.</aside>
+    <aside class="notes" data-before="9">Pod nagłówkiem aplikacji jest pasek ścieżki. Kropki to kroki, zielone są zrobione, a po kliknięciu rozwija się lista wszystkich kroków. Dopóki nie wybierzecie zadania, pasek liczy 9 kroków, a po wyborze zadania 10, bo dochodzi wdrożenie. Zrzut pokazuje zespół, który wybrał już zadanie i ma wpisać kryterium sukcesu. Żółty przycisk po prawej zabiera was do następnego kroku, a jeśli już tam jesteście, pokazuje, co kliknąć. Po menu u góry możecie chodzić, jak chcecie. Tylko w laboratorium stanowiska otwierają się po kolei. Gdy nie wiecie, co dalej, patrzcie na pasek i na ramkę „Do zrobienia” na górze strony.</aside>
   </section>
 
   <section data-slide="join" data-step="join" data-min="10">
-    <p class="eyebrow">Krok 1 z 9 · ok. 10 min</p>
+    <p class="eyebrow">Krok 1 z 10 · ok. 10 min</p>
     <h2>Krok 1 – Przydział i strona firmy</h2>
     <p class="where"><span><b>Gdzie</b>Start, potem strona firmy Rybex</span><span><b>Gotowe, gdy</b>kliknęliście „Zaczynamy” i przeczytaliście aktualność o zwrocie partii</span></p>
     <div class="shots"><figure><img data-shot="start" src="assets/presentation/start.webp" alt="Strona startowa aplikacji Rybex przed rozpoczęciem: karta „Zanim zaczniecie” z przyciskiem „Zaczynamy” i karta strony firmy." loading="eager"></figure></div>
-    <aside class="notes">Aplikacja ma osiem miejsc na zespoły. Wybierzcie swój numer w polu „Zespół”, wpiszcie nazwę w karcie „Zanim zaczniecie” i kliknijcie „Zaczynamy”, tak jak na zrzucie. Nazwa nie blokuje dalszej pracy, ale bez niej raport będzie miał puste miejsce. Potem otwórzcie stronę firmy Rybex z karty obok i przeczytajcie aktualność o zwrocie partii. Od tej chwili duży żółty przycisk na stronie startowej prowadzi do następnego kroku.</aside>
+    <aside class="notes">Aplikacja ma osiem miejsc na zespoły. Wybierzcie swój numer w polu „Zespół”, wpiszcie nazwę w karcie „Zanim zaczniecie” i kliknijcie „Zaczynamy”, tak jak na zrzucie. Nazwa nie blokuje dalszej pracy, ale bez niej raport będzie miał puste miejsce. Potem otwórzcie stronę firmy Rybex z karty obok i przeczytajcie aktualność o zwrocie partii. Ramka „Do zrobienia” na górze strony pokazuje, co zostało. Od tej chwili duży żółty przycisk na stronie startowej prowadzi do następnego kroku.</aside>
   </section>
 
   <section data-slide="task" data-step="task" data-min="10">
-    <p class="eyebrow">Krok 2 z 9 · ok. 10 min</p>
+    <p class="eyebrow">Krok 2 z 10 · ok. 10 min</p>
     <h2>Krok 2 – Wybór zadania</h2>
     <p class="where"><span><b>Gdzie</b>Opis projektu</span><span><b>Gotowe, gdy</b>zadanie jest wybrane, a kryterium sukcesu wpisane</span></p>
     <div class="shots"><figure><img data-shot="brief-memo" src="assets/presentation/brief-memo.webp" alt="Notatka służbowa o zwróconej partii konserw: nadawca, adresat, data, temat i opis sprawy." loading="eager"></figure></div>
-    <aside class="notes">W Opisie projektu wybieracie jedno z pięciu zadań i wtedy pojawia się notatka od osoby z firmy. Przeczytajcie ją uważnie, bo mówi, na czym tej osobie zależy. Potem wpiszcie kryterium sukcesu: jedno zdanie, po którym poznacie, że projekt się udał. W reklamacjach notatka podpowiada na przykład, że najważniejsze są zgłoszenia o bezpieczeństwie żywności.</aside>
+    <aside class="notes">W Opisie projektu wybieracie jedno z pięciu zadań i wtedy pojawia się notatka od osoby z firmy. Przeczytajcie ją uważnie, bo mówi, na czym tej osobie zależy. Potem wpiszcie kryterium sukcesu: jedno zdanie z liczbą, po którym poznacie, że projekt się udał. Wrócicie do niego po teście końcowym. W reklamacjach notatka podpowiada na przykład, że najważniejsze są zgłoszenia o bezpieczeństwie żywności.</aside>
   </section>
 
   <section data-slide="cycle" data-step="cycle" data-min="10">
-    <p class="eyebrow">Krok 3 z 9 · ok. 10 min</p>
+    <p class="eyebrow">Krok 3 z 10 · ok. 10 min</p>
     <h2>Krok 3 – Cykl projektu</h2>
-    <p class="where"><span><b>Gdzie</b>Proces → Cykl projektu</span><span><b>Gotowe, gdy</b>odpowiecie poprawnie na pytania pod demonstracją</span></p>
-    <div class="shots"><figure><img data-shot="cycle" src="assets/presentation/cycle.webp" alt="Demonstracja cyklu projektu AI: etapy od problemu biznesowego do wdrożenia i monitoringu." loading="eager"></figure></div>
-    <aside class="notes">To krótka demonstracja etapów projektu AI, od problemu biznesowego do wdrożenia i monitoringu. Pod nią są dwa pytania sprawdzające i krok jest zaliczony, gdy odpowiecie na oba poprawnie. Nie musicie nic wiedzieć wcześniej, demonstracja wszystko pokazuje. Ten cykl to też plan waszego dnia.</aside>
+    <p class="where"><span><b>Gdzie</b>Proces → Cykl projektu</span><span><b>Gotowe, gdy</b>każdy z 6 etapów ma dobrą odpowiedź na pytanie i waszą odpowiedź z dyskusji</span></p>
+    <div class="shots"><figure><img data-shot="cycle" src="assets/presentation/cycle.webp" alt="Cykl projektu: sześć etapów od zadania do wdrożenia, a przy pierwszym etapie pytanie sprawdzające i pole na odpowiedź zespołu z dyskusji." loading="eager"></figure></div>
+    <aside class="notes">Projekt AI ma sześć etapów: zadanie, dane, metoda, prototyp, ocena i wdrożenie. Przy każdym jest jedno pytanie sprawdzające i jedno pytanie do dyskusji w zespole. Na pytanie do dyskusji wpisujecie jedno albo dwa zdania, własne przy każdym etapie. Pytania dotyczą waszego zadania, dlatego wybraliście je wcześniej. Nie musicie nic wiedzieć przed startem, a gdy odpowiedź jest zła, próbujecie jeszcze raz. Ten cykl to też plan waszego dnia.</aside>
   </section>
 
   <section data-slide="data" data-step="data" data-min="15">
-    <p class="eyebrow">Krok 4 z 9 · ok. 15 min</p>
+    <p class="eyebrow">Krok 4 z 10 · ok. 15 min</p>
     <h2>Krok 4 – Dane zadania</h2>
-    <p class="where"><span><b>Gdzie</b>Dane</span><span><b>Gotowe, gdy</b>otworzycie plik danych swojego zadania</span></p>
-    <div class="shots"><figure><img data-shot="data" src="assets/presentation/data.webp" alt="Strona danych zadania „Awarie maszyn”: lista plików i karta danych z odczytami czujników." loading="eager"></figure></div>
-    <aside class="notes">W zakładce Dane jest folder z plikami wszystkich zadań. Otwórzcie plik swojego zadania, a przycisk „Dalej” na pasku sam go wskaże. Tu widać dane zadania „Wykrywanie awarii maszyn”, czyli odczyty czujników. Zanim zaczniecie cokolwiek liczyć, przyjrzyjcie się, co w tych danych jest i czego brakuje.</aside>
+    <p class="where"><span><b>Gdzie</b>Dane</span><span><b>Gotowe, gdy</b>zaznaczyliście właściwe foldery i wszystkie wskaźniki są zielone</span></p>
+    <div class="shots"><figure><img data-shot="data" src="assets/presentation/data.webp" alt="Strona Dane zadania „Wykrywanie awarii maszyn”: dysk firmy z dwoma zaznaczonymi folderami, zielone wskaźniki wyboru i karta zbioru danych." loading="eager"></figure></div>
+    <aside class="notes">Zaczynacie od przeglądu dysku firmy. Leży na nim wszystko naraz: potrzebne dane, stare kopie, pliki z innej linii i dokumenty kadrowe. Otwierajcie foldery i pliki, a potem zaznaczcie te foldery, które przydadzą się w waszym zadaniu. Przycisk „Sprawdźcie wybór folderów” pokazuje trzy wskaźniki. Poprawiajcie wybór, aż wszystkie będą zielone. Uważajcie na dane osobowe. Na zrzucie zespół od awarii maszyn zaznaczył logi czujników i raporty serwisowe. Zielone wskaźniki nie znaczą, że dane są czyste: błędy w samych plikach znajdziecie dopiero w laboratorium.</aside>
   </section>
 
   <section data-slide="demos" data-step="demos" data-min="20">
-    <p class="eyebrow">Krok 5 z 9 · ok. 20 min</p>
+    <p class="eyebrow">Krok 5 z 10 · ok. 20 min</p>
     <h2>Krok 5 – Proces</h2>
-    <p class="where"><span><b>Gdzie</b>Proces, zakładki oznaczone „do zrobienia”</span><span><b>Gotowe, gdy</b>pytania pod demonstracjami waszego zadania są zaliczone</span></p>
-    <div class="shots"><figure><img data-shot="demos" src="assets/presentation/demos.webp" alt="Demonstracja miar jakości modelu: suwak progu decyzji, suwak odsetka wadliwych puszek i wykres." loading="eager"></figure></div>
-    <aside class="notes">Każde zadanie wymaga trochę innych demonstracji. Wszystkie mają podział danych i miary jakości, w zadaniach z modelem językowym dochodzą „Tokeny i koszt”, a asystent wiedzy ma jeszcze „Jak działa RAG”. Po każdej demonstracji są dwa pytania. Tu uczycie się pojęć potrzebnych w laboratorium, ta prezentacja ich nie tłumaczy. Zrzut pokazuje demonstrację miar jakości z suwakiem progu.</aside>
+    <p class="where"><span><b>Gdzie</b>Proces, zakładki waszego zadania</span><span><b>Gotowe, gdy</b>wszystkie części są zaliczone, a w „Ryzykach” są co najmniej 4 odpowiedzi</span></p>
+    <div class="shots"><figure><img data-shot="demos" src="assets/presentation/demos.webp" alt="Część „Próg alarmu” w Procesie: lista „Do zrobienia”, suwak progu i wykres z trzema awariami maszyn." loading="eager"></figure></div>
+    <aside class="notes">Tu uczycie się pojęć potrzebnych w laboratorium, ta prezentacja ich nie tłumaczy. Każde zadanie ma własne ćwiczenia, ale zawsze chodzi o cztery rzeczy: jak podzielić dane, jak mierzyć jakość, ile to kosztuje i jak działa rozwiązanie. Najpierw robicie ćwiczenie, potem odpowiadacie na pytania pod nim. Piąta część to karty ryzyk, o nich na następnym slajdzie. Zrzut pokazuje część „Próg alarmu” z zadania o awariach maszyn: przesuwacie suwak i patrzycie, ile awarii model wykryje, a ile razy zaalarmuje bez powodu.</aside>
+  </section>
+
+  <section data-slide="risk">
+    <p class="eyebrow">Krok 5 z 10 · ciąg dalszy</p>
+    <h2>Karty ryzyk są częścią Procesu</h2>
+    <p class="where"><span><b>Gdzie</b>Proces → Ryzyka</span><span><b>Gotowe, gdy</b>są odpowiedzi na co najmniej 4 z 5 kart</span></p>
+    <div class="shots"><figure><img data-shot="risk" src="assets/presentation/risk.webp" alt="Karty ryzyk w zadaniu „Analiza reklamacji” (dane osobowe, zmyślona obietnica) z wybraną odpowiedzią i widocznym komentarzem." loading="eager"></figure></div>
+    <aside class="notes">Karty ryzyk to krótkie sytuacje z Rybexu, dopasowane do waszego zadania. Każdą opowiada ktoś z firmy, a wy wybieracie, co robicie. Po wyborze widzicie komentarz. Zespół ze zrzutu wybrał przy danych osobowych odpowiedź A, a komentarz pokazuje, czego ona nie załatwia. Odpowiedź możecie zmienić. Kart jest pięć, do zaliczenia kroku wystarczą cztery. Wasze odpowiedzi trafiają do raportu.</aside>
   </section>
 
   <section data-slide="base" data-step="build" data-min="25">
-    <p class="eyebrow">Krok 6 z 9 · ok. 25 min</p>
+    <p class="eyebrow">Krok 6 z 10 · ok. 25 min</p>
     <h2>Krok 6 – Laboratorium, runda 1</h2>
-    <p class="where"><span><b>Gdzie</b>Laboratorium</span><span><b>Gotowe, gdy</b>pierwsza wersja rozwiązania jest uruchomiona, a wynik zapisany w dzienniku</span></p>
-    <div class="shots"><figure><img data-shot="baseline" src="assets/presentation/baseline.webp" alt="Laboratorium asystenta wiedzy firmowej: pasek pięciu kroków (Zadanie, Dokumenty firmy, Budowa bazy wiedzy, Eksperymenty, Test końcowy), karta „Krok 2 · Dane” i karta „Budowa: jak powstaje to rozwiązanie”." loading="eager"></figure></div>
-    <aside class="notes">Każde laboratorium to ćwiczenie w pięciu krokach: Zadanie, Dane, Budowa, Eksperyment, Wynik. Pasek kroków na górze laboratorium pokazuje, co już zrobiliście. W tym kroku ścieżki budujecie pierwszą wersję rozwiązania, uruchamiacie ją i zapisujecie wynik w dzienniku. Pierwsza wersja może zostać przy ustawieniach startowych. W reklamacjach piszecie polecenie dla modelu językowego i pokazujecie mu oznaczone przykłady, a w asystencie wiedzy budujecie bazę wiedzy: wybieracie dokumenty, aplikacja tnie je na fragmenty, a gotowy model zamienia każdy fragment na wektor, czyli listę liczb oddającą jego sens. Potem asystent szuka fragmentów najbliższych pytaniu i odpowiada tylko na ich podstawie. Tych modeli nie trenujecie. W wizji, prognozie popytu i awariach maszyn klikacie „Wytrenujcie model”: aplikacja uczy model na danych w przeglądarce i pokazuje, czego się nauczył. Wynik ma dwie główne liczby i krótkie omówienie, pozostałe miary są pod „Więcej miar”. Laboratorium otwiera się jako pokój 3D z pięcioma stanowiskami, po jednym na krok; przycisk „Widok 2D” pokazuje zwykłą stronę. Na zrzucie widok 2D laboratorium asystenta wiedzy firmowej: pasek pięciu kroków i karta „Budowa: jak powstaje to rozwiązanie”.</aside>
+    <p class="where"><span><b>Gdzie</b>Laboratorium, stanowiska 1–4</span><span><b>Gotowe, gdy</b>pierwsza wersja rozwiązania jest uruchomiona, a wynik zapisany w dzienniku</span></p>
+    <div class="shots"><figure><img data-shot="lab-room" src="assets/presentation/lab-room.webp" alt="Laboratorium wykrywania awarii maszyn jako pokój 3D: hala z pięcioma ponumerowanymi stanowiskami i podpowiedzią, co zrobić teraz." loading="eager"></figure></div>
+    <aside class="notes">Laboratorium otwiera się jako pokój 3D z pięcioma stanowiskami: Zadanie, Dane, Budowa, Eksperyment i Wyniki. Otwierają się po kolei, a na dole widać, co zrobić teraz. Kto woli zwykłą stronę, klika „Widok 2D”: praca jest ta sama. W tym kroku ścieżki budujecie pierwszą wersję rozwiązania, uruchamiacie ją i zapisujecie wynik w dzienniku. Pierwsza wersja może zostać przy ustawieniach startowych, to wasz punkt odniesienia. W reklamacjach piszecie polecenie dla modelu językowego i pokazujecie mu oznaczone przykłady. W asystencie wiedzy budujecie bazę wiedzy: wybieracie dokumenty, aplikacja tnie je na fragmenty, a gotowy model zamienia każdy fragment na wektor, czyli listę liczb oddającą jego sens. Potem asystent szuka fragmentów najbliższych pytaniu i odpowiada tylko na ich podstawie. Tych modeli nie trenujecie. W wizji, prognozie popytu i awariach maszyn uczycie własny model na danych, w przeglądarce. Zrzut pokazuje pokój zadania o awariach maszyn.</aside>
   </section>
 
   <section data-slide="iterate" data-step="iterate" data-min="30">
-    <p class="eyebrow">Krok 7 z 9 · ok. 30 min</p>
-    <h2>Krok 7 – Rundy 2–3 i test</h2>
-    <p class="where"><span><b>Gdzie</b>Laboratorium</span><span><b>Gotowe, gdy</b>są co najmniej 3 eksperymenty; w wizji, asystencie wiedzy i reklamacjach także wynik testu w dzienniku</span></p>
-    <div class="shots"><figure><img data-shot="test-reveal" src="assets/presentation/test-reveal.webp" alt="Laboratorium analizy reklamacji po odsłonięciu testu końcowego: polecenie i liczba przykładów są zablokowane, test służy tylko do oceny końcowej." loading="eager"></figure></div>
-    <aside class="notes">Teraz poprawiacie pierwszą wersję. Uruchomcie rozwiązanie na zestawie ćwiczeniowym, obejrzyjcie pomyłki, zmieńcie jedną rzecz i uruchomcie ponownie. Zapiszcie co najmniej trzy eksperymenty. W wizji, asystencie wiedzy i reklamacjach jest ukryty test końcowy: da się go odsłonić, gdy w dzienniku jest już jeden eksperyment na zestawie ćwiczeniowym. Odsłaniacie go raz, na końcu, sprawdzacie na nim model i od razu zapisujecie wynik, bo samo odsłonięcie nie zalicza kroku. Gdy test jest widoczny, ustawienia rozwiązania są zablokowane. Prognoza popytu i awarie maszyn nie mają ukrytego testu: tam każdy eksperyment jest od razu sprawdzany na miesiącach albo minutach, których model nie widział, więc krok kończą trzy zapisane eksperymenty. Na zrzucie laboratorium reklamacji tuż po odsłonięciu testu końcowego.</aside>
+    <p class="eyebrow">Krok 7 z 10 · ok. 30 min</p>
+    <h2>Krok 7 – Rundy 2–3 i wybór wersji</h2>
+    <p class="where"><span><b>Gdzie</b>Laboratorium, stanowiska 4 i 5</span><span><b>Gotowe, gdy</b>są co najmniej 3 eksperymenty i wybrana wersja, którą wdrażacie</span></p>
+    <div class="shots"><figure><img data-shot="lab-pick" src="assets/presentation/lab-pick.webp" alt="Ostatnie stanowisko laboratorium, „Wybór wersji do wdrożenia”: zapisane eksperymenty z wynikami i wnioskami zespołu, trzeci oznaczony jako wdrażana wersja." loading="eager"></figure></div>
+    <aside class="notes">Teraz poprawiacie pierwszą wersję. Obejrzyjcie pomyłki, zmieńcie jedną rzecz, uruchomcie rozwiązanie ponownie i zapiszcie wynik. Potrzebujecie co najmniej trzech eksperymentów. Na ostatnim stanowisku porównujecie zapisane wyniki i wybieracie wersję, którą wdrażacie. Na zrzucie zespół od awarii maszyn wybrał trzeci eksperyment: wykrywa wszystkie awarie bez fałszywych alarmów, choć alarm przychodzi trochę później. Testu końcowego w laboratorium nie ma. Zrobicie go dopiero po wdrożeniu, w kroku 10, na danych, których model nie widział.</aside>
   </section>
 
   <section data-slide="model">
     <p class="eyebrow">Laboratorium</p>
     <h2>Model językowy w laboratorium</h2>
-    <div class="shots stack">
-      <figure><img data-shot="ai-bar" src="assets/presentation/ai-bar.webp" alt="Karta „Model językowy przez API” ze stanem „połączono”, liczbą tokenów, kosztem i czasem odpowiedzi." loading="eager"></figure>
-      <figure class="grow"><img data-shot="ai-run" src="assets/presentation/ai-run.webp" alt="Laboratorium analizy reklamacji po jednym przebiegu modelu na zestawie deweloperskim: trafność, wykrywanie zagrożeń, koszt i czas." loading="eager"></figure>
+    <div class="shots">
+      <figure><img data-shot="ai-card" src="assets/presentation/ai-card.webp" alt="Karta „Model językowy przez serwer zajęć” przed połączeniem: pole na kod zajęć, wybór modelu, przycisk „Połącz” i przycisk „Przejdźcie dalej bez kodu”." loading="eager"></figure>
+      <figure><img data-shot="ai-recorded" src="assets/presentation/ai-recorded.webp" alt="Laboratorium analizy reklamacji po przebiegu na nagranych odpowiedziach modelu: 11 z 16 trafionych kategorii, 4 z 4 zgłoszeń o bezpieczeństwie żywności, koszt przebiegu." loading="eager"></figure>
     </div>
-    <aside class="notes">W asystencie wiedzy i reklamacjach rozwiązanie budujecie na gotowym modelu językowym. Wizja, prognoza popytu i awarie maszyn trenują własny model w przeglądarce i serwera zajęć nie potrzebują. Łączycie się w karcie modelu językowego kodem zajęć, który podam na sali. Za wywołania nie płacicie, a limit na zespół jest ustawiony z góry. Wywołania idą przez serwer zajęć, więc klucz API nie trafia do przeglądarki. Każdy przebieg pokazuje tokeny, koszt i średni czas odpowiedzi. Na dole jeden przebieg modelu na reklamacjach, z poleceniem zmienionym przez zespół. Bez połączenia z serwerem zajęć modelu nie uruchomicie: gdy serwer jest niedostępny, laboratorium pokazuje najwyżej nagrane odpowiedzi dla ustawień domyślnych. Oba zrzuty pochodzą ze starszej wersji aplikacji: zestaw ćwiczeniowy nazywa się na nich „deweloperski”, a przycisku „Porównajcie modele” i zdania o pracy bez połączenia w tej postaci już w aplikacji nie ma.</aside>
+    <aside class="notes">Ten slajd dotyczy asystenta wiedzy i reklamacji, bo tam rozwiązanie działa na gotowym modelu językowym. Wizja, prognoza popytu i awarie maszyn uczą własny model w przeglądarce i kodu nie potrzebują. Na pierwszym stanowisku wpisujecie kod zajęć, który podam na sali, i klikacie „Połącz”. Za wywołania nie płacicie, a limit na zespół jest ustawiony z góry. Wywołania idą przez serwer zajęć, więc klucz do modelu nie trafia do przeglądarki. Bez kodu też da się pracować: „Przejdźcie dalej bez kodu” włącza nagrane odpowiedzi modelu, ale tylko dla ustawień domyślnych. Zrzut po prawej to właśnie pierwszy eksperyment w reklamacjach na nagranych odpowiedziach: 11 z 16 trafionych kategorii i wszystkie 4 zgłoszenia o bezpieczeństwie żywności wykryte. Z kodem zobaczycie też średni czas odpowiedzi.</aside>
   </section>
 
-  <section data-slide="risk" data-step="risk" data-min="20">
-    <p class="eyebrow">Krok 8 z 9 · ok. 20 min</p>
-    <h2>Krok 8 – Ryzyka i wdrożenie</h2>
-    <p class="where"><span><b>Gdzie</b>Proces → Ryzyka, potem Architektura</span><span><b>Gotowe, gdy</b>co najmniej 4 karty ryzyk i 4 decyzje wdrożeniowe</span></p>
-    <div class="shots"><figure><img data-shot="risk" src="assets/presentation/risk.webp" alt="Karty ryzyk projektu AI (dane osobowe, halucynacje) z wybraną odpowiedzią i widocznym uzasadnieniem." loading="eager"></figure></div>
-    <aside class="notes">Karty ryzyk to krótkie sytuacje z Rybexu: dane osobowe, halucynacja, AI Act, stronniczość i prompt injection. Każdą opowiada ktoś z firmy, a wy wybieracie, co robicie. Po wyborze widzicie komentarz. Zespół ze zrzutu wybrał odpowiedź A, a komentarz pokazuje, czego ona nie załatwia. Odpowiedzcie na co najmniej cztery karty, potem przejdźcie do Architektury.</aside>
-  </section>
-
-  <section data-slide="architecture">
-    <p class="eyebrow">Architektura</p>
-    <h2>Architektura i cztery decyzje przed wdrożeniem</h2>
+  <section data-slide="architecture" data-step="risk" data-min="20">
+    <p class="eyebrow">Krok 8 z 10 · ok. 20 min</p>
+    <h2>Krok 8 – Architektura i decyzje</h2>
+    <p class="where"><span><b>Gdzie</b>Architektura</span><span><b>Gotowe, gdy</b>schemat jest złożony, a cztery decyzje podjęte</span></p>
     <div class="split arch-golive">
       <div class="col">
         <div class="shots"><figure><img data-shot="arch" src="assets/presentation/arch.webp" alt="Schemat blokowy architektury rozwiązania złożony z wybranych komponentów." loading="eager"></figure></div>
         <ul>
           <li>Gdzie ma działać model: w zakładzie czy w chmurze?</li>
-          <li>Kto decyduje o zatrzymaniu linii albo maszyny?</li>
+          <li>Kto zatwierdza to, co podpowiada model?</li>
           <li>Co oglądacie co tydzień po wdrożeniu?</li>
           <li>Jak często wracacie do oceny modelu?</li>
         </ul>
       </div>
-      <div class="shots"><figure><img data-shot="golive" src="assets/presentation/golive.webp" alt="Cztery decyzje przed uruchomieniem na linii dla zadania „Awarie maszyn”, wszystkie z odpowiedzią i widoczną konsekwencją." loading="eager"></figure></div>
+      <div class="shots"><figure><img data-shot="golive" src="assets/presentation/golive.webp" alt="Cztery decyzje wdrożeniowe w zadaniu „Wykrywanie awarii maszyn”, wszystkie z odpowiedzią i widoczną konsekwencją." loading="eager"></figure></div>
     </div>
-    <aside class="notes">W zakładce Architektura składacie schemat blokowy z komponentów, od źródeł danych do integracji i utrzymania, i eksportujecie go jako SVG lub PNG. Na tej samej stronie są cztery decyzje: gdzie działa model, kto decyduje o zatrzymaniu linii, co oglądacie po wdrożeniu i jak często wracacie do oceny modelu. Nie ma tu dobrych ani złych odpowiedzi, każda ma swoją cenę, którą widać od razu. Schemat po lewej pochodzi z zadania analizy reklamacji, a decyzje po prawej z zadania awarii maszyn: zespół zdecydował, że maszynę zatrzymuje operator, ale nie dodał do schematu „Weryfikacji przez człowieka”, więc aplikacja ostrzega, że schemat i decyzja mówią co innego.</aside>
+    <aside class="notes">Wersja do wdrożenia jest wybrana, więc teraz planujecie, jak ma działać w zakładzie. Składacie schemat z gotowych komponentów, od źródeł danych do integracji i utrzymania. Na tej samej stronie, na dole, są cztery decyzje. Pytanie o zatwierdzanie brzmi trochę inaczej w każdym zadaniu, na przykład kto może zatrzymać maszynę albo kto sprawdza odpowiedź dla klienta. Nie ma tu dobrych ani złych odpowiedzi, każda ma swoją cenę, którą widać od razu. Schemat po lewej pochodzi z zadania analizy reklamacji, a decyzje po prawej z zadania awarii maszyn. Zespół zdecydował, że maszynę zatrzymuje operator, ale nie dodał do schematu „Weryfikacji przez człowieka”, więc aplikacja ostrzega, że schemat i decyzja mówią co innego.</aside>
   </section>
 
-  <section data-slide="report" data-step="report" data-min="15" class="tight">
-    <p class="eyebrow">Krok 9 z 9 · ok. 15 min</p>
-    <h2>Krok 9 – Raport i wystąpienie</h2>
-    <p class="where"><span><b>Gdzie</b>Wyniki i raport</span><span><b>Gotowe, gdy</b>raport jest wyeksportowany (HTML albo Markdown)</span></p>
-    <div class="shots push"><figure><img data-shot="report-gaps" src="assets/presentation/report-gaps.webp" alt="Lista „W raporcie brakuje jeszcze”: nazwa zespołu, zapisany wynik z laboratorium, schemat architektury, decyzje wdrożeniowe, karty ryzyk i nieodhaczone pozycje, każda z odnośnikiem." loading="eager"></figure></div>
+  <section data-slide="golive" data-step="deploy" data-min="20">
+    <p class="eyebrow">Krok 9 z 10 · ok. 20 min</p>
+    <h2>Krok 9 – Wdrożenie</h2>
+    <p class="where"><span><b>Gdzie</b>Wdrożenie</span><span><b>Gotowe, gdy</b>wypróbowaliście system i oceniliście 4 problemy z notatki</span></p>
+    <div class="split live">
+      <div class="shots"><figure><img data-shot="golive-live" src="assets/presentation/golive-live.webp" alt="Strona Wdrożenie zadania „Wizyjna kontrola jakości”: puszka przed kamerą z decyzją modelu, ostatnie puszki na taśmie i liczniki wykrytych wad oraz fałszywych alarmów." loading="eager"></figure></div>
+      <ul>
+        <li data-golive="vision"><b>Wizja:</b> kamera na linii</li>
+        <li data-golive="rag"><b>Asystent wiedzy:</b> czat z asystentem</li>
+        <li data-golive="complaints"><b>Reklamacje:</b> skrzynka reklamacji</li>
+        <li data-golive="forecast"><b>Prognoza:</b> panel planisty</li>
+        <li data-golive="maint"><b>Awarie maszyn:</b> panel alarmów</li>
+      </ul>
+    </div>
+    <aside class="notes">Wasza wersja z laboratorium działa tu jak gotowe narzędzie dla ludzi z firmy, w każdym zadaniu inne. Wypróbujcie je: zadajcie asystentowi własne pytania, posortujcie skrzynkę i dopiszcie swoje zgłoszenia, puśćcie linię przed kamerą, zaplanujcie zamówienie albo odtwórzcie minuty z alarmami. Potem wróćcie do notatki z kroku 2. Przy każdym z czterech problemów zaznaczcie, czy system pomaga. „Nie pomaga” też jest dobrą odpowiedzią. Na zrzucie kamera na linii 2: model obejrzał 30 puszek, wykrył 5 z 6 wad i dwa razy zaalarmował bez powodu.</aside>
+  </section>
+
+  <section data-slide="report" data-step="report" data-min="20">
+    <p class="eyebrow">Krok 10 z 10 · ok. 20 min</p>
+    <h2>Krok 10 – Test końcowy i raport</h2>
+    <p class="where"><span><b>Gdzie</b>Wyniki i raport</span><span><b>Gotowe, gdy</b>wynik testu i wniosek są zapisane, a raport wyeksportowany</span></p>
+    <div class="shots"><figure><img data-shot="final-test" src="assets/presentation/final-test.webp" alt="Test końcowy na stronie Wyniki i raport: 17 z 18 wad wykrytych, 4 fałszywe alarmy na 42 dobrych puszkach, omówienie wyniku i lista pomyłek ze zdjęciami." loading="eager"></figure></div>
+    <aside class="notes">Test końcowy robicie raz, na wdrożonej wersji i na danych, których model nie widział. Potem ustawień laboratorium nie da się już zmienić. Aplikacja pokazuje wynik i wyjaśnia każdą pomyłkę. Porównajcie wynik z kryterium sukcesu z kroku 2, zaznaczcie, czy system można wdrożyć, dopiszcie wniosek i zapiszcie. Test może wypaść gorzej niż laboratorium i to normalne. Na zrzucie zespół od wizji wykrył 17 z 18 wad, ale ma 4 fałszywe alarmy, a w laboratorium miał 2. Dalej na tej samej stronie jest raport.</aside>
+  </section>
+
+  <section data-slide="export" class="tight">
+    <p class="eyebrow">Krok 10 z 10 · ciąg dalszy</p>
+    <h2>Raport: uzupełnijcie puste miejsca</h2>
+    <div class="shots push"><figure><img data-shot="report-gaps" src="assets/presentation/report-gaps.webp" alt="Lista „W raporcie brakuje jeszcze”: między innymi nazwa zespołu, wybór danych, wynik z laboratorium, wdrożenie, test końcowy i karty ryzyk, każda pozycja z odnośnikiem." loading="eager"></figure></div>
     <ul class="under pull">
-      <li>lista kontrolna i notatki do każdej części</li>
       <li>„W raporcie brakuje jeszcze”: odnośniki do pustych miejsc</li>
+      <li>lista kontrolna: odhaczcie to, co już widać w waszej pracy</li>
       <li>„Wyeksportujcie raport (HTML)” albo Markdown</li>
       <li>eksport działa zawsze, puste miejsca zostają puste</li>
     </ul>
-    <aside class="notes">Na stronie Wyniki i raport odhaczacie listę kontrolną i dopisujecie notatki. Przycisk „Odhaczcie pozycje widoczne już w waszej pracy” zaznacza to, co aplikacja widzi sama. Nad przyciskami eksportu jest lista „W raporcie brakuje jeszcze”, a każda pozycja prowadzi do miejsca, które trzeba uzupełnić. Na zrzucie zespół nie wpisał nawet nazwy, dlatego lista jest długa.</aside>
+    <aside class="notes">Nad przyciskami eksportu jest lista „W raporcie brakuje jeszcze”, a każda pozycja prowadzi do miejsca, które trzeba uzupełnić. Na zrzucie zespół dopiero zaczyna i nie wpisał nawet nazwy, dlatego lista jest długa. Niżej jest lista kontrolna z miejscem na notatki. Przycisk „Odhaczcie pozycje widoczne już w waszej pracy” zaznacza to, co aplikacja widzi sama. Na warsztatach nie musicie odhaczać wszystkiego. Na końcu eksportujecie raport, to zamyka ścieżkę.</aside>
   </section>
 
   <!-- ===================== Zasady ===================== -->
@@ -501,18 +526,18 @@ html, body { background: var(--paper); }
     <h2>Zasady uczciwego eksperymentu</h2>
     <ul class="pts">
       <li>Najpierw pierwsza wersja, potem eksperymenty: zmieniacie jedną rzecz naraz.</li>
-      <li>Test końcowy odsłaniacie raz, na końcu. Każde odsłonięcie się liczy.</li>
+      <li>Test końcowy robicie raz, na wdrożonej wersji. Po nim ustawień już nie zmieniacie.</li>
       <li>Od trzeciego eksperymentu zapis w dzienniku wymaga jednozdaniowego wniosku.</li>
       <li>Przed każdą zmianą obejrzyjcie pomyłki: one podpowiadają, co poprawić.</li>
     </ul>
-    <aside class="notes">To rytm pracy w laboratorium: zbudować, sprawdzić pomyłki, zmienić jedną rzecz. Testu i wniosków pilnuje aplikacja. Licznik „Test końcowy oglądany” pokazuje, ile razy zespół zajrzał do testu, i ta liczba trafia do raportu. Wnioski z eksperymentów też idą do raportu, więc piszcie je tak, żeby zrozumiał je ktoś z firmy. Każdy wynik oglądacie osobno: ile przypadków się udało i gdzie są pomyłki.</aside>
+    <aside class="notes">To rytm pracy w laboratorium: zbudować, sprawdzić pomyłki, zmienić jedną rzecz. Testu i wniosków pilnuje aplikacja: po teście końcowym blokuje ustawienia laboratorium. Gdybyście poprawiali rozwiązanie pod test, jego wynik przestałby mówić, jak system poradzi sobie z nowymi danymi. Wnioski z eksperymentów idą do raportu, więc piszcie je tak, żeby zrozumiał je ktoś z firmy. Każdy wynik oglądacie osobno: ile przypadków się udało i gdzie są pomyłki.</aside>
   </section>
 
   <section data-slide="badges">
     <p class="eyebrow">Odznaki</p>
-    <h2>7 odznak i jedno wyzwanie na zadanie</h2>
+    <h2>7 odznak za kolejne etapy pracy</h2>
     <div class="shots"><figure><img data-shot="badges" src="assets/presentation/badges.webp" alt="Sześć odznak zadania „Analiza reklamacji”: zdobyte i brakujące, z opisem, co jeszcze trzeba zrobić." loading="eager"></figure></div>
-    <aside class="notes">Odznaki to kamienie milowe projektu. Aplikacja przyznaje je sama na podstawie tego, co zrobiliście, na przykład za trzy zapisane eksperymenty, za uczciwy test albo za wyeksportowany raport. Odznak jest siedem, ale aplikacja pokazuje tylko te, które da się zdobyć w waszym zadaniu: sześć w wizji i reklamacjach, siedem w asystencie wiedzy (jedna z nich jest nieobowiązkowa) i pięć w prognozie popytu i awariach maszyn. Na zrzucie sześć odznak zadania reklamacji. Przy brakujących widać, co jeszcze trzeba zrobić. Do tego w każdym zadaniu czeka jedno wyzwanie, na przykład „Najtrudniejsze puszki” w wizji albo pytanie spoza dokumentów w asystencie wiedzy. Zdobyte odznaki trafiają do raportu.</aside>
+    <aside class="notes">Odznaki to kamienie milowe projektu. Aplikacja przyznaje je sama na podstawie tego, co zrobiliście, na przykład za trzy zapisane eksperymenty, za uczciwy test albo za wyeksportowany raport. Odznak jest siedem, ale aplikacja pokazuje tylko te, które da się zdobyć w waszym zadaniu: sześć w wizji i reklamacjach, siedem w asystencie wiedzy (jedna z nich jest nieobowiązkowa) i pięć w prognozie popytu i awariach maszyn. Na zrzucie sześć odznak zadania reklamacji. Przy brakujących widać, co jeszcze trzeba zrobić. W laboratorium czekają też nieobowiązkowe wyzwania, na przykład „Najtrudniejsze puszki” w wizji albo pytanie spoza dokumentów w asystencie wiedzy. Zdobyte odznaki trafiają do raportu.</aside>
   </section>
 
   <section data-slide="teamfile" class="tight">
@@ -531,32 +556,32 @@ html, body { background: var(--paper); }
   <section data-slide="handin" class="tight">
     <p class="eyebrow">Oddanie</p>
     <h2>Co oddajecie</h2>
-    <p class="callout key push"><span class="fill">[uzupełnij: gdzie, w jakiej formie i do kiedy oddajecie raport]</span></p>
+    <p class="callout key push">Gdzie i do kiedy oddajecie raport, mówi prowadzący na sali.</p>
     <ul class="pts pull">
       <li>Raport z aplikacji: HTML albo Markdown, ze strony Wyniki i raport.</li>
       <li>Na górze: zadanie, opis budowy rozwiązania, kryterium sukcesu, wynik, test końcowy, odznaki.</li>
-      <li>Dalej: lista kontrolna z notatkami, schemat architektury, decyzje wdrożeniowe, ryzyka i dziennik eksperymentów.</li>
+      <li>Dalej: lista kontrolna z notatkami, schemat architektury, decyzje wdrożeniowe, karty ryzyk i dziennik eksperymentów.</li>
     </ul>
-    <aside class="notes">Raport robi aplikacja, wy dbacie o to, żeby nie miał pustych miejsc. Podsumowanie na górze bierze się z tego, co zapisaliście w laboratorium i w Opisie projektu. Schemat architektury jest wklejony w raport jako obrazek. Szczegóły oddania podam teraz, a w udostępnionej wersji są w żółtym polu.</aside>
+    <aside class="notes">Raport robi aplikacja, wy dbacie o to, żeby nie miał pustych miejsc. Podsumowanie na górze bierze się z tego, co zapisaliście w laboratorium i w Opisie projektu. Schemat architektury jest wklejony w raport jako obrazek. Teraz powiem, gdzie i do kiedy oddajecie raport, zapiszcie to sobie.</aside>
   </section>
 
   <section data-slide="example">
     <p class="eyebrow">Przykład</p>
     <h2>Tak wygląda skończony projekt</h2>
-    <div class="shots"><figure><img data-shot="example" src="assets/presentation/example.webp" alt="Podgląd przykładowego, nieidealnego projektu prognozy popytu z banerem „To podgląd” i raportem." loading="eager"></figure></div>
-    <aside class="notes">Przycisk „Pokażcie przykład zespołu” na stronie Wyniki i raport otwiera podgląd gotowego projektu prognozy popytu. Ten przykład celowo nie jest idealny, więc szukajcie w nim, co zrobilibyście lepiej. W tym czasie wasza praca zostaje nietknięta, model nie działa, a eksport raportu jest wyłączony.</aside>
+    <div class="shots"><figure><img data-shot="example" src="assets/presentation/example.webp" alt="Podgląd przykładowego, celowo niepełnego projektu kontroli wizyjnej z żółtym paskiem „To podgląd” i podsumowaniem raportu." loading="eager"></figure></div>
+    <aside class="notes">Przycisk „Pokażcie przykład zespołu” na stronie startowej i na stronie Wyniki i raport otwiera podgląd projektu innego zespołu w waszym zadaniu. Na zrzucie przykład z kontroli wizyjnej. Ten projekt celowo ma luki, więc szukajcie w nim, co zrobilibyście lepiej. W tym czasie wasza praca zostaje nietknięta, model nie działa, a eksport raportu jest wyłączony.</aside>
   </section>
 
   <section data-slide="talk">
     <p class="eyebrow">Wystąpienie</p>
     <h2>Wystąpienie na koniec</h2>
     <ul class="pts">
-      <li>Czas na zespół: <span class="fill">[uzupełnij: czas wystąpienia jednego zespołu]</span></li>
+      <li>Czas dla jednego zespołu podaje prowadzący.</li>
       <li>Idziecie za raportem: problem i kryterium sukcesu, dane, budowa rozwiązania i architektura.</li>
-      <li>Potem wyniki: pierwsza wersja, co zmieniliście w eksperymentach, wynik końcowy.</li>
+      <li>Potem wyniki: pierwsza wersja, co zmieniliście w eksperymentach, wybrana wersja i test końcowy.</li>
       <li>Kończycie odpowiedzią na pytanie z notatki: czy taki system może działać w zakładzie?</li>
     </ul>
-    <aside class="notes">Opierajcie wystąpienie na raporcie, wtedy niczego nie zgubicie. Mówcie o liczbach, które zapisaliście, i o tym, czego system jeszcze nie umie. Notatka z kroku 3 prosiła o uczciwą ocenę, więc „jeszcze nie” też jest dobrą odpowiedzią, jeśli umiecie ją uzasadnić.</aside>
+    <aside class="notes">Opierajcie wystąpienie na raporcie, wtedy niczego nie zgubicie. Mówcie o liczbach, które zapisaliście, i o tym, czego system jeszcze nie umie. Notatka z kroku 2 prosiła o uczciwą ocenę, więc „jeszcze nie” też jest dobrą odpowiedzią, jeśli umiecie ją uzasadnić.</aside>
   </section>
 
   <section data-slide="learn">
@@ -564,8 +589,8 @@ html, body { background: var(--paper); }
     <h2>Z czym wyjdziecie z warsztatów</h2>
     <ul class="pts">
       <li>Kryterium sukcesu i rozwiązanie AI zbudowane krok po kroku.</li>
-      <li>Eksperymenty z wnioskami i uczciwy test na danych, których model nie widział.</li>
-      <li>Schemat architektury, ryzyka i cztery decyzje przed wdrożeniem.</li>
+      <li>Eksperymenty z wnioskami i test końcowy na danych, których model nie widział.</li>
+      <li>Schemat architektury, cztery decyzje i próba systemu w roli gotowego narzędzia.</li>
       <li>Raport, który pokazuje to wszystko komuś z firmy.</li>
     </ul>
     <aside class="notes">Te cztery punkty to dokładnie to, co powstaje w kolejnych krokach ścieżki. Każdy z nich jest w raporcie, więc po warsztatach macie go na piśmie. Ten sam porządek przyda się przy każdym projekcie AI, także poza Rybexem.</aside>
@@ -577,7 +602,7 @@ html, body { background: var(--paper); }
     <div class="t-title">
       <h1>Zaczynamy</h1>
       <p class="start-steps">Otwórzcie link, wybierzcie numer zespołu, wpiszcie nazwę i kliknijcie „Zaczynamy”.</p>
-      <p class="start-steps"><span class="fill">[uzupełnij: jak przydzielamy numery zespołów]</span></p>
+      <p class="start-steps">Numer zespołu, od 1 do 8, przydziela prowadzący.</p>
       <div id="qr" class="qr" data-url="https://rybex.warsztaty-ai.com"></div>
       <p class="url"><a href="https://rybex.warsztaty-ai.com/">https://rybex.warsztaty-ai.com</a></p>
     </div>
@@ -586,27 +611,28 @@ html, body { background: var(--paper); }
 
   <section data-slide="recap" class="tight">
     <p class="eyebrow">Ściąga</p>
-    <h2>Ściąga: 9 kroków</h2>
+    <h2>Ściąga: 10 kroków</h2>
     <ol class="recap push">
       <li><b>Przydział i strona firmy</b> · podajcie nazwę zespołu i przeczytajcie aktualność na stronie firmy</li>
-      <li><b>Wybór zadania</b> · wybierzcie zadanie i wpiszcie kryterium sukcesu</li>
-      <li><b>Cykl projektu</b> · przejdźcie etapy cyklu projektu AI i odpowiedzcie na pytania</li>
-      <li><b>Dane zadania</b> · otwórzcie dane wybranego zadania</li>
-      <li><b>Proces</b> · obejrzyjcie demonstracje wymagane dla waszego zadania</li>
-      <li><b>Laboratorium, runda 1</b> · zbudujcie pierwszą wersję rozwiązania, uruchomcie ją i zapiszcie wynik w dzienniku</li>
-      <li><b>Rundy 2–3 i test</b> · zapiszcie co najmniej 3 eksperymenty, zmieniając jedną rzecz naraz; w wizji, asystencie wiedzy i reklamacjach odsłońcie test końcowy raz i zapiszcie wynik</li>
-      <li><b>Ryzyka i wdrożenie</b> · odpowiedzcie na co najmniej cztery karty ryzyk i podejmijcie cztery decyzje wdrożeniowe</li>
-      <li><b>Raport i wystąpienie</b> · uzupełnijcie listę i wyeksportujcie raport</li>
+      <li><b>Wybór zadania</b> · wybierzcie zadanie i wpiszcie kryterium sukcesu z liczbą</li>
+      <li><b>Cykl projektu</b> · przy każdym z 6 etapów odpowiedzcie na pytanie i wpiszcie odpowiedź z dyskusji</li>
+      <li><b>Dane zadania</b> · przejrzyjcie dysk firmy i zaznaczcie potrzebne foldery</li>
+      <li><b>Proces</b> · przejdźcie wszystkie części, łącznie z kartami ryzyk</li>
+      <li><b>Laboratorium, runda 1</b> · zbudujcie pierwszą wersję, uruchomcie ją i zapiszcie wynik</li>
+      <li><b>Rundy 2–3 i wybór wersji</b> · zapiszcie co najmniej 3 eksperymenty, zmieniając jedną rzecz naraz, i wybierzcie wersję do wdrożenia</li>
+      <li><b>Architektura i decyzje</b> · złóżcie schemat i podejmijcie cztery decyzje</li>
+      <li><b>Wdrożenie</b> · wypróbujcie system i oceńcie 4 problemy z notatki</li>
+      <li><b>Test końcowy i raport</b> · zróbcie test, zapiszcie wniosek i wyeksportujcie raport</li>
     </ol>
     <p class="cta pull">Aplikacja: <a href="./">rybex.warsztaty-ai.com</a> · Klawisz S otwiera notatki ze szczegółami do każdego slajdu.</p>
-    <aside class="notes">To ta sama ścieżka w jednym miejscu. Polecenia przy krokach to podpowiedzi z paska ścieżki w aplikacji. Teraz jest czas na pytania do całości. Potem otwórzcie aplikację i zaczynamy.</aside>
+    <aside class="notes">To ta sama ścieżka w jednym miejscu. Kroki mają te same nazwy co na pasku ścieżki w aplikacji. Teraz jest czas na pytania do całości. Potem otwórzcie aplikację i zaczynamy.</aside>
   </section>
 
 </div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="vendor/reveal/reveal.js"></script>
+<script src="vendor/reveal/notes.js"></script>
+<script src="vendor/qrcode/qrcode.js"></script>
 <script>
   // QR code: skipped silently when the library did not load; the URL stays printed as text.
   try {
@@ -628,9 +654,12 @@ html, body { background: var(--paper); }
     scrollActivationWidth: null,   // phones get the normal deck with swipe, not the scroll view
     plugins: [RevealNotes],
   }).then(() => {
-    const DECK_FONTS = ['400 1em "Outfit"', '700 1em "Outfit"', '400 1em "IBM Plex Sans"', '400 1em "Roboto Mono"'];
+    const DECK_FONTS = ['600 1em "Raleway"', '700 1em "Raleway"', '400 1em "IBM Plex Sans"', '400 1em "Roboto Mono"'];
+    const css = document.getElementById('webFonts');
+    // Wait for the font stylesheet, then the fonts; a failed request ends the wait at once, a silent network after 1.5 s.
+    const sheet = css.sheet && css.media === 'all' ? Promise.resolve() : new Promise((res, rej) => { css.addEventListener('load', res); css.addEventListener('error', rej); if (css.dataset.failed) rej(); });
     return Promise.race([
-      Promise.all(DECK_FONTS.map(f => document.fonts.load(f).catch(() => null))),
+      sheet.then(() => Promise.all(DECK_FONTS.map(f => document.fonts.load(f)))).catch(() => null),
       new Promise(r => setTimeout(r, 1500)),
     ]);
   }).finally(() => document.documentElement.classList.add('deck-ready'));

@@ -33,7 +33,7 @@
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 10'%3E%3Cpath d='M1.5 5.2l3.4 3.3 6.6-7' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .room-btn .room-tag { order: 2; }
 .room-tag { font: 500 12px/1 var(--font-mono, ui-monospace, monospace); padding: 3px 6px; border-radius: var(--r-pill, 999px); background: var(--paper-3, #EAE6E0); color: var(--ink, #1C1917); }
-.room-tag[hidden], .room-panel-foot[hidden] { display: none; }
+.room-tag[hidden], .room-panel-foot[hidden], .room-btn[hidden] { display: none; }
 .room-btn:hover { background: var(--paper-3, #EAE6E0); }
 /* Focus pass: an open station is "you are here", the same quiet marker the top menu uses.
    Yellow stays for the one action the app asks for. */
@@ -145,7 +145,8 @@
 .room-panel.is-full .room-panel-head, .room-panel.is-full .room-panel-foot { border-radius: 0; }
 .room-panel.is-full .room-panel-head, .room-panel.is-full .room-panel-do, .room-panel.is-full .room-panel-body, .room-panel.is-full .room-panel-foot { padding-left: max(24px, calc((100% - 1240px) / 2)); padding-right: max(24px, calc((100% - 1240px) / 2)); }
 .room-panel.is-full .room-slot .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 900px) { .room-full-btn { display: none; } }
+/* Narrow windows do not offer full screen, but a panel already in it keeps its way back. */
+@media (max-width: 900px) { .room-full-btn[aria-pressed="false"] { display: none; } }
 
 /* Wizard walk (opts.gate): locked stations, the next one pulses when a locked one is tried, Back / Next in the panel foot. */
 .room-btn.is-locked { opacity: .45; cursor: not-allowed; }

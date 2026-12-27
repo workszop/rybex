@@ -112,17 +112,17 @@ const SENSORS_ALL=buildSensors(),DATA={sales:buildSales(),sensors:SENSORS_ALL.sl
 // CSV). The lab's cleaning choices (fcData / mtData in js/data-predict.js) turn the exports back into the clean series.
 // Forecast: one ERP export per business year (Nov–Oct). dup = the export of month 4 was run twice (rows appended at the end),
 // unit = after an ERP update the second year is in units, not thousands, gap = month 16 is missing (ERP migration), promo =
-// a retail-chain promotion lifted month 27 for every product. Maint: one log per machine (seamer Z2: vibration; retort A1:
+// a retail-chain promotion lifted month 15 for every product. Maint: one log per machine (seamer Z2: vibration; retort A1:
 // temperature, pressure). drop = sensor dropouts (empty or 0), wrong = rows of retort A3 mixed into the A1 log, repair = the
 // A1 temperature sensor replaced at minute `repair[0]`, the new one read `off` °C too high until recalibrated at `repair[1]`.
-const PD_TRAP={dup:4,gap:16,promo:27,promoX:1.85,wrong:[100,160],wrongId:'A3',repair:[180,260],off:3.5};
+const PD_TRAP={dup:4,gap:16,promo:15,promoX:1.85,wrong:[100,160],wrongId:'A3',repair:[180,260],off:3.5};
 const PD_FC_FILES=[['ERP_sprzedaz_2023-11_2024-10.csv',0],['ERP_sprzedaz_2024-11_2025-10.csv',12],['ERP_sprzedaz_2025-11_2026-10.csv',24]];
 const PD_MT_FILES=['Z2_zamykarka_2026-10-31.csv','A1_autoklaw_2026-10-31.csv'];
 const pdTrapRow=(o,k)=>Object.defineProperty(o,'trap',{value:k,enumerable:false});
 function buildFcExports(){const S=DATA.sales,at=(i,p)=>S[p*36+i],sku=p=>'RYB-'+['SZP','MAK','SLE','TUN'][p]+'-'+[170,170,250,170][p],out={};
  PD_FC_FILES.forEach(([name,a],fi)=>{const k=fi===1?'sprzedaz_szt':'sprzedaz_tys_szt',rows=[];
-  for(let i=a;i<a+12;i++){if(i===PD_TRAP.gap)continue;for(let p=0;p<4;p++){const v=at(i,p).units_k,r={miesiac:at(i,p).month,indeks:sku(p),produkt:PRODUCTS[p][0]};
-   r[k]=fi===1?v*1000:i===PD_TRAP.promo?Math.round(v*PD_TRAP.promoX):v;rows.push(fi===1?pdTrapRow(r,'unit'):i===PD_TRAP.promo?pdTrapRow(r,'promo'):r)}}
+  for(let i=a;i<a+12;i++){if(i===PD_TRAP.gap)continue;for(let p=0;p<4;p++){const u=at(i,p).units_k,v=i===PD_TRAP.promo?Math.round(u*PD_TRAP.promoX):u,r={miesiac:at(i,p).month,indeks:sku(p),produkt:PRODUCTS[p][0]};
+   r[k]=fi===1?v*1000:v;rows.push(i===PD_TRAP.promo?pdTrapRow(r,'promo'):fi===1?pdTrapRow(r,'unit'):r)}}
   if(fi===0)for(let p=0;p<4;p++){const r={miesiac:at(PD_TRAP.dup,p).month,indeks:sku(p),produkt:PRODUCTS[p][0]};r[k]=at(PD_TRAP.dup,p).units_k;rows.push(pdTrapRow(r,'dup'))}
   out[name]={rows,col:k,first:a}});return out}
 // Dropout minutes: away from the failure windows, so the labels stay honest; every other one is logged empty, the rest as 0.
@@ -141,7 +141,7 @@ const PD_RAW={...buildFcExports(),...buildMtExports()};
 const PD_DRIVE={
  forecast:[
   {id:'fc_erp',path:'Sprzedaż/Eksporty ERP',kind:'useful',f:[...PD_FC_FILES.map(x=>'p:'+x[0]),'p:opis_kolumn_eksportu.txt']},
-  {id:'fc_promo',path:'Marketing/Kalendarz promocji',kind:'useful',f:['p:kalendarz_promocji_2025-2026.xlsx','p:umowa_promocyjna_MarketPlus_02-2026.pdf']},
+  {id:'fc_promo',path:'Marketing/Kalendarz promocji',kind:'useful',f:['p:kalendarz_promocji_2025-2026.xlsx','p:umowa_promocyjna_MarketPlus_02-2025.pdf']},
   {id:'fc_old',path:'Sprzedaż/Prognozy archiwalne',kind:'stale',f:['p:prognoza_2025_handlowcy.xlsx','p:prognoza_2026_v3_FINAL.xlsx']},
   {id:'fc_bak',path:'Kopie zapasowe/ERP',kind:'stale',f:['p:ERP_backup_2024-06.zip','p:sprzedaz_stary_system_2019-2023.mdb']},
   {id:'fc_bud',path:'Finanse/Budżety',kind:'other',f:['p:budzet_sprzedazy_2026.xlsx','p:budzet_2027_projekt.xlsx']},

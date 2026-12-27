@@ -15,6 +15,9 @@
 //   them first (Next only once the current one is done); the app redraws the station in go(i) and calls refresh().
 // opts.flat: no 3D at all, the same toolbar and panel as a page (the plain view of the wizard). The panel stays open, the
 //   toolbar is the step strip, and the toolbar's 2D button becomes "Pokój 3D" (opts.onEnter3d; hidden without it).
+// opts.onFallback(why): the 3D view stopped in the middle of the session (WebGL context lost). The handle's status is then
+//   'fallback' and the panel stays docked; the app is expected to dispose the handle and mount again with opts.flat.
+//   Not called for a mount that starts without 3D (check handle.status) or on dispose().
 // opts.fullStations: stations whose panel opens over the whole window (on screens wider than 900 px); "Wróć do pokoju" still returns to the room.
 // setData passes new data to the room's own setData(data) (if it has one), e.g. photos that arrived after the mount.
 //
@@ -165,9 +168,11 @@
   const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const css = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c;
   const shade = (c, k) => { const n = parseInt(css(c).slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
-  // sharedTex: the cached textures, used by every room of the page; a room's dispose leaves them for the next room.
-  const texCache = new Map(), screenCache = new WeakMap(), sharedTex = new WeakSet();
-  const cachedTex = (key, w, h, draw) => { let t = texCache.get(key); if (!t) { t = fontScoped(null, () => kit.canvasTexture(w, h, draw, { repeat: [1, 1] })); texCache.set(key, t); sharedTex.add(t); } return t; };
+  // The cache keeps the drawn canvases for the next room. A room's dispose still calls dispose() on every texture it
+  // showed, the cached ones too: that only drops the GPU copy (uploaded again when used again) and the renderer's
+  // listener on the texture, which would otherwise keep every past renderer and its canvas in memory.
+  const texCache = new Map(), screenCache = new WeakMap();
+  const cachedTex = (key, w, h, draw) => { let t = texCache.get(key); if (!t) { t = fontScoped(null, () => kit.canvasTexture(w, h, draw, { repeat: [1, 1] })); texCache.set(key, t); } return t; };
   // Per-pixel grain on our own canvas (never on a canvas holding an image, so file:// stays untainted).
   function grain(g, w, h, amt, r) {
     const img = g.getImageData(0, 0, w, h), d = img.data;
@@ -301,7 +306,7 @@
       const T = window.THREE, c = document.createElement('canvas'); c.width = w; c.height = h;
       t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
       t.redraw = () => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); drawFn(g, w, h, t); t.needsUpdate = true; };
-      t.redraw(); screenCache.set(drawFn, t); sharedTex.add(t); whenFont(t.redraw);
+      t.redraw(); screenCache.set(drawFn, t); whenFont(t.redraw);
       return t;
     },
     // A generic hall for reflections: bright ceiling strips, walls with a light band, darker floor (cube texture).
@@ -313,7 +318,7 @@
       const ceil = mk((g, s) => { g.fillStyle = '#b8babb'; g.fillRect(0, 0, s, s); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) g.fillRect(12 + i * 30, 10, 8, s - 20); });
       const floor = mk((g, s) => { g.fillStyle = '#4a4946'; g.fillRect(0, 0, s, s); });
       t = new T.CubeTexture([wall, wall, ceil, floor, wall, wall]); t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true;
-      texCache.set('env', t); sharedTex.add(t);
+      texCache.set('env', t);
       return t;
     },
     // A safety sign (ISO 7010 look): kind 'warning' (yellow triangle), 'mandatory' (blue disc), 'fire' (red
@@ -1072,6 +1077,9 @@
       const ms = g3.glideTo(s);
       if (ms <= 0) show(s); else pendingOpen = setTimeout(() => { if (!disposed) show(s); }, ms);
     }
+    // The toolbar button that close() put the focus on: the movement keys still walk from there (the user is back in the
+    // room), but not from a toolbar button the user moved to.
+    let parked = null;
     function close() {
       clearTimeout(pendingOpen);
       if (station === 'none' || flat) return;
@@ -1080,7 +1088,7 @@
       station = 'none'; rootEl.dataset.roomStation = 'none';
       panel.hidden = true; hint.classList.remove('is-gone');
       for (const k of STATIONS) { slots[k].hidden = true; btns[k].setAttribute('aria-pressed', 'false'); }
-      if (focusBack) btns[was].focus({ preventScroll: true });
+      if (focusBack) { btns[was].focus({ preventScroll: true }); parked = btns[was]; }
       if (onClose) onClose();
     }
     function step(d) { if (station === 'none') return; const s = STATIONS[(STATIONS.indexOf(station) + d + STATIONS.length) % STATIONS.length]; open(s); }
@@ -1096,6 +1104,7 @@
     for (const s of STATIONS) on(btns[s], 'click', () => visit(s));
     if (saveBtn) on(saveBtn, 'click', () => { if (opts.onSave) opts.onSave(); });
     on(exitBtn, 'click', () => { if (flat) { if (opts.onEnter3d) opts.onEnter3d(); } else if (onExit2d) onExit2d(); });
+    on(bar, 'focusout', () => { if (document.hasFocus()) parked = null; }); // not when only the window loses focus
     on(wideBtn, 'click', () => { const w = panel.classList.toggle('is-wide'); wideBtn.setAttribute('aria-pressed', String(w)); });
     on(fullBtn, 'click', () => setFull(!panel.classList.contains('is-full')));
     on(prevBtn, 'click', () => step(-1));
@@ -1241,7 +1250,7 @@
       const MOVE = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
       lon(window, 'keydown', e => {
         const k = MOVE[e.key.toLowerCase()];
-        if (!k || e.ctrlKey || e.metaKey || e.altKey || editable(e.target) || panel.contains(e.target) || (e.target !== document.body && !rootEl.contains(e.target) && e.target !== document.documentElement)) return;
+        if (!k || e.ctrlKey || e.metaKey || e.altKey || editable(e.target) || panel.contains(e.target) || (bar.contains(e.target) && e.target !== parked) || (e.target !== document.body && !rootEl.contains(e.target) && e.target !== document.documentElement)) return;
         e.preventDefault(); keys.add(k); glide = null; clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
       });
       lon(window, 'keyup', e => { const k = MOVE[e.key.toLowerCase()]; if (k) keys.delete(k); });
@@ -1417,10 +1426,11 @@
         if (spec.dispose) { try { spec.dispose(); } catch (err) { console.warn('Rooms: room dispose failed', err); } }
         const seen = new Set();
         scene.traverse(o => {
+          if (o.isLight && o.dispose) o.dispose(); // its shadow map
           if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
           for (const m of [].concat(o.material || [])) {
             if (seen.has(m)) continue; seen.add(m);
-            for (const v of Object.values(m)) if (v && v.isTexture && !seen.has(v) && !sharedTex.has(v)) { seen.add(v); v.dispose(); }
+            for (const v of Object.values(m)) if (v && v.isTexture && !seen.has(v)) { seen.add(v); v.dispose(); }
             m.dispose();
           }
         });
@@ -1436,6 +1446,7 @@
       console.warn('Rooms: switching to the panel list.', why);
       const g = g3; g3 = null; try { g.dispose(); } catch (_) { /* context already gone */ }
       rootEl.classList.add('room-fallback'); setStatus('fallback');
+      if (opts.onFallback) opts.onFallback(why);
     }
 
     function dispose() {

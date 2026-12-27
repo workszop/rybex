@@ -1,5 +1,5 @@
 {
- "commit": "0c7953f",
+ "commit": "87e7544",
  "shots": [
   {
    "id": "site-home",
@@ -32,10 +32,10 @@
    "id": "path-bar",
    "file": "path-bar.webp",
    "w": 2880,
-   "h": 92,
+   "h": 96,
    "ai": false,
    "full": false,
-   "alt": "Pasek ścieżki na początku pracy: krok 1 z 9, podpowiedź, żeby podać nazwę zespołu, i przycisk następnego kroku."
+   "alt": "Pasek ścieżki po wyborze zadania: krok 2 z 10, podpowiedź, żeby wpisać kryterium sukcesu, i żółty przycisk."
   },
   {
    "id": "cycle",
@@ -44,13 +44,13 @@
    "h": 1800,
    "ai": false,
    "full": true,
-   "alt": "Demonstracja cyklu projektu AI: etapy od problemu biznesowego do wdrożenia i monitoringu."
+   "alt": "Cykl projektu: sześć etapów od zadania do wdrożenia, a przy pierwszym etapie pytanie sprawdzające i pole na odpowiedź zespołu z dyskusji."
   },
   {
    "id": "brief-memo",
    "file": "brief-memo.webp",
    "w": 1722,
-   "h": 936,
+   "h": 934,
    "ai": false,
    "full": false,
    "alt": "Notatka służbowa o zwróconej partii konserw: nadawca, adresat, data, temat i opis sprawy."
@@ -62,7 +62,7 @@
    "h": 1800,
    "ai": false,
    "full": true,
-   "alt": "Strona danych zadania „Awarie maszyn”: lista plików i karta danych z odczytami czujników."
+   "alt": "Strona Dane zadania „Wykrywanie awarii maszyn”: dysk firmy z dwoma zaznaczonymi folderami, zielone wskaźniki wyboru i karta zbioru danych."
   },
   {
    "id": "demos",
@@ -71,25 +71,25 @@
    "h": 1800,
    "ai": false,
    "full": true,
-   "alt": "Demonstracja miar jakości modelu: suwak progu decyzji, suwak odsetka wadliwych puszek i wykres."
+   "alt": "Część „Próg alarmu” w Procesie: lista „Do zrobienia”, suwak progu i wykres z trzema awariami maszyn."
   },
   {
-   "id": "baseline",
-   "file": "baseline.webp",
+   "id": "lab-room",
+   "file": "lab-room.webp",
    "w": 2880,
    "h": 1800,
    "ai": false,
    "full": true,
-   "alt": "Laboratorium asystenta wiedzy firmowej: pasek pięciu kroków (Zadanie, Dokumenty firmy, Budowa bazy wiedzy, Eksperymenty, Test końcowy), karta „Krok 2 · Dane” i karta „Budowa: jak powstaje to rozwiązanie”."
+   "alt": "Laboratorium wykrywania awarii maszyn jako pokój 3D: hala z pięcioma ponumerowanymi stanowiskami i podpowiedzią, co zrobić teraz."
   },
   {
-   "id": "test-reveal",
-   "file": "test-reveal.webp",
+   "id": "lab-pick",
+   "file": "lab-pick.webp",
    "w": 2880,
    "h": 1800,
    "ai": false,
    "full": true,
-   "alt": "Laboratorium analizy reklamacji po odsłonięciu testu końcowego: polecenie i liczba przykładów są zablokowane, test służy tylko do oceny końcowej."
+   "alt": "Ostatnie stanowisko laboratorium, „Wybór wersji do wdrożenia”: zapisane eksperymenty z wynikami i wnioskami zespołu, trzeci oznaczony jako wdrażana wersja."
   },
   {
    "id": "risk",
@@ -98,16 +98,16 @@
    "h": 1800,
    "ai": false,
    "full": true,
-   "alt": "Karty ryzyk projektu AI (dane osobowe, halucynacje) z wybraną odpowiedzią i widocznym uzasadnieniem."
+   "alt": "Karty ryzyk w zadaniu „Analiza reklamacji” (dane osobowe, zmyślona obietnica) z wybraną odpowiedzią i widocznym komentarzem."
   },
   {
    "id": "golive",
    "file": "golive.webp",
    "w": 2652,
-   "h": 2286,
+   "h": 2284,
    "ai": false,
    "full": false,
-   "alt": "Cztery decyzje przed uruchomieniem na linii dla zadania „Awarie maszyn”, wszystkie z odpowiedzią i widoczną konsekwencją."
+   "alt": "Cztery decyzje wdrożeniowe w zadaniu „Wykrywanie awarii maszyn”, wszystkie z odpowiedzią i widoczną konsekwencją."
   },
   {
    "id": "arch",
@@ -122,19 +122,55 @@
    "id": "report-gaps",
    "file": "report-gaps.webp",
    "w": 2652,
-   "h": 476,
+   "h": 624,
    "ai": false,
    "full": false,
-   "alt": "Lista „W raporcie brakuje jeszcze”: nazwa zespołu, zapisany wynik z laboratorium, schemat architektury, decyzje wdrożeniowe, karty ryzyk i nieodhaczone pozycje, każda z odnośnikiem."
+   "alt": "Lista „W raporcie brakuje jeszcze”: między innymi nazwa zespołu, wybór danych, wynik z laboratorium, wdrożenie, test końcowy i karty ryzyk, każda pozycja z odnośnikiem."
   },
   {
    "id": "badges",
    "file": "badges.webp",
    "w": 2652,
-   "h": 576,
+   "h": 616,
    "ai": false,
    "full": false,
    "alt": "Sześć odznak zadania „Analiza reklamacji”: zdobyte i brakujące, z opisem, co jeszcze trzeba zrobić."
+  },
+  {
+   "id": "golive-live",
+   "file": "golive-live.webp",
+   "w": 2880,
+   "h": 1800,
+   "ai": false,
+   "full": true,
+   "alt": "Strona Wdrożenie zadania „Wizyjna kontrola jakości”: puszka przed kamerą z decyzją modelu, ostatnie puszki na taśmie i liczniki wykrytych wad oraz fałszywych alarmów."
+  },
+  {
+   "id": "final-test",
+   "file": "final-test.webp",
+   "w": 2880,
+   "h": 1800,
+   "ai": false,
+   "full": true,
+   "alt": "Test końcowy na stronie Wyniki i raport: 17 z 18 wad wykrytych, 4 fałszywe alarmy na 42 dobrych puszkach, omówienie wyniku i lista pomyłek ze zdjęciami."
+  },
+  {
+   "id": "ai-card",
+   "file": "ai-card.webp",
+   "w": 2404,
+   "h": 1000,
+   "ai": false,
+   "full": false,
+   "alt": "Karta „Model językowy przez serwer zajęć” przed połączeniem: pole na kod zajęć, wybór modelu, przycisk „Połącz” i przycisk „Przejdźcie dalej bez kodu”."
+  },
+  {
+   "id": "ai-recorded",
+   "file": "ai-recorded.webp",
+   "w": 2880,
+   "h": 1800,
+   "ai": false,
+   "full": true,
+   "alt": "Laboratorium analizy reklamacji po przebiegu na nagranych odpowiedziach modelu: 11 z 16 trafionych kategorii, 4 z 4 zgłoszeń o bezpieczeństwie żywności, koszt przebiegu."
   },
   {
    "id": "example",
@@ -143,7 +179,7 @@
    "h": 1800,
    "ai": false,
    "full": true,
-   "alt": "Podgląd przykładowego, nieidealnego projektu prognozy popytu z banerem „To podgląd” i raportem."
+   "alt": "Podgląd przykładowego, celowo niepełnego projektu kontroli wizyjnej z żółtym paskiem „To podgląd” i podsumowaniem raportu."
   },
   {
    "id": "team-file",

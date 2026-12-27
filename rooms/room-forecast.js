@@ -267,7 +267,7 @@
       const x0 = 70, y0 = h - 70, x1 = w - 24, y1 = 84;
       c.strokeStyle = '#9aa5ad'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y0); c.lineTo(x1, y0); c.stroke();
       if (monthly.length) {
-        const mx = Math.max(...monthly) * 1.1, bw = (x1 - x0) / monthly.length;
+        const mx = Math.max(...monthly) * 1.1 || 1, bw = (x1 - x0) / monthly.length;
         monthly.forEach((v, i) => { const bh = (y0 - y1) * v / mx; c.fillStyle = i % 12 === 1 ? '#1f8a4c' : '#7fbf95'; /* index 0 = 2023-11: December is i % 12 === 1 */ c.fillRect(x0 + i * bw + 2, y0 - bh, bw - 4, bh); });
         c.fillStyle = '#5b5a56'; c.font = '600 16px Raleway, system-ui'; c.fillText(tx(`${monthly.length} mies.`, `${monthly.length} months`), x1 - 90, y0 + 26);
       } else { c.fillStyle = '#8a8d90'; c.font = '600 22px Raleway, system-ui'; c.fillText(tx('Brak danych', 'No data'), x0 + 30, (y0 + y1) / 2); }
@@ -355,7 +355,7 @@
       c.fillStyle = '#2f8f47'; c.font = '700 24px Raleway, system-ui'; c.fillText(tx('prognoza: 6 mies.', 'forecast: 6 months'), fx + 16, y1 + 34);
       c.font = '800 64px Raleway, system-ui'; c.fillText('?', fx + (x1 - fx) / 2 - 16, (y0 + y1) / 2 + 24);
       if (monthly.length) {
-        const mn = Math.min(...monthly) * 0.85, mx = Math.max(...monthly) * 1.08, Y = v => y0 - (y0 - y1) * (v - mn) / (mx - mn);
+        const mn = Math.min(...monthly) * 0.85, mx = Math.max(...monthly) * 1.08, Y = v => y0 - (y0 - y1) * (v - mn) / (mx - mn || 1); // all zeros: a flat line, not NaN
         c.strokeStyle = '#1c1917'; c.lineWidth = 4; c.beginPath(); monthly.forEach((v, i) => i ? c.lineTo(x0 + i * sx, Y(v)) : c.moveTo(x0, Y(v))); c.stroke();
         c.fillStyle = '#1c1917'; monthly.forEach((v, i) => { c.beginPath(); c.arc(x0 + i * sx, Y(v), 5, 0, Math.PI * 2); c.fill(); });
         c.fillStyle = '#5b5a56'; c.font = '600 20px Raleway, system-ui'; c.fillText(tx('sprzedaż (historia)', 'sales (history)'), x0 + 12, y1 + 30);

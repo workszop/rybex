@@ -20,7 +20,9 @@ function vtfLoad(){if(VTF.p)return VTF.p;VTF.state='loading';vtfPublish();
 // ─── Photo → 256 numbers ───
 // The photo (320×400, portrait) is drawn whole onto a 224×224 square and scaled to [-1,1], as MobileNet was trained.
 const vtfImage=url=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('image_decode'));im.src=url});
-function vtfCanvas(im){const c=document.createElement('canvas');c.width=c.height=VTF_SIZE;c.getContext('2d').drawImage(im,0,0,VTF_SIZE,VTF_SIZE);return c}
+// A photo of another shape (a team's own upload) is first cut to the same 4:5 frame, from its middle: squeezed differently than
+// the training photos, a good can would look deformed to the model.
+function vtfCanvas(im){const c=document.createElement('canvas');c.width=c.height=VTF_SIZE;const W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,r=W/H/.8,w=r>1.02?H*.8:W,h=r<.98?W/.8:H;c.getContext('2d').drawImage(im,(W-w)/2,(H-h)/2,w,h,0,0,VTF_SIZE,VTF_SIZE);return c}
 // Embeds many photos in batches of 16; onProgress(done,total). Returns one Float32Array(256) per url, rounded to 4 decimals
 // so tiny GPU differences between laptops do not change a team's result. The trainer below runs on the CPU backend.
 async function vtfEmbedAll(urls,onProgress){const ext=await vtfLoad(),out=[],B=16;await tfOnGpu(async()=>{

@@ -14,32 +14,52 @@ import { redact, fillSecret, maskSecretField, assertMasked } from './shot-secret
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'assets', 'presentation');
 const PORT = 8796, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
-// rooms=0: the plain lab page (the walk-in 3D room would hide the lab controls the shots click and show).
-const APP = `${BASE}/index.html?rooms=0&ai=${encodeURIComponent(MOCK)}`;
+const APP = `${BASE}/index.html?ai=${encodeURIComponent(MOCK)}`;
+// The lab opens as a 3D room; this makes the team's saved choice the 2D view of the same five stations („Widok 2D”),
+// which most lab shots use. The 3D room itself is one shot (lab-room) and needs WebGL: the machine's GPU by default,
+// SHOTS_GL=swiftshader for the software renderer.
+const GL_ARGS = process.env.SHOTS_GL === 'swiftshader' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=gl', '--ignore-gpu-blocklist'];
 const VP = { width: 1440, height: 900 };
 
 // In-page helpers, passed as source so that every shot seeds the app through its own globals (S, normTeam, save, render ...).
-// team(over, quizzes): replaces slot 1 with a normalised team, marks the given demo quizzes as answered, persists and re-renders.
+// seedTeam(over, quizzes): replaces slot 1 with a normalised team, marks the given demo quizzes as answered (with „life” also the six
+// discussion answers that stage needs), persists and re-renders.
 const seedTeam = (p, over, quizzes = []) => p.evaluate(([o, q]) => {
   S.lang = 'pl'; S.team = 1;
   const t = normTeam({ name: 'Zespół Szprot', onboardedAt: '2026-11-13T08:00:00.000Z', ...o });
-  q.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES()[k].map(x => [x.id, x.answer])), first: {}, doneAt: 'x' }; });
+  if (q.includes('life')) for (let i = 0; i < 6; i++) t.disc['life' + i] = `Odpowiedź zespołu na pytanie do dyskusji, etap ${i + 1}.`;
+  q.forEach(k => { t.quizzes[k] = { answers: Object.fromEntries(QUIZZES(t.track)[k].map(x => [x.id, x.answer])), first: {}, doneAt: 'x' }; });
   S.teams[1] = t; save(); render();
 }, [over, quizzes]);
 const settle = p => p.waitForTimeout(500);
-const lab = (p, key) => p.evaluate(k => { go('lab', k); }, key);
+// finishedTeam(track, runs, view): the app's own finished demo team of a track (js/demo-seed.js, js/vision-pages.js, js/tasks-predict.js),
+// renamed to a participant team, with its first `runs` saved experiments. With fewer than all of them the team has not gone live
+// yet: no go-live, no final test, no picked version. Used only on the tracks that train their own model in the browser, where the
+// app computes the results on screen; the entries of the knowledge-assistant and complaints demo teams are examples, so they are
+// never shown as results.
+const finishedTeam = (p, track, runs, view, name) => p.evaluate(([k, n, v, nm]) => {
+  S.lang = 'pl'; S.team = 1; S.rooms = false;
+  const t = k === 'vision' ? DEMO_TEAM_VIS() : PD_DEMO_TEAM(k), all = n === null;
+  t.name = nm; t.seen.report = false;
+  if (!all) { t.log = t.log.slice(0, n); for (const x of Object.keys(t)) if (/deploy$/i.test(x)) delete t[x]; delete t.arch; t.notes = {}; t.checks = {}; if (v[0] === 'data') { t.quizzes = { life: t.quizzes.life }; t.risks = {}; } for (const L of Object.values(t.lab)) { if (isObj(L) && 'revealed' in L) { L.revealed = false; L.testViews = 0; } } }
+  S.teams[1] = normTeam(t); S.teams[1].badges = earnedBadges(S.teams[1]); save(); render(); go(...v);
+}, [track, runs, view, name]);
+// Scrolls an element to just under the sticky bars at the top of the page.
+const under = (p, sel, gap = 12) => p.evaluate(([s, g]) => {
+  const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h')) || 0, e = document.querySelector(s);
+  scrollTo(0, e.getBoundingClientRect().top + scrollY - h - g);
+}, [sel, gap]);
+const station = async (p, id) => { await p.waitForFunction(() => X.room && ['flat', 'ready'].includes(X.room.handle.status), null, { timeout: 30000 }); await p.evaluate(s => X.room.handle.open(s), id); await settle(p); };
 
 const GOAL = {
   complaints: 'Poprawnie rozpoznać kategorię co najmniej 8 na 10 reklamacji, w tym wszystkie sprawy o bezpieczeństwie.',
-  forecast: 'Prognoza popytu myli się średnio o mniej niż 10%.',
-  rag: 'Odpowiedzi asystenta zawsze ze wskazaniem dokumentu, a pytania spoza dokumentów odrzucane.',
-  maint: 'Ostrzec przed awarią zamykarki, zanim linia stanie, przy niewielu fałszywych alarmach.',
-  vision: 'Wykryć wadliwe puszki bez fałszywych alarmów na linii.',
+  maint: 'Alarm wykrywa każdą awarię najpóźniej 5 minut po jej początku.',
 };
 
-// The final test opens once the track has one saved experiment on the practice set (revealGate in js/lab-core.js).
-// The base shots make no model run, so the team is seeded with one saved practice-set entry; its numbers are an example
-// and appear in no shot that uses it (test-reveal shows the reveal card, badges the badge list).
+// Four answered risk cards (Proces counts as done with four).
+const RISKS = { privacy: 1, hallucination: 2, aiact: 0, bias: 1 };
+
+// One saved practice-set entry for the badges shot; its numbers are an example and appear in no shot (badges shows only the badge list).
 const SAVED_EXPERIMENT = { id: 'shot1', ts: '2026-11-13T09:00:00.000Z', track: 'complaints', note: 'Pierwsza wersja polecenia: model myli uszkodzenia w transporcie z uszkodzeniem puszki.', testViews: 0,
   cfg: { mode: 'llm', model: 'deepseek/deepseek-v4.1-flash', ver: 'v1', shots: 0, set: 'dev' },
   res: { acc: 0.75, macro: 0.72, safety: 1, safetyFalse: 1, test: null, primary: { m: 'trafność modelu (zestaw ćwiczeniowy)', v: 0.75, hi: true, test: false } } };
@@ -52,59 +72,76 @@ const SHOTS = [
   { id: 'site-news', hash: '#/rybex/news', ai: false, el: null,
     seed: p => seedTeam(p, {}),
     alt: 'Strona firmy Rybex z aktualnością o partii konserw zwróconej przez sieć handlową.' },
-  // start and path-bar show what a team sees on arrival (slides 8 and 9): fresh slot, no name, not onboarded, no task.
+  // start shows what a team sees on arrival: fresh slot, no name, not onboarded, no task. Until a task is chosen the app counts
+  // nine steps, afterwards ten; path-bar shows a team that has just chosen its task, so it carries the count of the whole path.
   { id: 'start', hash: '#/home', ai: false, el: null,
     seed: p => seedTeam(p, { name: '', onboardedAt: '' }),
     alt: 'Strona startowa aplikacji Rybex przed rozpoczęciem: karta „Zanim zaczniecie” z przyciskiem „Zaczynamy” i karta strony firmy.' },
-  { id: 'path-bar', hash: '#/home', ai: false, el: '#pathBar',
-    seed: p => seedTeam(p, { name: '', onboardedAt: '' }),
-    alt: 'Pasek ścieżki na początku pracy: krok 1 z 9, podpowiedź, żeby podać nazwę zespołu, i przycisk następnego kroku.' },
+  { id: 'path-bar', hash: '#/brief', ai: false, el: '#pathBar',
+    seed: p => seedTeam(p, { track: 'complaints', site: { newsRead: true } }),
+    alt: 'Pasek ścieżki po wyborze zadania: krok 2 z 10, podpowiedź, żeby wpisać kryterium sukcesu, i żółty przycisk.' },
   { id: 'cycle', hash: '#/demos/life', ai: false, el: null,
-    seed: p => seedTeam(p, { site: { newsRead: true } }),
-    alt: 'Demonstracja cyklu projektu AI: etapy od problemu biznesowego do wdrożenia i monitoringu.' },
+    seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true } }); await under(p, '#main [data-taskbox]'); },
+    alt: 'Cykl projektu: sześć etapów od zadania do wdrożenia, a przy pierwszym etapie pytanie sprawdzające i pole na odpowiedź zespołu z dyskusji.' },
   { id: 'brief-memo', hash: '#/brief', ai: false, el: '#memo',
     seed: p => seedTeam(p, { track: 'complaints', site: { newsRead: true } }, ['life']),
     alt: 'Notatka służbowa o zwróconej partii konserw: nadawca, adresat, data, temat i opis sprawy.' },
   { id: 'data', hash: '#/data', ai: false, el: null,
-    seed: async p => { await seedTeam(p, { track: 'maint', goal: GOAL.maint, site: { newsRead: true } }, ['life']); await p.evaluate(() => { FSEL = TRACK_FILE.maint; render(); }); },
-    alt: 'Strona danych zadania „Awarie maszyn”: lista plików i karta danych z odczytami czujników.' },
+    seed: async p => { await finishedTeam(p, 'maint', 0, ['data'], 'Zespół Śledź'); await p.evaluate(() => { FSEL = 'Z2_zamykarka_2026-10-31.csv'; render(); }); await settle(p); await under(p, '.tree', 250); },
+    alt: 'Strona Dane zadania „Wykrywanie awarii maszyn”: dysk firmy z dwoma zaznaczonymi folderami, zielone wskaźniki wyboru i karta zbioru danych.' },
   { id: 'demos', hash: '#/demos/metr', ai: false, el: null,
-    seed: p => seedTeam(p, { track: 'forecast', goal: GOAL.forecast, site: { newsRead: true } }, ['life', 'split']),
-    alt: 'Demonstracja miar jakości modelu: suwak progu decyzji, suwak odsetka wadliwych puszek i wykres.' },
-  // The id stays 'baseline' (the deck and the manifest refer to the file); the labs have no baseline any more, so the shot
-  // shows the lab's five-step strip and the "Budowa" card.
-  { id: 'baseline', hash: '#/lab/rag', ai: false, el: null,
-    seed: async p => { await seedTeam(p, { track: 'rag', goal: GOAL.rag, site: { newsRead: true }, seen: { data: true } }, ['life', 'split', 'metr', 'tok', 'rag']);
-      await settle(p); await p.evaluate(() => { document.querySelector('#labSteps').scrollIntoView({ block: 'start' }); scrollBy(0, -150); }); },
-    alt: 'Laboratorium asystenta wiedzy firmowej: pasek pięciu kroków (Zadanie, Dokumenty firmy, Budowa bazy wiedzy, Eksperymenty, Test końcowy), karta „Krok 2 · Dane” i karta „Budowa: jak powstaje to rozwiązanie”.' },
-  { id: 'test-reveal', hash: '#/lab/complaints', ai: false, el: null,
-    seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, seen: { data: true }, log: [SAVED_EXPERIMENT] }, ['life', 'split', 'metr', 'tok']);
-      await p.click('#rv'); await settle(p); await p.evaluate(() => { document.querySelector('#rv').closest('.card').scrollIntoView({ block: 'start' }); scrollBy(0, -150); }); },
-    alt: 'Laboratorium analizy reklamacji po odsłonięciu testu końcowego: polecenie i liczba przykładów są zablokowane, test służy tylko do oceny końcowej.' },
+    seed: async p => { await seedTeam(p, { track: 'maint', goal: GOAL.maint, site: { newsRead: true }, dataOk: true }, ['life', 'split']); await under(p, '#main [data-taskbox]'); },
+    alt: 'Część „Próg alarmu” w Procesie: lista „Do zrobienia”, suwak progu i wykres z trzema awariami maszyn.' },
+  { id: 'lab-room', hash: '#/lab/maint', ai: false, el: null,
+    seed: async p => { await finishedTeam(p, 'maint', 0, ['lab', 'maint'], 'Zespół Śledź'); await p.evaluate(() => { S.rooms = true; save(); render(); });
+      await p.waitForFunction(() => X.room && X.room.handle.status === 'ready' && !X.room.flat, null, { timeout: 60000 }); await p.waitForTimeout(3000); await under(p, '#roomHost', 0); },
+    alt: 'Laboratorium wykrywania awarii maszyn jako pokój 3D: hala z pięcioma ponumerowanymi stanowiskami i podpowiedzią, co zrobić teraz.' },
+  { id: 'lab-pick', hash: '#/lab/maint', ai: false, el: null,
+    seed: async p => { await finishedTeam(p, 'maint', 3, ['lab', 'maint'], 'Zespół Śledź'); await station(p, 'results'); await p.waitForTimeout(3000); await under(p, '#mtSecPick', 60); },
+    alt: 'Ostatnie stanowisko laboratorium, „Wybór wersji do wdrożenia”: zapisane eksperymenty z wynikami i wnioskami zespołu, trzeci oznaczony jako wdrażana wersja.' },
   { id: 'risk', hash: '#/demos/risk', ai: false, el: null,
-    seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, seen: { data: true } }, ['life', 'split', 'metr', 'tok']);
+    seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, dataOk: true }, ['life', 'split', 'metr', 'tok', 'rag']);
       for (const id of ['privacy', 'hallucination']) await p.click(`#riskDemo [data-r="${id}"] [data-o="0"]`);
       await p.evaluate(() => document.querySelector('#riskDemo [data-r="privacy"]').scrollIntoView({ block: 'start' })); },
-    alt: 'Karty ryzyk projektu AI (dane osobowe, halucynacje) z wybraną odpowiedzią i widocznym uzasadnieniem.' },
+    alt: 'Karty ryzyk w zadaniu „Analiza reklamacji” (dane osobowe, zmyślona obietnica) z wybraną odpowiedzią i widocznym komentarzem.' },
   { id: 'golive', hash: '#/arch', ai: false, el: '#goLive',
     seed: async p => { await seedTeam(p, { track: 'maint', goal: GOAL.maint, site: { newsRead: true } }, ['life']);
       await p.click('#goLive [data-d=stopAuthority] [data-o=operator]'); await p.click('#goLive [data-d=monitor] [data-o=falseAlarms]');
       await p.click('#goLive [data-d=runWhere] [data-o=local]'); await p.click('#goLive [data-d=reviewEvery] [data-o=quarterly]'); },
-    alt: 'Cztery decyzje przed uruchomieniem na linii dla zadania „Awarie maszyn”, wszystkie z odpowiedzią i widoczną konsekwencją.' },
+    alt: 'Cztery decyzje wdrożeniowe w zadaniu „Wykrywanie awarii maszyn”, wszystkie z odpowiedzią i widoczną konsekwencją.' },
   { id: 'arch', hash: '#/arch', ai: false, el: '#archOut',
     seed: p => seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, arch: { sel: Object.fromEntries(['mail', 'clean', 'split', 'anon', 'llm', 'hitl', 'dash', 'mon'].map(k => [k, true])), infra: 'hybrid' } }, ['life']),
     alt: 'Schemat blokowy architektury rozwiązania złożony z wybranych komponentów.' },
   { id: 'report-gaps', hash: '#/deliver', ai: false, el: '#delivGaps',
     seed: p => seedTeam(p, { name: '', track: 'complaints', goal: GOAL.complaints, site: { newsRead: true } }, ['life']),
-    alt: 'Lista „W raporcie brakuje jeszcze”: nazwa zespołu, zapisany wynik z laboratorium, schemat architektury, decyzje wdrożeniowe, karty ryzyk i nieodhaczone pozycje, każda z odnośnikiem.' },
+    alt: 'Lista „W raporcie brakuje jeszcze”: między innymi nazwa zespołu, wybór danych, wynik z laboratorium, wdrożenie, test końcowy i karty ryzyk, każda pozycja z odnośnikiem.' },
   { id: 'badges', hash: '#/deliver', ai: false, el: '#badgeList',
-    seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, seen: { data: true }, log: [SAVED_EXPERIMENT] }, ['life', 'split', 'metr', 'tok']);
-      await lab(p, 'complaints'); await settle(p); await p.click('#rv'); await settle(p);
-      await p.evaluate(() => go('deliver')); await settle(p); },
+    seed: p => seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, log: [SAVED_EXPERIMENT], risks: RISKS }, ['life', 'split', 'metr', 'tok', 'rag']),
     alt: 'Sześć odznak zadania „Analiza reklamacji”: zdobyte i brakujące, z opisem, co jeszcze trzeba zrobić.' },
+  { id: 'golive-live', hash: '#/golive', ai: false, el: null,
+    seed: async p => { await finishedTeam(p, 'vision', null, ['golive'], 'Zespół Kamera');
+      await p.waitForFunction(() => { const b = document.querySelector('#vdStep'); return b && !b.disabled; }, null, { timeout: 180000 });
+      for (let i = 0; i < 30; i++) await p.click('#vdStep');
+      await under(p, '#vdLine', 150); },
+    alt: 'Strona Wdrożenie zadania „Wizyjna kontrola jakości”: puszka przed kamerą z decyzją modelu, ostatnie puszki na taśmie i liczniki wykrytych wad oraz fałszywych alarmów.' },
+  { id: 'final-test', hash: '#/deliver', ai: false, el: null,
+    seed: async p => { await finishedTeam(p, 'vision', null, ['deliver'], 'Zespół Kamera'); await p.waitForTimeout(3000); await under(p, '#dpTest'); },
+    alt: 'Test końcowy na stronie Wyniki i raport: 17 z 18 wad wykrytych, 4 fałszywe alarmy na 42 dobrych puszkach, omówienie wyniku i lista pomyłek ze zdjęciami.' },
+  { id: 'ai-card', hash: '#/lab/complaints', ai: false, el: '#aiBar',
+    seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, dataOk: true, risks: RISKS }, ['life', 'split', 'metr', 'tok', 'rag']); await p.evaluate(() => { S.rooms = false; save(); render(); }); await station(p, 'brief'); },
+    alt: 'Karta „Model językowy przez serwer zajęć” przed połączeniem: pole na kod zajęć, wybór modelu, przycisk „Połącz” i przycisk „Przejdźcie dalej bez kodu”.' },
+  // The first experiment without a class code: the app answers from its own recorded model answers (replay.json, real answers
+  // recorded by tools/record-replay.mjs) and says so on the page. No model is called.
+  { id: 'ai-recorded', hash: '#/lab/complaints', ai: false, el: null,
+    seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, dataOk: true, risks: RISKS }, ['life', 'split', 'metr', 'tok', 'rag']);
+      await p.evaluate(() => { const L = team().lab.compl; L.pool = CM_POOL.filter(x => !x.trap).map(x => x.id); L.anon = { name: true, phone: true, mail: true, addr: true }; L.k = 0; L.prev = true; S.rooms = false; aiReplayOnly(true); save(); render(); });
+      await station(p, 'experiment'); await p.click('#cRun');
+      await p.waitForFunction(() => { const r = document.querySelector('#cRes'); return r && r.dataset.calls && document.querySelector('#cRes').dataset.aiRun !== 'running'; }, null, { timeout: 60000 });
+      await settle(p); await under(p, '#cRes', 90); },
+    alt: 'Laboratorium analizy reklamacji po przebiegu na nagranych odpowiedziach modelu: 11 z 16 trafionych kategorii, 4 z 4 zgłoszeń o bezpieczeństwie żywności, koszt przebiegu.' },
   { id: 'example', hash: '#/home', ai: false, el: null,
     seed: async p => { await seedTeam(p, { name: 'Moja praca', track: 'vision', site: { newsRead: true } }); await p.click('#showExample'); await settle(p); },
-    alt: 'Podgląd przykładowego, nieidealnego projektu prognozy popytu z banerem „To podgląd” i raportem.' },
+    alt: 'Podgląd przykładowego, celowo niepełnego projektu kontroli wizyjnej z żółtym paskiem „To podgląd” i podsumowaniem raportu.' },
   { id: 'team-file', hash: '#/home', ai: false, el: '#teamBar',
     seed: p => seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true } }, ['life']),
     alt: 'Pasek zespołu z nazwą „Zespół Szprot”, postępem i przyciskami pobierania i wczytywania pliku zespołu.' },
@@ -205,7 +242,7 @@ const manifestPath = path.join(OUT, 'manifest.json');
 const taken = [];
 try {
   await new Promise((res, rej) => { srv.once('error', rej); srv.once('exit', c => rej(new Error('mock server exited ' + c))); srv.stdout.once('data', res); });
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: GL_ARGS });
   // PNG -> WebP inside the browser (no image converter is installed).
   const conv = await (await browser.newContext()).newPage();
   toWebp = async png => conv.evaluate(async b64 => {
@@ -222,6 +259,7 @@ try {
     try {
       const p = await ctx.newPage(); const errs = [];
       p.on('pageerror', e => errs.push(e.message));
+      p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
       await p.goto(APP + s.hash);
       await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'), null, { timeout: 10000 });
       await p.waitForLoadState('networkidle');
@@ -232,7 +270,7 @@ try {
       const t = await p.$eval('#toast', e => e.hidden ? '' : e.textContent);
       if (errs.length) throw new Error('page errors: ' + errs.join(' | '));
       if (t) throw new Error('toast still visible: ' + t);
-      if (s.el) await p.addStyleTag({ content: '.edu-header,.pathbar,.casebar,.teambar,.subnav,.tabs,[class*=sticky]{position:static!important}' });
+      if (s.el) await p.addStyleTag({ content: '.edu-header,.pathbar,.casebar,.teambar,.subnav,.tabs,.room-toolbar,.room-panel-foot,[class*=sticky]{position:static!important}.help-bot{display:none!important}' });
       const png = s.el ? await p.locator(s.el).screenshot() : await p.screenshot();
       const { b64, w, h } = await toWebp(png);
       const file = s.id + '.webp';
@@ -247,7 +285,7 @@ try {
   // Merge by id into the manifest, keeping entries (such as the ai shots) this run did not take.
   let old = { shots: [] };
   try { old = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch {}
-  const byId = new Map((old.shots || []).map(x => [x.id, x]));
+  const byId = new Map((old.shots || []).filter(x => SHOTS.some(s => s.id === x.id)).map(x => [x.id, x]));
   taken.forEach(x => byId.set(x.id, x));
   const order = SHOTS.map(x => x.id);
   const shots = [...byId.values()].sort((a, b) => (order.indexOf(a.id) + 1 || 999) - (order.indexOf(b.id) + 1 || 999));

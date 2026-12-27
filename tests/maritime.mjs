@@ -8,7 +8,7 @@ const check=(value,label)=>{if(!value)throw Error(label);console.log('PASS',labe
 try{
  const p=await browser.newPage({viewport:{width:1440,height:1000}});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto('file://'+ROOT+'/index.html#/rybex/home');
+ await p.goto('file://'+ROOT+'/index.html?i18n=all#/rybex/home');
  await p.waitForFunction(()=>document.documentElement.classList.contains('app-ready'));
  const theme=await p.evaluate(()=>{const f=document.querySelector('.rybex-frame');return{bg:getComputedStyle(f).backgroundColor,ink:getComputedStyle(f).color,outer:getComputedStyle(document.documentElement).getPropertyValue('--paper').trim()}});
  check(theme.bg==='rgb(7, 25, 38)','maritime navy frame');

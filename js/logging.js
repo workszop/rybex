@@ -63,9 +63,10 @@ function cfgDiff(track,a,b){if(!isObj(a)||!isObj(b))return[];const out=[],yn=v=>
 function resFp(res,primary){if(!isObj(res))return null;if(typeof res.fp==='number')return res.fp;const pr=primary||res.primary,s=pr&&pr.test&&isObj(res.test)?res.test:res.val;return isObj(s)&&typeof s.fp==='number'?s.fp:null}
 function clearSaveReady(){['expReady','expDelta','expDiff'].forEach(id=>{const e=$('#'+id);if(e){e.textContent='';if(id!=='expReady')e.hidden=true}})}
 function updateSaveReady(track,cfg,res,primary){const el=$('#expReady'),dl=$('#expDelta'),df=$('#expDiff');if(!el)return;const t=team(),same=logSig(cfg,{...res,primary}),dup=t.log.some(l=>l.track===track&&l.cfg&&l.res&&logSig(l.cfg,l.res)===same),testSave=testSaved({track,res:{...res,primary}});
- const saved=t.log.filter(l=>l.track===track&&!legacyRun(l)&&isObj(l.cfg)&&isObj(l.res)&&isObj(l.res.primary)&&typeof l.res.primary.v==='number');
+ // The final test of the deployed version (res.deploy) is not a lab experiment: it was scored on other data, so it is never the "best saved".
+ const saved=t.log.filter(l=>l.track===track&&!legacyRun(l)&&isObj(l.cfg)&&isObj(l.res)&&!l.res.deploy&&isObj(l.res.primary)&&typeof l.res.primary.v==='number');
  if(df){const last=saved[saved.length-1],diffs=last?cfgDiff(track,last.cfg,cfg):[];if(diffs.length){df.hidden=false;df.innerHTML=`<b>${T(`Zmiana względem ostatniego zapisu (#${saved.length})`,`Changed vs last saved (#${saved.length})`)}:</b> ${esc(diffs.join(' · '))}`}else{df.hidden=true;df.textContent=''}}
- if(dl){const b=saved.length?bestRun(t,track,false):null,be=b?(b.testEntry||b.entry):null;
+ if(dl){const b=saved.length?bestRun({...t,log:t.log.filter(l=>!(isObj(l.res)&&l.res.deploy))},track,false):null,be=b?(b.testEntry||b.entry):null;
   if(saved.length&&be&&primary&&typeof primary.v==='number'){const first=saved[0],sameProd=track!=='forecast'||cfg.p===be.cfg.p,sameSet=!Object.hasOwn(TEST_TRACKS,track)||(!!primary.test===testSaved(be)&&(track!=='complaints'||cfg.set===be.cfg.set));
    const d=primary.v-be.res.primary.v,hi=primary.hi!==false,fpN=resFp(res,primary),fpB=resFp(be.res),fpF=resFp(first.res),fd=fpN!=null&&fpB!=null?fpN-fpB:0,tie=Math.abs(d)<=5e-4,better=(hi?d>5e-4:d<-5e-4)||(tie&&fd<0),worse=(hi?d<-5e-4:d>5e-4)||(tie&&fd>0),pp=(d>=0?'+':'−')+num(Math.abs(d)*100,1)+' '+T('pkt proc.','pp');
    const cNow=isObj(res.ai)?res.ai.cost:null,cBest=isObj(be.res.ai)?be.res.ai.cost:null,cPart=cNow!=null&&cBest!=null?` <span class="hint">(${usd(cBest)} → ${usd(cNow)})</span>`:'';
@@ -109,7 +110,9 @@ function resetTeamDialog(){if(S.example||AIS.run)return;const t=team(),nm=t.name
  $('#rsCancel').onclick=()=>inspEl.close();$('#rsSave').onclick=()=>exportTeam();
  $('#rsGo').onclick=()=>{const keep=$('#rsKeepName').checked,name=team().name;inspEl.close();roomDispose();
   resetTransient();
-  withUndo(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'),()=>{const d=defaultTeam();if(keep)d.name=name;setTeam(d)});announce(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'))}}
+  withUndo(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'),()=>{const d=defaultTeam();if(keep)d.name=name;setTeam(d)});
+  // A cleared team has no task, so Go-live is no longer in its menu.
+  if(S.view==='golive')go('home');announce(T('Praca zespołu wyczyszczona.','The team’s work is cleared.'))}}
 function exportTeam(){if(S.example)return;dl(teamFileName(),JSON.stringify({app:APP_ID,version:FILE_VERSION,team:S.team,data:team()},null,1),'application/json');toast(T('Pobrano plik zespołu. Wczytajcie go na innym komputerze.'))}
 // A team file is a few hundred kB at most; anything over 5 MB (as in the trainer view) is refused before it is read.
 function importTeam(file){if(S.example)return;if(file&&file.size>5*1024*1024){toast(T('Plik jest większy niż 5 MB – to nie jest plik zespołu. Nic nie zmieniono.','The file is larger than 5 MB – it is not a team file. Nothing changed.'));return}const rd=new FileReader();rd.onerror=()=>toast(T('Nie udało się odczytać pliku.'));rd.onload=()=>{let o;try{o=JSON.parse(rd.result)}catch(e){toast(T('To nie jest prawidłowy plik JSON. Nic nie zmieniono.'));return}

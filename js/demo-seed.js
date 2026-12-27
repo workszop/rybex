@@ -46,16 +46,18 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM('rag'),L=t.lab.rag,pick=t.log[2],cfg=p
   5:'Test końcowy: 6 z 8 poprawnych odpowiedzi (75%, kryterium 80%) i 4 z 4 poprawne odmowy (kryterium spełnione). Błędy: dłuższe pytania (reklamacja i próbka archiwalna, dostawa świeżej i mrożonej ryby) dostały odpowiedź tylko na część. Wniosek: jeszcze nie wdrażamy – najpierw poprawić polecenie, dopisać takie pytania do zestawu i ocenić asystenta ponownie.',
   6:'Koszt ok. 15–20 USD miesięcznie przy 80 pracownikach. Dokumenty zostają w zakładzie (hybrydowo). Co tydzień przegląd odpowiedzi bez źródła, raz na kwartał ocena na zestawie testowym; właściciel: dział jakości.'});
  return t}
+// The demo team carries a fixed start time: a team that only has the same name is a real one and is never rebuilt.
+const demoIs=(t,nm)=>t.name===nm&&t.onboardedAt==='2026-11-05T09:30:00.000Z';
 function demoSeed(){const p=new URLSearchParams(location.search),dk=typeof pdTrack==='function'&&pdTrack(p.get('demo'))?p.get('demo'):'',force=p.get('demo')==='1'||!!dk,nm=dk?PD_DEMO_NAME(dk):DEMO_NAME;if(location.protocol!=='file:'&&!force)return;
  const slots=Array.from({length:TEAM_COUNT},(_,i)=>i+1),has=k=>Object.hasOwn(S.teams,k),pristine=k=>{if(!has(k))return true;const t=S.teams[k];return!t.name.trim()&&!t.log.length&&!t.onboardedAt&&!t.goal.trim()},
   // save() stores only the open team: the demo teams seeded into other slots are written here, so a later ?demo=forecast
   // (or a reload) finds those slots taken instead of empty.
   // A full browser storage (quota) shows the page's save warning instead of failing silently.
   saveAll=()=>{let ok=save();try{const cur=readStore()||{};cur.teams={...(cur.teams||{})};for(const k of slots)if(!pristine(k))cur.teams[k]=S.teams[k];localStorage.setItem(STORE_KEY,JSON.stringify(cur))}catch(e){ok=false}if(!ok){saveFailed=true;renderSaveWarn()}return ok},
-  mine=slots.find(k=>has(k)&&S.teams[k].name===nm);
+  mine=slots.find(k=>has(k)&&demoIs(S.teams[k],nm));
  // ?demo=1 (and file://): the complaints demo team (js/cm-deploy.js) goes into the next empty slot the same way; the page stays on the RAG one.
  // ?demo=forecast / ?demo=maint seed only the demo team of that track.
- const cmMine=dk?null:slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME_CM),cmSlot=dk?null:cmMine||slots.find(k=>pristine(k)&&k!==(mine||slots.find(pristine)));
+ const cmMine=dk?null:slots.find(k=>has(k)&&demoIs(S.teams[k],DEMO_NAME_CM)),cmSlot=dk?null:cmMine||slots.find(k=>pristine(k)&&k!==(mine||slots.find(pristine)));
  // No slot for the demo team: nothing changes, not even in memory.
  const slot=mine||slots.find(pristine);if(!slot)return;
  if(typeof DEMO_TEAM_CM==='function'&&cmSlot&&(force||!cmMine)){const c=normTeam(DEMO_TEAM_CM());c.badges=earnedBadges(c);S.teams[cmSlot]=c}

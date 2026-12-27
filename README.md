@@ -114,7 +114,7 @@ The route `#/rybex/<page>` shows the Rybex website inside a frame, with a back b
 
 ## Team files
 
-Team files are JSON with `version: 3` (`FILE_VERSION`). Version 3 adds the path, onboarding, site, inbox, quiz, challenge, risk, badge and go-live state. The vision lab stores its training settings (`n`, `rounds`, `hidden`, `thr`, `excl`, `opened`, `poolOk`, `pick`, `fit`) and the team its go-live state (`vdeploy`); older vision fields are dropped on load. Version 2 files still load: missing fields get their defaults and the log is kept.
+Team files are JSON with `version: 3` (`FILE_VERSION`). Version 3 adds the path, onboarding, site, inbox, quiz, challenge, risk, badge and go-live state. The vision lab stores its training settings (`n`, `rounds`, `hidden`, `thr`, `excl`, `opened`, `poolOk`, `pick`, `fit`) and the team its go-live state (`vdeploy`; the other tracks: `deploy` for the assistant, `cmDeploy`, `fcDeploy`, `mtDeploy`, and an older file whose forecast or maintenance state sits in `deploy` is moved over); older vision fields are dropped on load. Version 2 files still load: missing fields get their defaults and the log is kept.
 
 ### Test mode (the solved app)
 
@@ -126,11 +126,11 @@ Open the app with `?trainer=1` (for example `index.html?trainer=1#/trainer`). Th
 
 ## Presentation
 
-The Polish workshop deck is `prezentacja.html`, served at `https://rybex.warsztaty-ai.com/prezentacja.html`. Press `F` for full screen and `S` for the speaker view. The deck loads reveal.js from a CDN (jsDelivr), so open it once on the venue network before class: if jsDelivr is blocked there, it falls back to one long page.
+The Polish workshop deck is `prezentacja.html`, served at `https://rybex.warsztaty-ai.com/prezentacja.html`. Press `F` for full screen and `S` for the speaker view. It works with no internet: reveal.js 5.1.0 (with its notes plugin) and qrcode-generator 1.4.4 are vendored in `vendor/reveal/` and `vendor/qrcode/`, unchanged from the npm packages. Only the fonts come from Google Fonts; without them the deck uses system fonts and does not wait for them longer than 1.5 s.
 
-Four `[uzupełnij: …]` placeholders on slides 1, 23, 25 and 27 must be filled in before each workshop; `node tests/presentation.mjs facts` lists them.
+The deck has no placeholders: the date, the hand-in place and deadline, the talk time and the team numbers are given by the trainer in the room. The step names, minutes and counts are checked against `PATH_STEPS()` by `node tests/presentation.mjs facts`.
 
-The screenshots in `assets/presentation/` come from the real app. Refresh them with `node tools/presentation-shots.mjs` (modes `base`, `ai`, `all`). The two AI shots need the class code and spend a few cents of class budget: `CC=<class code> node tools/presentation-shots.mjs ai`. The class server caches identical requests, so a retake on the same day as the previous one is refused by the tool when the run comes back cached; change the prompt sentence in `aiShots` and run again.
+The screenshots in `assets/presentation/` come from the real app. Refresh them with `node tools/presentation-shots.mjs` (modes `base`, `ai`, `all`; add shot ids to take only some). `base` needs no class code: models trained in the browser run for real, and the one language-model shot uses the app's recorded answers and says so. The 3D-room shot needs WebGL (`SHOTS_GL=swiftshader` for the software renderer). The deck no longer uses the two `ai` shots (`ai-run`, `ai-bar`), which show an earlier version of the app. Retaking them needs the class code and spends a few cents of class budget: `CC=<class code> node tools/presentation-shots.mjs ai`. The class server caches identical requests, so a retake on the same day as the previous one is refused by the tool when the run comes back cached; change the prompt sentence in `aiShots` and run again.
 
 ## Code layout
 

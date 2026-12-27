@@ -138,9 +138,9 @@ p{margin:6px 0}
 .btn-ink{background:var(--ink);color:var(--paper);border:1px solid var(--ink)}
 .btn[disabled],.btn-ghost[disabled],.btn-ink[disabled]{background:var(--paper-3);color:var(--ink-2);border-color:var(--line-2);cursor:not-allowed}
 .btn-sm{padding:5px 12px;font-size:13.5px}
-.linkbtn{background:none;border:0;padding:0;color:var(--blue-600);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;text-align:left}
+.linkbtn{background:none;border:0;padding:0;color:#126A93;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;text-align:left}
 /* In a table the link sits on the striped rows (--paper-2), where --blue-600 reaches only 4.3:1: ink there, the underline marks it as a link. */
-td .linkbtn{color:var(--ink)}
+td .linkbtn,.task-box .linkbtn,.room-panel-do .linkbtn,.well .linkbtn,.tone-yellow .linkbtn{color:var(--ink)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 .tabs button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:var(--r-pill);padding:7px 14px;cursor:pointer;font-weight:500;transition:background-color .15s}
 .tabs button:hover{background:var(--paper-2)}
@@ -356,7 +356,7 @@ kbd{font-family:var(--font-mono);font-size:12px;background:var(--paper-3);paddin
  .msg{max-width:100%}
 }
 /* ─── Company site frame (#/rybex): a small browser window inside the workshop page ─── */
-.rf-stage{padding:0 var(--gutter) 48px}
+.rf-stage{padding:14px var(--gutter) 48px}
 .casebar{position:sticky;top:var(--cb-top,44px);z-index:44;background:var(--paper-2);border-bottom:1px solid var(--line)}
 .casebar[hidden]{display:none}
 .cb-in{margin:0;padding:5px var(--gutter);display:flex;align-items:center;gap:8px;font-size:var(--caption);color:var(--ink-2)}
@@ -372,7 +372,7 @@ kbd{font-family:var(--font-mono);font-size:12px;background:var(--paper-3);paddin
 .ib-meta{font-size:var(--caption);color:var(--ink-2)}.ib-text{font-style:italic}
 .rc-form{max-width:66ch}.rc-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .rc-form .field{margin-bottom:14px}.rc-form .hint{margin-top:6px}
-.rc-err{color:var(--red-ink);font-weight:600;margin:0 0 10px}.rc-err:empty{display:none}
+.rc-err{color:var(--red-600);font-weight:600;margin:0 0 10px}.rc-err:empty{display:none}
 .rc-done{border:2px solid var(--green);border-radius:12px;padding:14px 18px;max-width:66ch}
 .rc-done p{margin:0 0 8px}.rc-done p:last-child{margin:0}
 .rf-foot-act{display:flex;flex-wrap:wrap;gap:10px}
@@ -465,7 +465,7 @@ kbd{font-family:var(--font-mono);font-size:12px;background:var(--paper-3);paddin
 .rf-foot .btn:focus-visible{box-shadow:0 0 0 2px var(--rf-sea-2),0 0 0 5px var(--paper)}
 @media (max-width:900px){.ri-grid,.ri-people{grid-template-columns:minmax(0,1fr)}.rf-prods{grid-template-columns:repeat(2,minmax(0,1fr))}.rf-art{grid-template-columns:minmax(0,1fr)}.rf-facts{max-width:340px}}
 @media (max-width:768px){
- .rf-stage{padding:0 10px 32px}
+ .rf-stage{padding:14px 10px 32px}
  .rf-tab{display:none}.rf-tabs{padding:6px 10px 0}.rf-dots{padding-bottom:6px}
  .rf-bar{padding:6px 8px;gap:6px}.rf-nav{display:none}.rf-url{padding:5px 10px;font-size:12px}
  .rf-bar .rf-back .t{display:none}

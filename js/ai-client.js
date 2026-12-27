@@ -44,12 +44,14 @@ const aiHasToken=()=>{try{return!!localStorage.getItem(AI_TOKEN_KEY)}catch(e){re
 let aiEnsuring=null;
 // Makes sure a live session exists for this code. Resolves null, or the UI error kind of the failed activation.
 // verify: ask the gateway even when this page already holds a session (the Connect button). force: the session is known to be gone.
-// One activation at a time per code: parallel callers (also forced ones) share the same promise, so a batch makes one session, not four.
+// One activation at a time per code: parallel callers share the same promise, so a batch makes one session, not four. A forced caller
+// joins only another forced activation: a plain one in flight may just put back the dead session, so it waits and then forces its own.
 // A transient restore failure (network, 5xx, 429) keeps the stored session: Connect says 'network', a call just tries with the stored token.
 function aiEnsure(code,{verify=false,force=false}={}){const tag=AI_URL+'|'+code;
  if(!force&&!verify&&AIS.gw===tag)return Promise.resolve(null);
- if(aiEnsuring&&aiEnsuring.tag===tag)return aiEnsuring.p;
- const p=(async()=>{
+ if(aiEnsuring&&aiEnsuring.tag===tag&&(aiEnsuring.force||!force))return aiEnsuring.p;
+ const before=aiEnsuring&&aiEnsuring.tag===tag?aiEnsuring.p:null;
+ const p=(async()=>{if(before)await before.catch(()=>{});
   if(!force&&(AIS.gw===tag||aiSessGet()===tag)){
    if(await GW.restore()){AIS.gw=tag;aiSessSet(tag);return null}
    if(aiHasToken()){if(verify)return'network';AIS.gw=tag;return null}}
@@ -57,7 +59,7 @@ function aiEnsure(code,{verify=false,force=false}={}){const tag=AI_URL+'|'+code;
   const r=await GW.activate(code);
   if(!r.ok)return r.body&&r.body.error&&r.body.error.code==='too_many_sessions'?'sessions':aiKind(r.kind);
   AIS.gwGen=(AIS.gwGen||0)+1;AIS.gw=tag;aiSessSet(tag);return null})();
- const cur={tag,p};aiEnsuring=cur;p.then(()=>{if(aiEnsuring===cur)aiEnsuring=null});return p}
+ const cur={tag,p,force};aiEnsuring=cur;p.then(()=>{if(aiEnsuring===cur)aiEnsuring=null});return p}
 // Waits ms (abortable by the run's signal); resolves early on abort, the caller checks the signal.
 const aiWait=(ms,signal)=>new Promise(r=>{if(signal&&signal.aborted)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);if(signal)signal.removeEventListener('abort',done);r()}if(signal)signal.addEventListener('abort',done,{once:true})});
 const AI_RATE_TRIES=8;
