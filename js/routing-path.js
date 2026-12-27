@@ -149,23 +149,23 @@ function renderPathBar(ps){{const fn=$('.f-name');if(fn)fn.hidden=!S.example&&S.
  if(fid&&!pathNav&&(!document.activeElement||document.activeElement===document.body)){const f=document.getElementById(fid);if(f)f.focus({preventScroll:true})}}
 
 // ─── Worked example (spec 4.13): one finished, deliberately incomplete knowledge-assistant project, read-only ───
-// The log entries copy the shapes the knowledge-assistant lab saves (ragCfg, ragResOut) on the practice set (30 questions, 4 out of scope):
+// The log entries copy the shapes the knowledge-assistant lab saves (ragCfg, ragResOut) on the practice set (32 questions, 6 out of scope):
 // the default base with the archived procedure in it, the same base without the archived version, then 5 fragments per answer.
 // Gaps on purpose: final test not revealed, 2 of 4 go-live decisions, 3 of 5 risks, about half the checklist, notes for sections 1-3 only, the RAG quiz not done.
 function EXAMPLE_TEAM_RAG(){const lab=defaultLab(),all=DOCS.map(d=>d.id).filter(id=>!/^(OLD|PROJ|EMPTY|BROKEN)-/.test(id)),cur=all.filter(id=>id!=='ARCH-01'),qa=k=>{const q=QUIZZES('rag')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
-  sum=cost=>({model:AI_MODELS.deepseek.id,calls:30,inTok:33000,outTok:3300,cost,paid:cost,ms:1400,cached:0}),
+  sum=cost=>({model:AI_MODELS.deepseek.id,calls:32,inTok:33000,outTok:3300,cost,paid:cost,ms:1400,cached:0}),
   ex=(id,ts,docs,k,ok,hit,ref,prec,cost,note)=>({id,ts,track:'rag',cfg:{mode:'llm',docs,size:40,overlap:0,k,min:.3,ins:null,lang:'pl',model:AI_MODELS.deepseek.id,emb:AI_EMBED.id,judge:false},
-   res:{hit,ok,ref,n:26,nOos:4,prec,test:false,ai:sum(cost),primary:{m:T('poprawne odpowiedzi modelu'),v:ok/26,hi:true,test:false}},note,testViews:0});
+   res:{hit,ok,ref,n:26,nOos:6,prec,test:false,ai:sum(cost),primary:{m:T('poprawne odpowiedzi modelu'),v:ok/26,hi:true,test:false}},note,testViews:0});
  lab.rag.docs=cur;lab.rag.read=DOCS.map(d=>d.id);lab.rag.k=5;
- return{name:T('Przykład: asystent procedur'),track:'rag',goal:T('Asystent odpowiada poprawnie na 8 z 10 pytań pracowników, zawsze podaje źródło i odmawia przy pytaniach spoza procedur.'),
+ return{name:T('Przykład: asystent procedur'),track:'rag',goal:T('Asystent odpowiada poprawnie na co najmniej 80% pytań z odpowiedzią w dokumentach, zawsze podaje źródło i odmawia przy 100% pytań spoza dokumentów.'),
   checks:Object.fromEntries(['1.0','1.1','1.2','2.0','2.1','2.3','3.0','3.2','3.5','4.0','4.2','5.0'].map(k=>[k,true])),
-  notes:{1:T('Problem: pracownicy linii 2 szukają w procedurach, co robić z wstrzymaną partią i jak często kontrolować szew. Sukces: 8 z 10 poprawnych odpowiedzi ze źródłem.'),
+  notes:{1:T('Problem: pracownicy linii 2 szukają w procedurach, co robić z wstrzymaną partią i jak często kontrolować szew. Sukces: co najmniej 80% poprawnych odpowiedzi ze źródłem i 100% poprawnych odmów.'),
    2:T('Dane: 20 plików z folderu firmy, z nich 11 obowiązujących dokumentów (procedury PROCES-01…08, instrukcja, FAQ, komunikat o zmianie); pierwsza baza miała też archiwalną wersję kontroli szwu. Pytania podzielone na zestaw ćwiczeniowy i ukryty test końcowy.'),
    3:T('Metoda: RAG – wektory fragmentów (gotowy model embeddingów) i model językowy, który pisze odpowiedź z numerem dokumentu. Infrastruktura hybrydowa: dokumenty zostają w zakładzie.')},
   arch:{sel:Object.fromEntries(PRESET.rag.map(k=>[k,true])),infra:'hybrid',decisions:{runWhere:'hybrid',reviewEvery:'quarterly'}},
-  log:[ex('ex1','2026-11-05T10:12:00.000Z',all,3,17,20,3,.71,.0039,T('Baza ze wszystkimi dokumentami: 17 z 26 poprawnych. Kilka odpowiedzi o szwie cytuje wersję archiwalną.')),
-   ex('ex2','2026-11-05T10:20:00.000Z',cur,3,21,23,3,.8,.0038,T('Bez archiwalnej wersji kontroli szwu: 21 z 26. Pytania o szew mają teraz aktualne liczby.')),
-   ex('ex3','2026-11-05T10:31:00.000Z',cur,5,22,24,4,.74,.0052,T('5 fragmentów zamiast 3: 22 z 26 i wszystkie pytania spoza zakresu odrzucone, ale odpowiedzi kosztują więcej.'))],
+  log:[ex('ex1','2026-11-05T10:12:00.000Z',all,3,17,20,5,.71,.0039,T('Baza ze wszystkimi dokumentami: 17 z 26 poprawnych. Kilka odpowiedzi o szwie cytuje wersję archiwalną.')),
+   ex('ex2','2026-11-05T10:20:00.000Z',cur,3,21,23,5,.8,.0038,T('Bez archiwalnej wersji kontroli szwu: 21 z 26. Pytania o szew mają teraz aktualne liczby.')),
+   ex('ex3','2026-11-05T10:31:00.000Z',cur,5,22,24,6,.74,.0052,T('5 fragmentów zamiast 3: 22 z 26 i wszystkie pytania spoza zakresu odrzucone, ale odpowiedzi kosztują więcej.'))],
   lab,dataFolders:DATA_FOLDERS.filter(g=>g.kind==='useful').map(g=>g.id),dataOk:true,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr'),tok:qa('tok')},challenges:{},risks:{privacy:1,hallucination:2,aiact:1},badges:[]}}
 // The forecast example of the earlier app (Szprot w oleju: trend and seasonality at 6 hidden months, trend alone, then 9 hidden
 // months), shown to teams on the tracks not yet reworked; same gaps on purpose.

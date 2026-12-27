@@ -220,9 +220,9 @@ try {
     await p.click('#ragRun');
     await p.waitForSelector('#ragModelRes[data-ai-run="done"]', { timeout: 15000 });
     const d = await p.$eval('#ragModelRes', e => ({ ...e.dataset }));
-    ok('model evaluation on dev: every in-scope practice question + 4 out-of-scope', d.n === String(await p.evaluate(() => RQ_DEV.filter(r => !r.oos).length)) && d.nOos === '4' && +d.calls > 0 && +d.cost > 0 && d.ok !== undefined, JSON.stringify(d));
+    ok('model evaluation on dev: every practice question, in scope and out of scope', d.n === String(await p.evaluate(() => RQ_DEV.filter(r => !r.oos).length)) && d.nOos === String(await p.evaluate(() => RQ_DEV.filter(r => r.oos).length)) && +d.calls > 0 && +d.cost > 0 && d.ok !== undefined, JSON.stringify(d));
     const er = (await emb()).calls - ec, mr = await p.evaluate(() => { const m = lab().rag.mrun; return { emb: m.emb, base: m.base === lab().rag.fit, ret: m.rows.every(r => Array.isArray(r.ret) && r.ret.length >= 5 && r.ret.every(x => typeof x.s === 'number' && typeof x.d === 'string')), line: document.querySelector('#ragModelOut .ai-cost').textContent }; });
-    ok('scored run: one question vector per question not asked before, counted in the run', er === mr.emb.calls && er >= 25 && er <= 28 && mr.base && /w tym wektory pytań: text-embedding-3-small/.test(mr.line), JSON.stringify({ er, emb: mr.emb }));
+    ok('scored run: one question vector per question not asked before, counted in the run', er === mr.emb.calls && er >= 25 && er <= 30 && mr.base && /w tym wektory pytań: text-embedding-3-small/.test(mr.line), JSON.stringify({ er, emb: mr.emb }));
     ok('scored run keeps the found fragments of every question', mr.ret);
     await p.evaluate(() => document.querySelector('#ragModelQ [data-chunks-m]').click());
     ok('"Znalezione fragmenty" opens the fragments with scores and what was sent', await p.evaluate(() => { const r = [...inspEl.querySelectorAll('.rag-chunk')], o = r.length >= 5 && r.every(x => x.dataset.score) && r.some(x => x.dataset.used === 'true') && !!inspEl.querySelector('.rc-txt'); inspEl.close(); return o; }));

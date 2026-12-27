@@ -88,7 +88,7 @@ async function callModel({messages,maxTokens=300,json=true,signal,model}={}){if(
  let j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
  try{try{j=await aiGw('chat',body,ctl.signal)}
   catch(e){stopped();const k=aiErrKind(e);
-   if(k==='network'){const rp=await aiReplay(key);if(rp){const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
+   if(k==='network'){const rp=await aiReplay(key);if(!rp&&AIS.replayed&&AIS.skipNoRec)throw new AiError('network','norec');if(rp){const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
    if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,aiErrDetail(e))}}
  finally{clearTimeout(timer);if(signal)signal.removeEventListener('abort',onAbort)}
  if(!isObj(j)||!Array.isArray(j.choices))throw new AiError('upstream');
@@ -114,7 +114,7 @@ async function embedTexts(texts,{signal}={}){if(S.example)throw new AiError('exa
  let j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
  try{try{j=await aiGw('embeddings',body,ctl.signal)}
   catch(e){stopped();const k=aiErrKind(e);
-   if(k==='network'){const rp=await aiReplay(key);if(rp){const out=read(rp,0,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
+   if(k==='network'){const rp=await aiReplay(key);if(!rp&&AIS.replayed&&AIS.skipNoRec)throw new AiError('network','norec');if(rp){const out=read(rp,0,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
    if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,aiErrDetail(e))}}
  finally{clearTimeout(timer);if(signal)signal.removeEventListener('abort',onAbort)}
  const out=read(j,Math.round(performance.now()-t0),false);AIS.rec.set(key,aiRecorded(j));aiTally(out.usage,j);
@@ -122,16 +122,22 @@ async function embedTexts(texts,{signal}={}){if(S.example)throw new AiError('exa
  return out}
 // Run fn over items with limited concurrency. A fatal error (code, budget, network, cancel) stops the batch and rejects;
 // an upstream error or a timeout is retried once and then counted as a failed item.
-async function runBatch(items,fn,{concurrency=AI_CONCURRENCY,onProgress,signal}={}){const res=new Array(items.length);let next=0,done=0,fatal=null;
- const worker=async()=>{while(next<items.length&&!fatal&&!(signal&&signal.aborted)){const i=next++;let k=null;try{res[i]={ok:true,value:await fn(items[i],i)}}catch(e){k=e instanceof AiError?e.kind:'parse'}
+// skipNoRec (question sets only): while recorded answers are in use (gateway down or the no-code mode), a request without a recording is
+// a failed item instead of the end of the run. AIS.skipNoRec counts such batches; outside them a miss sets the offline status as usual.
+async function runBatch(items,fn,{concurrency=AI_CONCURRENCY,onProgress,signal,skipNoRec=false}={}){const res=new Array(items.length);let next=0,done=0,fatal=null;
+ const worker=async()=>{while(next<items.length&&!fatal&&!(signal&&signal.aborted)){const i=next++;let k=null,norec=false;try{res[i]={ok:true,value:await fn(items[i],i)}}catch(e){k=e instanceof AiError?e.kind:'parse';norec=e.detail==='norec'||skipNoRec&&k==='replay_miss'}
   if((k==='upstream'||k==='timeout')&&!(signal&&signal.aborted)){await new Promise(r=>setTimeout(r,AI_RETRY_MS));try{res[i]={ok:true,value:await fn(items[i],i)};k=null}catch(e){k=e instanceof AiError?e.kind:'parse'}}
-  if(k){res[i]={ok:false,kind:k};if(AI_FATAL.has(k))fatal=k}done++;if(onProgress)onProgress(done,items.length)}};
- await Promise.all(Array.from({length:Math.min(concurrency,items.length)},worker));
+  if(k){res[i]={ok:false,kind:k,...(norec?{detail:'norec'}:{})};if(AI_FATAL.has(k)&&!norec)fatal=k}done++;if(onProgress)onProgress(done,items.length)}};
+ if(skipNoRec)AIS.skipNoRec=(AIS.skipNoRec||0)+1;
+ try{await Promise.all(Array.from({length:Math.min(concurrency,items.length)},worker))}finally{if(skipNoRec)AIS.skipNoRec--}
  if(signal&&signal.aborted)throw new AiError('aborted');if(fatal)throw new AiError(fatal);return res}
 // Usage of one call, as stored in team state and the log.
 const aiUse=x=>({model:x.model,in:x.usage.in,out:x.usage.out,cost:x.usage.cost,paid:x.usage.paid,ms:x.ms,cached:x.cached,...(x.replayed?{replayed:true}:{})});
 // After one retry, failed calls are left out of the metrics; above AI_MAX_FAIL the run is discarded.
-function aiCheckFailed(res){const f=res.filter(x=>!x.ok).length;if(f>res.length*AI_MAX_FAIL)throw new AiError('partial',String(f));return f}
+// A 'network' failure in the results means recorded answers are in use and this request has none (detail 'norec', not fatal in runBatch): a few such questions are left out, a run made mostly of them has no recording.
+function aiCheckFailed(res){const f=res.filter(x=>!x.ok).length,nr=res.some(x=>!x.ok&&x.kind==='replay_miss');if(f>res.length*AI_MAX_FAIL){if(nr)aiReplayMiss();throw new AiError(nr?'replay_miss':res.some(x=>!x.ok&&x.kind==='network')?'network':'partial',String(f))}
+ // The run counts, so the bar must not keep saying that there is no recording.
+ if(nr&&AIS.err==='replay_miss'){AIS.err='';renderAiState()}return f}
 const msText=ms=>ms==null?'–':`${num(ms/1000,2)} s`;
 function aiSummary(uses){const v=uses.filter(Boolean),n=v.length;return{calls:n,inTok:v.reduce((a,x)=>a+x.in,0),outTok:v.reduce((a,x)=>a+x.out,0),cost:v.reduce((a,x)=>a+x.cost,0),paid:v.reduce((a,x)=>a+(x.paid==null?x.cost:x.paid),0),ms:(w=>w.length?Math.round(w.reduce((a,x)=>a+x.ms,0)/w.length):null)(v.filter(x=>!x.cached)),cached:v.filter(x=>x.cached).length,...(v.some(x=>x.replayed)?{replayed:v.filter(x=>x.replayed).length}:{}),model:n?v[0].model:aiModel().id}}
 const aiSumText=s=>`${aiModelName(s.model)} · ${cnt(s.calls,'call')} · ${num(s.inTok,0)} + ${cnt(s.outTok,'token',num(s.outTok,0))} · ${usd(s.cost)}${s.paid!=null&&s.paid<s.cost-1e-12?` (${T('zapłacono teraz')} ${usd(s.paid)})`:''} · ${T('śr. czas')} ${msText(s.ms)}${s.cached-(s.replayed||0)?` · ${s.cached-(s.replayed||0)} ${T('z pamięci podręcznej (koszt i czas liczone wg pierwszego wywołania, bez opłaty teraz)')}`:''}${s.replayed?` · ${T('nagrane odpowiedzi')}: ${s.replayed} (${T('bez opłaty')})`:''}`;

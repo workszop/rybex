@@ -1757,7 +1757,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('ragdata question documents exist; multi needs two documents and two facts', d.docIds && d.multi && d.single);
     ok('ragdata every expected fact is in its document(s) in both languages', d.unmatched.length === 0, d.unmatched.join(' | '));
     ok('ragdata one archived document, marked in both languages; every version question has a wrong value that the archive contains', d.archived.length === 1 && d.version && d.badMiss.length === 0, JSON.stringify([d.archived, d.badMiss]));
-    ok('ragdata test set of about 10 (two longer questions since the rework) with an out-of-scope, a version and a multi question', d.split && d.test.n >= 7 && d.test.n <= 10 && d.test.oos >= 1 && d.test.version >= 1 && d.test.multi >= 1 && d.dev >= 20, JSON.stringify(d.test));
+    ok('ragdata test set of about 12 with at least four out-of-scope, a version and a multi question', d.split && d.test.n >= 10 && d.test.n <= 14 && d.test.oos >= 4 && d.test.version >= 1 && d.test.multi >= 1 && d.dev >= 20, JSON.stringify(d.test));
     ok('ragdata example chips and the challenge question stay in the tuning set', d.chips && d.firstOos);
     ok('ragdata no em-dash and no straight or English quotes in the Polish documents', !d.dash && d.plQuotes);
     ok('ragdata rqGood: all facts required, an archived value is wrong', d.good && d.rule.cur === true && d.rule.old === false && d.rule.both === false && d.rule.one === false && d.rule.all === true && d.rule.empty === false && d.rule.oos === false, JSON.stringify(d.rule));

@@ -67,12 +67,12 @@ const exampleBtn=()=>`<button type="button" class="btn-ghost" id="showExample">$
 function bindExampleBtn(){const b=$('#showExample');if(b)b.onclick=enterExample}
 
 // ─── View: brief ───
-const GOAL_EX=k=>({rag:T('Np. asystent odpowiada poprawnie na 9 z 10 pytań o procedury i odmawia, gdy odpowiedzi nie ma w dokumentach'),
+const GOAL_EX=k=>({rag:T('Np. asystent odpowiada poprawnie na 80% pytań z odpowiedzią w dokumentach i odmawia przy 100% pytań spoza nich'),
  complaints:T('Np. system nadaje właściwą kategorię 9 na 10 reklamacji i nie pomija żadnego zgłoszenia o bezpieczeństwie żywności'),
  forecast:T('Np. prognoza na 6 miesięcy myli się średnio o mniej niż 10%, a w żadnym miesiącu o więcej niż 20%'),
  maint:T('Np. system wykrywa każdą awarię najpóźniej 5 minut po jej początku, przy najwyżej jednym fałszywym alarmie na zmianę')})[k]||T('Np. system wykrywa co najmniej 9 na 10 wadliwych puszek i daje najwyżej 3 fałszywe alarmy na 60 puszek','E.g. the system catches at least 9 in 10 defective cans and gives at most 3 false alarms per 60 cans');
 // The hint under the criterion asks for numbers in the unit the track really measures, so the team can compare at the end.
-const GOAL_HINT=k=>({rag:T('Dopiszcie liczbę, np. „9 z 10 pytań o procedury” albo „odmawia przy każdym pytaniu spoza dokumentów” – na końcu porównacie z nią wynik testu.','Add a number, e.g. “9 out of 10 procedure questions” or “declines every question the documents do not cover” – at the end you compare the test result with it.'),
+const GOAL_HINT=k=>({rag:T('Dopiszcie dwie liczby, np. „80% pytań z odpowiedzią w dokumentach” i „odmowa przy 100% pytań spoza nich” – na końcu porównacie z nimi wynik testu.','Add two numbers, e.g. “80% of the questions covered by the documents” and “refuses 100% of the others” – at the end you compare the test result with them.'),
  complaints:T('Dopiszcie liczbę, np. „9 na 10 zgłoszeń” albo „żadne zgłoszenie o bezpieczeństwie żywności nie zostaje bez flagi” – na końcu porównacie z nią wynik.','Add a number, e.g. “9 out of 10 tickets” or “no food-safety ticket is left unflagged” – at the end you compare the result with it.'),
  forecast:T('Dopiszcie liczbę, np. „średni błąd poniżej 10%” albo „w żadnym miesiącu więcej niż 20%” – na końcu porównacie z nią wynik testu.','Add a number, e.g. “average error under 10%” or “no month off by more than 20%” – at the end you compare the test result with it.'),
  maint:T('Dopiszcie liczbę, np. „każda awaria wykryta najpóźniej po 5 minutach” albo „najwyżej 1 fałszywy alarm na zmianę” – na końcu porównacie z nią wynik testu.','Add a number, e.g. “every breakdown caught within 5 minutes” or “at most 1 false alarm per shift” – at the end you compare the test result with it.'),
