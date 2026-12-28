@@ -95,8 +95,6 @@ window.I18N_EN={
 "Budowa bazy wiedzy":"Building the knowledge base",
 "Budowa i eksperymenty":"Build and experiments",
 "Budowa: jak powstaje to rozwiązanie":"Build: how this solution is made",
-"Budujecie analizę zgłoszeń z gotowego modelu językowego: piszecie polecenie i pokazujecie przykłady zgłoszeń z poprawną kategorią. Modelu nie trenujecie – jego wagi się nie zmieniają.":"You build complaint analysis from a ready language model: you write the instruction and show example complaints with the correct category. You do not train the model – its weights do not change.",
-"Budujecie asystenta z dwóch gotowych modeli: jeden zamienia fragmenty dokumentów i pytanie na wektory, żeby znaleźć fragmenty najbliższe pytaniu, a drugi (językowy) pisze z nich odpowiedź według polecenia. Żadnego modelu nie trenujecie – ich wagi się nie zmieniają.":"You build the assistant from two ready models: one turns the document fragments and the question into vectors, to find the fragments closest to the question, and the other (the language model) writes the answer from them, following the instruction. You train no model – their weights do not change.",
 "Buduję bazę: każdy pasek postępu to prawdziwe zapytania o wektory.":"Building the base: the progress bar counts real requests for vectors.",
 "Błąd prognozy miesiąc po miesiącu":"The forecast error month by month",
 "Błędna odpowiedź na reklamację o bezpieczeństwie żywności to sprawa dla działu jakości, nie dla szablonu.":"A wrong reply to a food-safety complaint is a matter for the quality department, not for a template.",

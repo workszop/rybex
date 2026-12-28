@@ -385,7 +385,7 @@ function cmPickRender(){const v=$('#cmPickView');if(!v)return;const t=team(),run
   announce(T('Wybrano wersję do wdrożenia.','Version to deploy picked.'));cmPickRender();if(X.room)X.room.handle.refresh();renderProg();if(typeof renderPathBar==='function')renderPathBar()});
  icons(v)}
 function cmPanes(pane){const M=trMeta().complaints,div=h=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
- const intro=div(card(M.ic,T('Wasze zadanie','Your task'),`<p style="margin-top:0"><b>${M.inp} → ${M.proc} → ${M.out}</b></p><p style="margin-bottom:0">${M.how}</p>`,{tone:'yellow'}));
+ const intro=div(card(M.ic,T('Wasze zadanie','Your task'),`<p style="margin-top:0"><b>${M.inp} → ${M.proc} → ${M.out}</b></p><p style="margin-bottom:0">${M.how}</p>${taskExplanation('lab','complaints')}`,{tone:'yellow'}));
  const ex=$('#labExp'),log=ex&&ex.querySelector('#labLog')?ex:null;
  return{brief:pane(intro,div('<div class="mt"></div>'),$('#aiSlot')),
   data:pane($('#cmSecData'),$('#cmSecAnon')),

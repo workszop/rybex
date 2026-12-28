@@ -124,6 +124,15 @@ try {
     ok('state CSV cells that start a formula are neutralised, numbers are not', await p.evaluate(() => toCSV([{ a: '=1+1', b: -5, c: '@x', d: '-3,5' }]).split('\n')[1]) === `'=1+1,-5,'@x,"-3,5"`);
     await p.close(); }
   if (run('gloss')) { const p = await fresh('#/lab/rag');
+    const help = p.locator('[data-explanation="lab"]:visible').first();
+    await help.locator('summary').press('Enter', { timeout: 3000 });
+    ok('lab explanation opens by keyboard', await help.locator('p').isVisible());
+    await help.locator('summary').press('Enter');
+    ok('each track has bilingual explanations', await p.evaluate(() => LAB_KEYS.every(k => {
+      const read = lang => { S.lang = lang; return taskExplanation('lab', k); };
+      const en = read('en'), pl = read('pl');
+      return en.includes('<summary>') && pl.includes('<summary>') && en !== pl;
+    })));
     const ids = await p.evaluate(() => Object.keys(GLOSS()));
     ok('gloss at least 25 terms', ids.length >= 25, String(ids.length));
     ok('gloss every term has PL and EN definition', await p.evaluate(() => { const pl = GLOSS(); S.lang = 'en'; const en = GLOSS(); S.lang = 'pl'; return Object.keys(pl).every(k => pl[k].d && en[k].d && pl[k].d !== en[k].d); }));
@@ -1898,7 +1907,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await p.evaluate(() => { team().track = 'maint'; save(); go('lab', 'maint'); }); await pdTrainA(p, 'maint');
     const mt = await p.evaluate(() => { const L = lab().mt, R = mtResult(PDL_MODELS.get(mtKey(L)).M, L.thr); return { ev: R.ev, head: [...document.querySelectorAll('#mtRes .headline .stat')].map(s => s.textContent), recap: document.querySelector('#mtRes .recap').textContent }; });
     ok('persona maint headline counts whole breakdowns', mt.ev.total >= 1 && mt.head.length === 2 && mt.head[0].includes(`${mt.ev.caught} z ${mt.ev.total}`) && /Wykryte awarie \(całe awarie/.test(mt.head[0]), JSON.stringify(mt.head));
-    ok('persona maint lab explains its model, threshold and chart in plain words', await p.evaluate(() => /okno/.test($('#mtSecHow').textContent) && /Próg ustawiacie po treningu/.test($('#mtSecHow').textContent) && !/\((TP|FN|FP|TN)\)/.test($('#mtRes').textContent) && /Oś pionowa: prawdopodobieństwo awarii/.test($('#mtRes').textContent) && !/z-score/i.test($('#main').textContent)));
+    ok('persona maint lab explains its model, threshold and chart in plain words', await p.evaluate(() => /okno/.test($('#mtSecHow').textContent) && /Próg ustawiacie po treningu/.test($('#mtSecHow').textContent) && !/\((TP|FN|FP|TN)\)/.test($('#mtRes').textContent) && /Oś pionowa: ocena alarmowa/.test($('#mtRes').textContent) && !/z-score/i.test($('#main').textContent)));
     ok('persona maint recap names breakdowns and alarm timing', new RegExp(`wykrył ${mt.ev.caught} z ${mt.ev.total}`).test(mt.recap) && /nie przed nią|nie wykrył/.test(mt.recap), mt.recap);
     ok('persona fixes: no page errors', !p.errs.length, p.errs.join('|'));
     await p.close(); }
