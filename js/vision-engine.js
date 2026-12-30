@@ -88,9 +88,10 @@ const visThr=L=>typeof L.thr==='number'&&L.thr>=.1&&L.thr<=.9?Math.round(L.thr*1
 // The model's answer: a defect when its confidence that the can is defective (1 − confidence of OK) reaches the threshold; then the most likely defect type.
 function visAnswer(p,thr){if(1-p[0]<thr)return 0;let d=1;for(let k=2;k<4;k++)if(p[k]>p[d])d=k;return d}
 // The training photos the model gets: the first of every class in pool order, 7 good cans for every 3 defective ones (one of each defect type), as on the line.
-function visPick(items,n){const k=Math.round(n/10),by=t=>items.filter(i=>i.type===t);return[...by('ok').slice(0,n-3*k),...by('dent').slice(0,k),...by('label').slice(0,k),...by('code').slice(0,k)]}
+// The clean pool holds 62 good cans and 90 photos need 63: when one good can is missing, one more dented can takes its place.
+function visPick(items,n){const k=Math.round(n/10),by=t=>items.filter(i=>i.type===t),ok=by('ok').slice(0,n-3*k);return[...ok,...by('dent').slice(0,n-2*k-ok.length),...by('label').slice(0,k),...by('code').slice(0,k)]}
 // Can the pool give n photos in that mix? (Unmarking a camera folder or setting photos aside leaves fewer.)
-const visNOk=(n,pool)=>{const k=Math.round(n/10),c=t=>pool.filter(i=>i.type===t).length;return c('ok')>=n-3*k&&['dent','label','code'].every(t=>c(t)>=k)};
+const visNOk=(n,pool)=>{const k=Math.round(n/10),c=t=>pool.filter(i=>i.type===t).length;const miss=Math.max(0,n-3*k-c('ok'));return miss<=1&&c('dent')>=k+miss&&['label','code'].every(t=>c(t)>=k)};
 const visPickNow=(L=lab().vision,t=team())=>visPick(visPool(L,t),visCfg(L).n);
 // The training covers the photos (which ones, how many), the rounds and the layer; the threshold only tunes the trained model.
 const visSig=(L=lab().vision,t=team())=>{const c=visCfg(L);return[c.n,c.rounds,c.hidden,hashStr(visPickNow(L,t).map(i=>i.id).join(','))].join('|')};

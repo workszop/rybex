@@ -172,7 +172,7 @@ try {
     await seed(p, () => { const L = lab(); L.compl.runs = [mkComplRun('rc')]; L.compl.rsel = 'rc'; L.rag.mrun = mkRagRun(); });
     await visDone(p); const v0 = await p.$eval('#proto .recap', e => ({ t: e.textContent, set: e.dataset.set, track: e.dataset.track }));
     ok('recap vision present on the practice set', v0.track === 'vision' && v0.set === 'val' && /zestawu ćwiczeniowego/.test(v0.t), JSON.stringify(v0));
-    ok('recap vision numbers equal the trained model on screen', await p.$eval('#visRes', (e, t) => t.includes(e.dataset.found) && t.includes(e.dataset.fp) && +e.dataset.total === 18, v0.t), v0.t);
+    ok('recap vision numbers equal the trained model on screen', await p.$eval('#visRes', (e, t) => t.includes(e.dataset.found) && t.includes(e.dataset.fp) && +e.dataset.total === 20, v0.t), v0.t);
     for (const k of ['rag', 'complaints']) { await p.evaluate(k => go('lab', k), k); await p.waitForSelector('#proto .recap'); ok(`recap on ${k}`, await p.$eval('#proto .recap', e => e.dataset.track) === k); }
     await p.evaluate(() => go('demos', 'metr')); ok('recap in the metrics demo', await p.$eval('#demo .recap', e => e.dataset.set) === 'demo');
     for (const k of ['vision', 'rag', 'complaints', 'forecast', 'maint']) { await p.evaluate(k => go('lab', k), k); await p.waitForSelector('#proto .recap');
@@ -366,7 +366,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('vistrain: default settings are pressed (30 photos, 100 rounds, no extra layer)', await p.evaluate(() => { const on = s => $$(s + ' button[aria-pressed=true]').map(b => b.dataset.n || b.dataset.r || b.dataset.h).join(); return on('#visN') === '30' && on('#visRounds') === '100' && on('#visHid') === '0'; }));
     await p.click('#visTrain'); await visDone(p);
     const d0 = await visNums(p), st1 = await p.evaluate(() => ({ pts: +$('#visCurveBox').dataset.points, lines: $$('#visCurveBox svg.chart polyline').length, read: !!$('#visCurveRead'), thumbs: $$('#visGal .thumb').length, shown: $$('#visGal .thumb:not([hidden])').length, wrong: $$('#visGal .thumb').filter(t => ['fn', 'fp'].includes(t.dataset.cls)).length, used: $$('#visUsed .thumb').length, tags: $$('#visUsed .vis-trap').length, traps: +$('#visRes').dataset.traps, fit: lab().vision.fit }));
-    ok('vistrain: the trained result is a range, not a fixed number (10–18 defects, at most 15 false alarms)', d0.trained === 'true' && d0.set === 'val' && d0.found >= 10 && d0.total === 18 && d0.fp <= 15, JSON.stringify(d0));
+    ok('vistrain: the trained result is a range, not a fixed number (10–20 defects, at most 15 false alarms)', d0.trained === 'true' && d0.set === 'val' && d0.found >= 10 && d0.total === 20 && d0.fp <= 15, JSON.stringify(d0));
     ok('vistrain: the learning curve (two lines, at most 50 points) and its reading', st1.pts > 0 && st1.pts <= 50 && st1.lines === 2 && st1.read, JSON.stringify(st1));
     ok('vistrain: the gallery opens on the mistakes; the training photos show the faulty ones tagged', st1.thumbs === 60 && st1.wrong === d0.total - d0.found + d0.fp && st1.shown === st1.wrong && st1.used === 30 && st1.tags === st1.traps && st1.traps > 0, JSON.stringify(st1));
     await p.click('#visN button[data-n="60"]');
@@ -383,7 +383,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     await p.click('#visOccBtn'); await p.waitForFunction(() => !$('#visOcc').hidden, null, { timeout: 20000 });
     ok('vistrain: "where does the model look" draws the occlusion map (4 × 5 cells)', await p.evaluate(() => $$('#visOcc span').length === 20 && +$('#visOcc').dataset.ms < 5000 && /Czerwone pola/.test($('#visOccMsg').textContent)));
     await p.click('#visTypes tbody tr[data-vtype="dent"]');
-    ok('vistrain: a defect type row filters the gallery', await p.evaluate(() => { const v = $$('#visGal .thumb:not([hidden])'); return v.length === 6 && v.every(x => x.dataset.vtype === 'dent') && !!$('#visTypeClear'); }));
+    ok('vistrain: a defect type row filters the gallery', await p.evaluate(() => { const v = $$('#visGal .thumb:not([hidden])'); return v.length === 8 && v.every(x => x.dataset.vtype === 'dent') && !!$('#visTypeClear'); }));
     await p.click('#visTypeClear');
     await visThrSet(p, 20); const lo = await visNums(p); await visThrSet(p, 80); const hi = await visNums(p); await visThrSet(p, 50);
     ok('vistrain: the threshold moves the result without untraining: lower = more alarms, never fewer defects', lo.trained === 'true' && hi.trained === 'true' && lo.fp >= d0.fp && d0.fp >= hi.fp && lo.found >= d0.found && d0.found >= hi.found && await p.evaluate(() => visTrained()), JSON.stringify([lo, hi]));
@@ -769,7 +769,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     ok('ids per track', await p.evaluate(() => LAB_KEYS.map(k => CHALLENGES()[k].id).join()) === 'vision_borderline,rag_oos,compl_mixed,fc_rule,maint_retort');
     ok('starts open', await p.$eval('.challenge', e => e.dataset.id === 'rag_oos' && e.dataset.state === 'open'));
     ok('panel sits under the prototype, folded', await p.evaluate(() => { const c = document.querySelector('.challenge'), d = c.querySelector('details'); return !!c.closest('#labProto') && !c.closest('#proto') && !!d && !d.open && !!c.querySelector('.status').textContent.trim(); }));
-    ok('challenge bars come from CH and the task texts name them', await p.evaluate(() => { const C = CHALLENGES(); return JSON.stringify(CH) === JSON.stringify({ visFound: 17, visFp: 2, complAcc: .85, fcBeat: 2/3, mtDelay: 2.5, mtFp: 3 }) && C.vision.task.includes(`co najmniej ${CH.visFound} z 18`) && C.vision.task.includes(`najwyżej ${CH.visFp}`) && /wytrenowany model/.test(C.vision.task) && !/prompt|polecen|przykład/i.test(C.vision.task + C.vision.lesson) && C.complaints.task.includes('85%') && /tyle samo co rok temu/.test(C.forecast.task) && /o jedną trzecią/.test(C.forecast.task) && C.maint.task.includes(`${num(CH.mtDelay)} min`) && C.maint.task.includes(`najwyżej ${CH.mtFp} min`); }));
+    ok('challenge bars come from CH and the task texts name them', await p.evaluate(() => { const C = CHALLENGES(); return JSON.stringify(CH) === JSON.stringify({ visFound: 18, visFp: 2, complAcc: .85, fcBeat: 2/3, mtDelay: 2.5, mtFp: 3 }) && C.vision.task.includes(`co najmniej ${CH.visFound} z 20`) && C.vision.task.includes(`najwyżej ${CH.visFp}`) && /wytrenowany model/.test(C.vision.task) && !/prompt|polecen|przykład/i.test(C.vision.task + C.vision.lesson) && C.complaints.task.includes('85%') && /tyle samo co rok temu/.test(C.forecast.task) && /o jedną trzecią/.test(C.forecast.task) && C.maint.task.includes(`${num(CH.mtDelay)} min`) && C.maint.task.includes(`najwyżej ${CH.mtFp} min`); }));
     ok('challenge texts in English too, different from the Polish ones', await p.evaluate(() => { const pl = CHALLENGES(); S.lang = 'en'; const en = CHALLENGES(); S.lang = 'pl'; return LAB_KEYS.every(k => en[k].task !== pl[k].task && en[k].lesson !== pl[k].lesson && en[k].title !== pl[k].title && /[a-z]/.test(en[k].task)); }));
     await p.evaluate(() => { visInit(); });
     await p.waitForFunction(() => !VIS.loading, null, { timeout: 30000 });
@@ -787,8 +787,8 @@ ok('story site preview is a still picture with one working button', await p.$eva
       out.visMiss = await vis({ n: 90, rounds: 300, thr: .9 }); out.visTest = await vis({ n: 90, rounds: 300, thr: .5, revealed: true });
       await vis({ n: 90, rounds: 300, thr: .5 }); L.vision.n = 60; const s = f(); out.visStale = [s.pass, s.msg];
       Object.keys(L.vision).forEach(k => delete L.vision[k]); Object.assign(L.vision, V0); return out; });
-    ok('vision: the challenge follows the trained model on the practice set (at least CH.visFound defects, at most CH.visFp false alarms)', vr.visNone[0] === false && /^Wytrenujcie model: /.test(vr.visNone[1]) && vr.visDefault[0] === false && /potrzeba co najmniej 17/.test(vr.visDefault[1])
-      && vr.cands.every(c => c[0] === (c[2] >= 17 && c[3] <= 2)) && vr.cands.some(c => c[0]) && vr.visMiss[0] === (vr.visMiss[2] >= 17 && vr.visMiss[3] <= 2) && vr.visTest[0] === false && /Test końcowy wdrożonego modelu/.test(vr.visTest[1]) && vr.visStale[1] === vr.visNone[1], JSON.stringify(vr));
+    ok('vision: the challenge follows the trained model on the practice set (at least CH.visFound defects, at most CH.visFp false alarms)', vr.visNone[0] === false && /^Wytrenujcie model: /.test(vr.visNone[1]) && vr.visDefault[0] === false && /potrzeba co najmniej 18/.test(vr.visDefault[1])
+      && vr.cands.every(c => c[0] === (c[2] >= 18 && c[3] <= 2)) && vr.cands.some(c => c[0]) && vr.visMiss[0] === (vr.visMiss[2] >= 18 && vr.visMiss[3] <= 2) && vr.visTest[0] === false && /Test końcowy wdrożonego modelu/.test(vr.visTest[1]) && vr.visStale[1] === vr.visNone[1], JSON.stringify(vr));
     const rules = await p.evaluate(() => { const out = {}, L = lab(), t = team(), f = id => chFacts(id), all = [['dent', 4, 4, 4], ['label', 2, 2, 2], ['code', 2, 2, 2]], m = (fn, fp) => ({ tp: 8 - fn, fp, fn, tn: 52 - fp, p: .7, r: (8 - fn) / 8, f1: .8, acc: .9 });
       const co = o => { L.compl.runs = [mkComplRun('c2', o.set || 'dev', { acc: 31 / 36, safety: 1, safetyFalse: 0, ...o })]; L.compl.rsel = 'c2'; return f('compl_mixed'); };
       L.compl.runs = []; out.coNone = f('compl_mixed'); out.coPass = co({}); out.coEdge = co({ acc: CH.complAcc }); out.coAcc = co({ acc: 30 / 36 }); out.coSafety = co({ safety: 8 / 9 }); out.coFalse = co({ safetyFalse: 1 }); out.coTest = co({ set: 'test', acc: 1 }); L.compl.runs = []; L.compl.rsel = '';
@@ -828,7 +828,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
     // Vision through the lab's own controls: the default model does not pass; 90 photos and 300 rounds at some threshold do, with no save needed.
     await p.evaluate(() => go('lab', 'vision')); await visTrainNow(p);
     const vc0 = await p.$eval('.challenge', e => ({ id: e.dataset.id, state: e.dataset.state, pass: e.dataset.pass, status: e.querySelector('.status').textContent }));
-    ok('vision: the default trained model does not pass', vc0.id === 'vision_borderline' && vc0.state === 'open' && /potrzeba co najmniej 17/.test(vc0.status) && await p.evaluate(() => !Object.hasOwn(team().challenges, 'vision_borderline')), JSON.stringify(vc0));
+    ok('vision: the default trained model does not pass', vc0.id === 'vision_borderline' && vc0.state === 'open' && /potrzeba co najmniej 18/.test(vc0.status) && await p.evaluate(() => !Object.hasOwn(team().challenges, 'vision_borderline')), JSON.stringify(vc0));
     await p.click('#visN button[data-n="90"]'); await p.click('#visRounds button[data-r="300"]');
     ok('vision: changed settings without a training leave the challenge open', await p.$eval('.challenge', e => e.dataset.state === 'open' && /^Wytrenujcie model: /.test(e.querySelector('.status').textContent)));
     await visTrainNow(p); let vc = await visNums(p);
@@ -2081,7 +2081,7 @@ ok('story site preview is a still picture with one working button', await p.$eva
       ok('labsteps vision: the data card completes the data step', is(s, '11000', 'build') && await p.evaluate(() => team().seen['lab.vision.data'] === true), JSON.stringify(s));
       ok('labsteps vision: the bar action for the build step is the training', await p.evaluate(() => NEXT_HERE('build') === 'Wytrenujcie model' && $('#visTrain').matches(BUILD_BTNS) && PATH_ACTIONS.includes('#visTrain') && !$('#visTrain').matches(RUN_BTNS)), await p.evaluate(() => NEXT_HERE('build')));
       await visTrainNow(p); s = await steps(p);
-      ok('labsteps vision: a trained model completes the build step', is(s, '11100', 'experiment') && await p.$eval('#visRes', e => e.dataset.trained === 'true' && e.dataset.set === 'val' && e.dataset.total === '18'), JSON.stringify(s));
+      ok('labsteps vision: a trained model completes the build step', is(s, '11100', 'experiment') && await p.$eval('#visRes', e => e.dataset.trained === 'true' && e.dataset.set === 'val' && e.dataset.total === '20'), JSON.stringify(s));
       await p.click('#visN button[data-n="60"]'); s = await steps(p);
       ok('labsteps vision: a changed setting reopens the build step until the model is trained again', is(s, '11000', 'build') && await p.$eval('#visRes', e => e.dataset.trained) === 'false', JSON.stringify(s));
       await p.click('#visN button[data-n="30"]'); s = await steps(p);

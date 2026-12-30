@@ -126,7 +126,7 @@ const SHOTS = [
     alt: 'Strona Wdrożenie zadania „Wizyjna kontrola jakości”: puszka przed kamerą z decyzją modelu, ostatnie puszki na taśmie i liczniki wykrytych wad oraz fałszywych alarmów.' },
   { id: 'final-test', hash: '#/deliver', ai: false, el: null,
     seed: async p => { await finishedTeam(p, 'vision', null, ['deliver'], 'Zespół Kamera'); await p.waitForTimeout(3000); await under(p, '#dpTest'); },
-    alt: 'Test końcowy na stronie Wyniki i raport: 17 z 18 wad wykrytych, 4 fałszywe alarmy na 42 dobrych puszkach, omówienie wyniku i lista pomyłek ze zdjęciami.' },
+    alt: 'Test końcowy na stronie Wyniki i raport: 19 z 20 wad wykrytych, 2 fałszywe alarmy na 40 dobrych puszkach, omówienie wyniku i lista pomyłek ze zdjęciami.' },
   { id: 'ai-card', hash: '#/lab/complaints', ai: false, el: '#aiBar',
     seed: async p => { await seedTeam(p, { track: 'complaints', goal: GOAL.complaints, site: { newsRead: true }, dataOk: true, risks: RISKS }, ['life', 'split', 'metr', 'tok', 'rag']); await p.evaluate(() => { S.rooms = false; save(); render(); }); await station(p, 'brief'); },
     alt: 'Karta „Model językowy przez serwer zajęć” przed połączeniem: pole na kod zajęć, wybór modelu, przycisk „Połącz” i przycisk „Przejdźcie dalej bez kodu”.' },

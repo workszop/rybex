@@ -567,7 +567,7 @@ try {
         await v.click('#visTrain');
         const trained = await v.waitForFunction(() => document.querySelector('#visRes').dataset.trained === 'true' && !X.visBusy, null, { timeout: 60000 }).then(() => true, () => false);
         const v1 = await vq();
-        ok('integration.vistrain #visTrain trains the real model: the curve and the result in a range (10–18 of 18, at most 15 false alarms)', trained && v1.pts > 0 && v1.pts <= 50 && /30/.test(v1.msg) && v1.found >= 10 && v1.total === '18' && v1.fp <= 15 && v1.set === 'val', JSON.stringify(v1));
+        ok('integration.vistrain #visTrain trains the real model: the curve and the result in a range (10–20 of 20, at most 15 false alarms)', trained && v1.pts > 0 && v1.pts <= 50 && /30/.test(v1.msg) && v1.found >= 10 && v1.total === '20' && v1.fp <= 15 && v1.set === 'val', JSON.stringify(v1));
         ok('integration.vistrain the room stays mounted on the build station (same canvas)', v1.room && v1.host && v1.roots === 1 && v1.same && v1.st === 'method', JSON.stringify(v1));
         ok('integration.vistrain no call to a language model', chat === 0, String(chat));
         await openSt(v, 'experiment');

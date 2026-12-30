@@ -378,7 +378,7 @@ try {
     ok('before training: no result, no curve, nothing stored as trained', un.trained === 'false' && un.pts === '0' && un.wait && un.tune && un.fit === null, JSON.stringify(un));
     const d = await trainVis(p);
     ok('training needs no class code', bar.code === '' && d.trained === 'true', JSON.stringify(bar));
-    ok('default training on the practice set (TF.js model): 10–18 of 18 defects, 0–15 false alarms', d.set === 'val' && +d.found >= 10 && +d.total === 18 && +d.fp <= 15 && d.n === '30' && d.rounds === '100' && d.hidden === '0' && d.thr === '0.5', JSON.stringify(d));
+    ok('default training on the practice set (TF.js model): 10–20 of 20 defects, 0–15 false alarms', d.set === 'val' && +d.found >= 10 && +d.total === 20 && +d.fp <= 15 && d.n === '30' && d.rounds === '100' && d.hidden === '0' && d.thr === '0.5', JSON.stringify(d));
     await p.fill('#expNote', 'vision trained'); await p.click('#sv');
     const lg = await p.evaluate(() => { const l = team().log[team().log.length - 1]; return { track: l.track, cfg: l.cfg, ai: 'ai' in l.res, val: l.res.val, test: l.res.test, txt: logText(l) }; });
     ok('save -> log entry of a trained model (cfg.mode train), no model, tokens or cost', lg.track === 'vision' && lg.cfg.mode === 'train' && lg.cfg.n === 30 && lg.cfg.rounds === 100 && lg.cfg.hidden === 0 && lg.cfg.thr === 0.5 && !lg.ai && lg.val && lg.val.tp === +d.found && lg.test === null && !/DeepSeek|Haiku|\$|token|nieczytelny|unreadable/i.test(lg.txt), JSON.stringify(lg));
@@ -411,7 +411,7 @@ try {
     await p.fill('#expNote', 'vision train'); await p.click('#sv');
     const ve = await p.evaluate(() => { const l = team().log[team().log.length - 1]; return { cfg: l.cfg, ai: 'ai' in l.res, legacy: legacyRun(l), c: cfgText(l), r: resultText(l), t: logText(l), md: logLineMD(l) }; });
     ok('vision entry: cfg.mode train with the training settings', ve.cfg.mode === 'train' && ve.cfg.n === 90 && ve.cfg.rounds === 300 && ve.cfg.hidden === 0 && ve.cfg.thr === 0.6 && !ve.legacy, JSON.stringify(ve.cfg));
-    ok('vision entry renders through cfgText / resultText / logText', ve.c === '90 zdjęć, 300 rund, bez dodatkowej warstwy, próg alarmu 60%' && /zestaw ćwiczeniowy: wykryte wady \d+ z 18/.test(ve.r), JSON.stringify([ve.c, ve.r]));
+    ok('vision entry renders through cfgText / resultText / logText', ve.c === '90 zdjęć, 300 rund, bez dodatkowej warstwy, próg alarmu 60%' && /zestaw ćwiczeniowy: wykryte wady \d+ z 20/.test(ve.r), JSON.stringify([ve.c, ve.r]));
     ok('vision entry has no cost, tokens or model name', !ve.ai && !/\$|token|DeepSeek|Haiku|wywoła/i.test(ve.c + ve.r + ve.t + ve.md), JSON.stringify([ve.t, ve.md]));
     await p.evaluate(() => { const L = lab().vision; L.n = 30; L.rounds = 100; L.thr = .5; L.hidden = 32; save(); });
     await p.click('#nav button[data-v=deliver]');

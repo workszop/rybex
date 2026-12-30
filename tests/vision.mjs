@@ -26,6 +26,7 @@ ok('the faulty photos sit among the clean ones, not at the end', by('train').fin
 ok('every file in the manifest exists', man.images.every(e => fs.existsSync(path.join(DIR, e.file))));
 { const sb = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(DIR, 'photos.js'), 'utf8'), sb); const B = sb.window.RYBEX_VISION_BUNDLE;
   ok('photos.js (file://) holds the same manifest and the same bytes as the WebP files', JSON.stringify(B.manifest) === JSON.stringify(man) && man.images.every(e => B.images[e.file] === 'data:image/webp;base64,' + fs.readFileSync(path.join(DIR, e.file)).toString('base64')), 'rebuild: node tools/vision-bundle.mjs'); }
+ok('the five dented photos once labelled good are dents: 20 defects and 40 good cans in practice and in the test', ['test_016', 'test_040', 'train_007', 'val_011', 'val_045'].every(id => man.images.find(e => e.id === id).type === 'dent') && ['val', 'test'].every(s => by(s).filter(e => e.type !== 'ok').length === 20));
 ok('the earlier photo set is gone', !fs.existsSync(path.join(ROOT, 'assets', 'vision-realistic')));
 
 const srv = spawn('node', [path.join(HERE, 'mock-server.mjs'), String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -53,7 +54,7 @@ try {
     const out = { def: run({}), again: run({}), cleanDef: run({ excl: clean }), n10: run({ n: 10, rounds: 300, excl: clean }), n90: run({ n: 90, rounds: 300, excl: clean }), n90r1000: run({ n: 90, rounds: 1000, excl: clean }), n90r10: run({ n: 90, rounds: 10, excl: clean }), h32: run({ n: 90, rounds: 300, hidden: 32, excl: clean }) };
     Object.assign(L, { n: 30, rounds: 100, hidden: 0, excl: [] }); save(); out.leak = tf.memory().numTensors - t0; return out; });
   const at = (k, i = 1) => M[k].r[i];
-  ok('default settings (30 photos, 100 rounds): 10–18 of 18 defects, at most 15 false alarms', at('def').tp >= 10 && at('def').fp <= 15, JSON.stringify(M.def.r));
+  ok('default settings (30 photos, 100 rounds): 10–20 of 20 defects, at most 15 false alarms', at('def').tp >= 10 && at('def').fp <= 15, JSON.stringify(M.def.r));
   ok('repeatable: the same settings give the same model, number for number', JSON.stringify(M.def.p0) === JSON.stringify(M.again.p0) && JSON.stringify(M.def.r) === JSON.stringify(M.again.r));
   ok('faulty photos hurt: without them the model catches at least 2 more defects at the same settings', at('cleanDef').tp >= at('def').tp + 2, JSON.stringify([M.def.r, M.cleanDef.r]));
   ok('more photos = fewer false alarms (90 vs 10 photos, at least 4 fewer)', at('n90').fp + 4 <= at('n10').fp && at('n90').tp >= 15, JSON.stringify([M.n10.r, M.n90.r]));
@@ -61,6 +62,7 @@ try {
   ok('the extra layer: no more false alarms, but no more defects caught either at threshold .5', at('h32').fp <= at('n90').fp && at('h32').tp <= at('n90').tp, JSON.stringify([M.n90.r, M.h32.r]));
   ok('a lower threshold never catches fewer defects nor raises fewer alarms', ['def', 'n90', 'h32'].every(k => M[k].r[0].tp >= M[k].r[1].tp && M[k].r[1].tp >= M[k].r[2].tp && M[k].r[0].fp >= M[k].r[1].fp && M[k].r[1].fp >= M[k].r[2].fp));
   ok('the learning curve: training error falls to near zero while the practice error stays above it', M.n90.curve.at(-1)[0] <= .05 && M.n90.curve.at(-1)[1] >= M.n90.curve.at(-1)[0] && M.n90.curve.length <= 50);
+  ok('90 photos stay available after all eight faulty ones are set aside', await p.evaluate(() => { const pool = VIS.train.filter(i => !i.trap), got = visPick(pool, 90); return visNOk(90, pool) && got.length === 90 && new Set(got.map(i => i.id)).size === 90; }));
   ok('no tensors leak from training and disposing models', M.leak === 0, String(M.leak));
   // The UI: train with the button, reload, the model comes back without a click.
   await p.click('#visTrain'); await trained(p);

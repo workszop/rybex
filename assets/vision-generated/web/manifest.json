@@ -56,7 +56,7 @@
     {
       "id": "train_007",
       "split": "train",
-      "type": "ok",
+      "type": "dent",
       "file": "train_007.webp"
     },
     {
@@ -666,7 +666,7 @@
     {
       "id": "val_011",
       "split": "val",
-      "type": "ok",
+      "type": "dent",
       "file": "val_011.webp"
     },
     {
@@ -870,7 +870,7 @@
     {
       "id": "val_045",
       "split": "val",
-      "type": "ok",
+      "type": "dent",
       "file": "val_045.webp"
     },
     {
@@ -1056,7 +1056,7 @@
     {
       "id": "test_016",
       "split": "test",
-      "type": "ok",
+      "type": "dent",
       "file": "test_016.webp"
     },
     {
@@ -1200,7 +1200,7 @@
     {
       "id": "test_040",
       "split": "test",
-      "type": "ok",
+      "type": "dent",
       "file": "test_040.webp"
     },
     {

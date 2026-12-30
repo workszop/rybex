@@ -21,7 +21,8 @@ for name in os.listdir(DIR):
 
 train = [e for e in images if e['split'] == 'train']
 val = [e for e in images if e['split'] == 'val']
-nth = lambda rows, t, i: [e for e in rows if e['type'] == t][i]
+# The source photos are named, not counted: correcting a label must not change which photos become traps.
+photo = lambda i: next(e for e in images if e['id'] == i)
 load = lambda e: Image.open(os.path.join(DIR, e['file'])).convert('RGB')
 
 
@@ -42,23 +43,23 @@ def other_line(name):
     return out
 
 
-# [kind, operator label, image, inserted after the n-th clean training photo of that label, extra fields]
+# [kind, operator label, image, inserted after this clean training photo, extra fields]
 TRAPS = [
-    ['line', 'ok', other_line('makrela-w-pomidorach.webp'), ('ok', 1), {'line': 3}],
-    ['blur', 'dent', load(nth(train, 'dent', 1)).filter(ImageFilter.GaussianBlur(7)), ('dent', 0), {}],
-    ['mislabel', 'label', zoom(load(nth(train, 'ok', 20)), 1.04), ('label', 0), {'truth': 'ok'}],
-    ['dup', 'code', load(nth(val, 'code', 1)), ('code', 1), {'dupOf': nth(val, 'code', 1)['id']}],
-    ['mislabel', 'ok', zoom(load(nth(train, 'dent', 4)), 1.03), ('ok', 4), {'truth': 'dent'}],
-    ['blur', 'ok', load(nth(train, 'ok', 30)).filter(ImageFilter.GaussianBlur(6)), ('ok', 11), {}],
-    ['dup', 'dent', load(nth(val, 'dent', 2)), ('dent', 3), {'dupOf': nth(val, 'dent', 2)['id']}],
-    ['line', 'ok', other_line('tunczyk-w-sosie-wlasnym.webp'), ('ok', 29), {'line': 3}],
+    ['line', 'ok', other_line('makrela-w-pomidorach.webp'), 'train_004', {'line': 3}],
+    ['blur', 'dent', load(photo('train_011')).filter(ImageFilter.GaussianBlur(7)), 'train_010', {}],
+    ['mislabel', 'label', zoom(load(photo('train_030')), 1.04), 'train_028', {'truth': 'ok'}],
+    ['dup', 'code', load(photo('val_031')), 'train_002', {'dupOf': 'val_031'}],
+    ['mislabel', 'ok', zoom(load(photo('train_049')), 1.03), 'train_008', {'truth': 'dent'}],
+    ['blur', 'ok', load(photo('train_043')).filter(ImageFilter.GaussianBlur(6)), 'train_018', {}],
+    ['dup', 'dent', load(photo('val_015')), 'train_034', {'dupOf': 'val_015'}],
+    ['line', 'ok', other_line('tunczyk-w-sosie-wlasnym.webp'), 'train_042', {'line': 3}],
 ]
 
 order = list(train)
-for i, (kind, label, im, (after_t, after_n), extra) in enumerate(TRAPS):
+for i, (kind, label, im, after, extra) in enumerate(TRAPS):
     tid = 'train_%03d' % (91 + i)
     im.save(os.path.join(DIR, tid + '.webp'), 'WEBP', quality=72, method=6)
-    anchor = nth(train, after_t, after_n)
+    anchor = photo(after)
     order.insert(order.index(anchor) + 1, {'id': tid, 'split': 'train', 'type': label, 'file': tid + '.webp', 'trap': kind, **extra})
 
 manifest['images'] = order + [e for e in images if e['split'] != 'train']

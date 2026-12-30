@@ -60,25 +60,25 @@ function visHelpContext(t){const L=t.lab.vision,n=visLabRuns(t).length,D=isObj(t
 // ─── Worked example and demo team ───
 // The faulty photos of the training pool (fixed in the manifest; the ids are known before the photos load).
 const VIS_TRAP_IDS=['train_091','train_092','train_093','train_094','train_095','train_096','train_097','train_098'];
-// The worked example: three experiments with the numbers the lab gives on these photos (practice set, 60 photos, 18 defective):
+// The worked example: three experiments with the numbers the lab gives on these photos (practice set, 60 photos, 20 defective):
 // 30 photos / 100 rounds with the faulty photos in, the same without them, then 90 photos / 300 rounds. Gaps on purpose:
 // no version picked, 2 of 4 go-live decisions, 3 of 5 risks, about half the checklist, notes for sections 1-3 only.
 function EXAMPLE_TEAM_VIS(){const lab=defaultLab(),qa=k=>{const q=QUIZZES('vision')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:40:00.000Z'}},
-  ex=(id,ts,n,rounds,excl,v,typeOk,traps,note)=>{const m=prf(v[0],v[1],18-v[0],42-v[1]);return{id,ts,track:'vision',cfg:{mode:'train',n,rounds,hidden:0,thr:.5,excl,folders:['cam2a','cam2b'],sig:'',datasetKey:''},
-   res:{val:{p:f0(m.p),r:f0(m.r),f1:f0(m.f1),tp:v[0],fp:v[1],fn:18-v[0],tn:42-v[1]},test:null,types:[],typeOk,n:60,traps,primary:{m:T('wykryte wady (zestaw ćwiczeniowy)','defects caught (practice set)'),v:f0(m.r),hi:true}},note,testViews:0}};
+  ex=(id,ts,n,rounds,excl,v,typeOk,traps,note)=>{const m=prf(v[0],v[1],20-v[0],40-v[1]);return{id,ts,track:'vision',cfg:{mode:'train',n,rounds,hidden:0,thr:.5,excl,folders:['cam2a','cam2b'],sig:'',datasetKey:''},
+   res:{val:{p:f0(m.p),r:f0(m.r),f1:f0(m.f1),tp:v[0],fp:v[1],fn:20-v[0],tn:40-v[1]},test:null,types:[],typeOk,n:60,traps,primary:{m:T('wykryte wady (zestaw ćwiczeniowy)','defects caught (practice set)'),v:f0(m.r),hi:true}},note,testViews:0}};
  Object.assign(lab.vision,{n:90,rounds:300,hidden:0,thr:.5,excl:VIS_TRAP_IDS.slice(),opened:VIS_TRAP_IDS.slice(),poolOk:true});
- return{name:T('Przykład: kamera na linii 2','Example: the line 2 camera'),track:'vision',goal:T('Kamera wykrywa co najmniej 17 z 18 wadliwych puszek i daje najwyżej 3 fałszywe alarmy na 42 dobre puszki.','The camera catches at least 17 of 18 defective cans with at most 3 false alarms on 42 good cans.'),
+ return{name:T('Przykład: kamera na linii 2','Example: the line 2 camera'),track:'vision',goal:T('Kamera wykrywa co najmniej 18 z 20 wadliwych puszek i daje najwyżej 1 fałszywy alarm na 40 dobrych puszek.','The camera catches at least 18 of 20 defective cans with at most 1 false alarm on 40 good cans.'),
   checks:Object.fromEntries(['1.0','1.1','1.2','2.0','2.1','2.3','3.0','3.2','3.5','4.0','4.2','5.0'].map(k=>[k,true])),
-  notes:{1:T('Problem: wgniecione puszki i nieczytelny kod partii dojechały do sieci. Sukces: 17 z 18 wad wykrytych przy najwyżej 3 fałszywych alarmach.','Problem: dented cans and an unreadable batch code reached the chain. Success: 17 of 18 defects caught with at most 3 false alarms.'),
+  notes:{1:T('Problem: wgniecione puszki i nieczytelny kod partii dojechały do sieci. Sukces: 18 z 20 wad wykrytych przy najwyżej 1 fałszywym alarmie.','Problem: dented cans and an unreadable batch code reached the chain. Success: 18 of 20 defects caught with at most 1 false alarm.'),
    2:T('Dane: dwa eksporty z kamery linii 2 z etykietami operatorów (98 zdjęć, 8 wadliwie opisanych odłożyliśmy) i zestaw kontrolny działu jakości (60 + 60).','Data: two line 2 camera exports with the operators’ labels (98 photos, we set aside the 8 faulty ones) and the quality department’s control set (60 + 60).'),
    3:T('Metoda: MobileNet opisuje zdjęcie, my trenujemy ostatnią warstwę. Model działa na komputerze przy linii, bez chmury.','Method: MobileNet describes the photo, we train the last layer. The model runs on a computer at the line, without the cloud.')},
   arch:{sel:Object.fromEntries(PRESET.vision.map(k=>[k,true])),infra:'local',decisions:{runWhere:'local',reviewEvery:'quarterly'}},
-  log:[ex('vx1','2026-11-05T10:12:00.000Z',30,100,[],[13,6],48,6,T('30 zdjęć i 100 rund: 13 z 18 wad i 6 fałszywych alarmów. W nauce było 6 wadliwie opisanych zdjęć.','30 photos and 100 rounds: 13 of 18 defects and 6 false alarms. Training held 6 faulty photos.')),
-   ex('vx2','2026-11-05T10:20:00.000Z',30,100,VIS_TRAP_IDS.slice(),[17,6],53,0,T('Bez wadliwie opisanych zdjęć: 17 z 18 wad przy tych samych 6 alarmach.','Without the faulty photos: 17 of 18 defects at the same 6 alarms.')),
-   ex('vx3','2026-11-05T10:31:00.000Z',90,300,VIS_TRAP_IDS.slice(),[17,2],57,0,T('90 zdjęć i 300 rund: 17 z 18 wad i tylko 2 fałszywe alarmy, ale trzeba było oznaczyć trzy razy więcej zdjęć.','90 photos and 300 rounds: 17 of 18 defects and only 2 false alarms, but three times as many photos had to be labelled.'))],
+  log:[ex('vx1','2026-11-05T10:12:00.000Z',30,100,[],[17,4],51,6,T('30 zdjęć i 100 rund: 17 z 20 wad i 4 fałszywe alarmy. W nauce było 6 wadliwie opisanych zdjęć.','30 photos and 100 rounds: 17 of 20 defects and 4 false alarms. Training held 6 faulty photos.')),
+   ex('vx2','2026-11-05T10:20:00.000Z',30,100,VIS_TRAP_IDS.slice(),[20,8],51,0,T('Bez wadliwie opisanych zdjęć: wszystkie 20 wad, ale 8 fałszywych alarmów zamiast 4.','Without the faulty photos: all 20 defects, but 8 false alarms instead of 4.')),
+   ex('vx3','2026-11-05T10:31:00.000Z',90,300,VIS_TRAP_IDS.slice(),[18,1],56,0,T('90 zdjęć i 300 rund: 18 z 20 wad i tylko 1 fałszywy alarm, ale trzeba było oznaczyć trzy razy więcej zdjęć.','90 photos and 300 rounds: 18 of 20 defects and only 1 false alarm, but three times as many photos had to be labelled.'))],
   lab,dataFolders:['cam2a','cam2b'],dataOk:true,onboardedAt:'2026-11-05T09:30:00.000Z',seen:{},site:{newsRead:true,contactSent:false,intranetOpened:false},inbox:[],quizzes:{split:qa('split'),metr:qa('metr'),vis:qa('vis')},challenges:{},risks:{privacy:1,hallucination:2,aiact:0},badges:[]}}
 // The demo team for presenting: every step filled, the third experiment deployed, the final test with the numbers the lab
-// gives for it (17 of 18 defects, 4 false alarms; predictions recorded from the app, one digit per test photo).
+// gives for it (19 of 20 defects, 2 false alarms; predictions recorded from the app, one digit per test photo).
 const DEMO_NAME_VIS='Zespół Kamera (prezentacja)';
 function DEMO_TEAM_VIS(){const t=EXAMPLE_TEAM_VIS(),L=t.lab.vision,pick=t.log[2],qa=k=>{const q=QUIZZES('vision')[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:50:00.000Z'}};
  t.name=DEMO_NAME_VIS;t.quizzes=Object.fromEntries(Object.keys(QUIZZES('vision')).map(k=>[k,qa(k)]));
@@ -89,13 +89,13 @@ function DEMO_TEAM_VIS(){const t=EXAMPLE_TEAM_VIS(),L=t.lab.vision,pick=t.log[2]
  t.site={newsRead:true,contactSent:false,intranetOpened:true};t.risks={privacy:1,hallucination:2,aiact:0,bias:2,injection:0};
  L.pick=pick.id;L.revealed=true;L.testViews=1;
  t.arch={sel:Object.fromEntries(PRESET.vision.map(k=>[k,true])),infra:'local',decisions:{runWhere:'local',stopAuthority:'quality',monitor:'falseAlarms',reviewEvery:'quarterly'}};
- const C=VIS_CLASSES,TY='021020030100010000002300000000003030000011000220001030000302',PD='001020030100110100002300000000003030000011000220001032001302',CF=[2,46,100,4,93,1,3,100,2,100,0,30,72,100,3,70,6,6,6,5,97,100,43,2,28,1,16,24,1,4,3,1,100,1,100,3,1,5,0,12,99,79,23,0,17,99,97,2,1,10,99,1,100,72,1,0,64,100,7,95];
- const rows=[...TY].map((y,i)=>{const type=C[+y],d=C[+PD[i]];return{id:'test_'+String(i+1).padStart(3,'0'),type,d,c:CF[i]/100,why:vdWhy(type,d)}}),tp=17,fp=4,fn=1,tn=38,m=prf(tp,fp,fn,tn);
- const note='Wykrywa 17 z 18 wad, ale na teście ma 4 fałszywe alarmy zamiast 2 z zestawu ćwiczeniowego – przy naszym kryterium (najwyżej 3) jeszcze nie. Przed wdrożeniem: więcej zdjęć dobrych puszek z odblaskami w nauce i próg 60%.';
- t.vdeploy={watched:42,checks:{dent:'yes',code:'yes',label:'yes',stops:'no'},done:true,meets:'no',note,ts:'2026-11-05T11:40:00.000Z',rows,res:{tp,fp,fn,tn,typeOk:55,n:60}};
- t.log.push({id:'vfinal1',ts:'2026-11-05T11:40:00.000Z',track:'vision',cfg:{...pick.cfg},res:{val:null,test:{p:f0(m.p),r:f0(m.r),f1:f0(m.f1),tp,fp,fn,tn},types:[['dent',6,6,6],['label',5,6,5],['code',6,6,6]],typeOk:55,n:60,deploy:true,primary:{m:'wykryte wady (test końcowy)',v:f0(m.r),hi:true,test:true}},note:'Jeszcze nie do wdrożenia. '+note,testViews:1});
+ const C=VIS_CLASSES,TY='021020030100010100002300000000003030000111000220001030000302',PD='021020030100110100002300000000003030000011000220001032000302',CF=[2,76,100,3,97,0,3,100,4,100,0,22,76,100,2,85,6,4,3,2,96,100,20,7,27,1,10,13,1,3,8,0,100,2,100,6,1,39,0,19,100,98,18,0,8,100,96,2,2,10,100,1,100,50,1,0,47,100,2,98];
+ const rows=[...TY].map((y,i)=>{const type=C[+y],d=C[+PD[i]];return{id:'test_'+String(i+1).padStart(3,'0'),type,d,c:CF[i]/100,why:vdWhy(type,d)}}),tp=19,fp=2,fn=1,tn=38,m=prf(tp,fp,fn,tn);
+ const note='Wykrywa 19 z 20 wad, ale na teście ma 2 fałszywe alarmy zamiast 1 z zestawu ćwiczeniowego – przy naszym kryterium (najwyżej 1) jeszcze nie. Przed wdrożeniem: więcej zdjęć dobrych puszek i płytkich wgnieceń w nauce.';
+ t.vdeploy={watched:42,checks:{dent:'yes',code:'yes',label:'yes',stops:'no'},done:true,meets:'no',note,ts:'2026-11-05T11:40:00.000Z',rows,res:{tp,fp,fn,tn,typeOk:57,n:60}};
+ t.log.push({id:'vfinal1',ts:'2026-11-05T11:40:00.000Z',track:'vision',cfg:{...pick.cfg},res:{val:null,test:{p:f0(m.p),r:f0(m.r),f1:f0(m.f1),tp,fp,fn,tn},types:[['dent',7,8,7],['label',6,6,6],['code',6,6,6]],typeOk:57,n:60,deploy:true,primary:{m:'wykryte wady (test końcowy)',v:f0(m.r),hi:true,test:true}},note:'Jeszcze nie do wdrożenia. '+note,testViews:1});
  t.checks=Object.fromEntries(SEC().flatMap(s=>s.items.map((_,i)=>[s.id+'.'+i,true])));
- Object.assign(t.notes,{4:'Prototyp działa w przeglądarce, bez kodu zajęć. Trzy eksperymenty: 30 zdjęć z wadliwymi (13/18 wad, 6 alarmów), bez wadliwych (17/18, 6), 90 zdjęć i 300 rund (17/18, 2). Wdrożyliśmy trzeci.',
-  5:'Test końcowy: 17 z 18 wad, 4 fałszywe alarmy na 42 dobre puszki, 55 z 60 trafnych decyzji z typem. Przeoczona jedna etykieta; fałszywe alarmy na puszkach z odblaskiem.',
+ Object.assign(t.notes,{4:'Prototyp działa w przeglądarce, bez kodu zajęć. Trzy eksperymenty: 30 zdjęć z wadliwymi (17/20 wad, 4 alarmy), bez wadliwych (20/20, 8), 90 zdjęć i 300 rund (18/20, 1). Wdrożyliśmy trzeci.',
+  5:'Test końcowy: 19 z 20 wad, 2 fałszywe alarmy na 40 dobrych puszek, 57 z 60 trafnych decyzji z typem. Przeoczone jedno płytkie wgniecenie.',
   6:'Brak opłat za wywołania. Koszt to oznaczanie: ok. 90 zdjęć × 6 s i douczanie 2 razy w roku po 60 zdjęć. Model lokalnie przy linii; właściciel: dział jakości.'});
  return t}
